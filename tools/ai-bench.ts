@@ -31,6 +31,7 @@ function runMatchup(botA: BotKind, botB: BotKind, numGames = 16) {
   let capped = 0;
   let totalBlocks = 0;
   let totalLinks = 0;
+  let totalCommands = 0;
 
   for (let g = 0; g < numGames; g++) {
     const pairIdx = Math.floor(g / 2);
@@ -57,20 +58,23 @@ function runMatchup(botA: BotKind, botB: BotKind, numGames = 16) {
       steps++;
     }
 
+    let actionCounters = 0;
     for (const e of state.log) {
       if (e.type === 'BLOCK_DECLARE') totalBlocks++;
       if (e.type === 'LINK_ACTIVATE') totalLinks++;
+      if (e.type === 'COMMAND_PLAY') actionCounters++;
     }
 
     if (state.winner === null) capped++;
     else if (state.winner === seatA) winsA++;
     else winsB++;
+    totalCommands += actionCounters;
   }
 
   const dec = winsA + winsB;
   const pct = dec > 0 ? ((winsA / dec) * 100).toFixed(1) : '0.0';
   console.log(
-    `${botA.toUpperCase()} vs ${botB.toUpperCase()} (${numGames} mirrored games): ${winsA}W-${winsB}L (${pct}%), capped=${capped}, blocks=${totalBlocks}, links=${totalLinks}`
+    `${botA.toUpperCase()} vs ${botB.toUpperCase()} (${numGames} mirrored games): ${winsA}W-${winsB}L (${pct}%), capped=${capped}, blocks=${totalBlocks}, links=${totalLinks}, cmds=${totalCommands}`
   );
   return { winsA, winsB, capped, pct: Number(pct) };
 }
@@ -78,8 +82,9 @@ function runMatchup(botA: BotKind, botB: BotKind, numGames = 16) {
 console.log('Running mirrored GCG AI Ladder Benchmark...');
 const r1 = runMatchup('normal', 'random', 16);
 const r2 = runMatchup('hard', 'easy', 16);
-if (r1.pct < 85 || r2.pct < 75 || r1.capped > 1 || r2.capped > 1) {
+const r3 = runMatchup('hard', 'normal', 16);
+if (r1.pct < 85 || r2.pct < 75 || r3.pct < 55 || r1.capped > 1 || r2.capped > 1 || r3.capped > 1) {
   console.error('AI benchmark below target thresholds!');
   process.exit(1);
 }
-console.log('ai-bench OK: Normal vs Random and Hard vs Easy targets passed!');
+console.log('ai-bench OK: Normal vs Random, Hard vs Easy, and Hard vs Normal targets passed!');
