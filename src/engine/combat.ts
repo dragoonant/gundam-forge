@@ -1,0 +1,604 @@
+import { CARDS } from '../data/cards.ts';
+import { TOKENS } from '../data/tokens.ts';
+import {
+  getCardOrTokenMeta,
+  getEffectiveStats,
+  isUnitLinked,
+  otherSeat,
+  unitHasTrait,
+} from './query.ts';
+import type {
+  BaseInPlay,
+  CardInstance,
+  GameState,
+  LogEventType,
+  QueuedTrigger,
+  Seat,
+  UnitInPlay,
+} from './types.ts';
+
+export function mintUid(state: GameState, prefix = 'c'): string {
+  return `${prefix}-${state.nextUid++}`;
+}
+
+/**
+ * KB Gotcha (poke-forge): Always mint a fresh UID whenever a card returns
+ * from a public zone (Battle Area / Base / Trash) back to a hidden zone (Hand / Deck)
+ * so historical log UIDs cannot leak hidden-zone identities in view(state, oppSeat).
+ */
+export function refreshHiddenUid(state: GameState, card: CardInstance): CardInstance {
+  return {
+    uid: mintUid(state, 'h'),
+    cardId: card.cardId,
+    owner: card.owner,
+  };
+}
+
+export function logEvent(
+  state: GameState,
+  type: LogEventType,
+  seat: Seat,
+  message: string,
+  extra?: Partial<{
+    via: string;
+    cardId: string;
+    targetCardId: string;
+    unitUid: string;
+    targetUid: string;
+    amount: number;
+  }>
+): void {
+  state.log.push({
+    seq: state.log.length + 1,
+    turn: state.turn,
+    seat,
+    type,
+    message,
+    ...extra,
+  });
+}
+
+export function endMatch(state: GameState, winner: Seat, reason: string): void {
+  if (state.winner !== null) return;
+  state.winner = winner;
+  state.winReason = reason;
+  state.phase = 'game_over';
+  state.pending = null;
+  state.triggerQueue = [];
+  state.battle = null;
+  logEvent(state, 'MATCH_END', winner, `Player ${winner + 1} wins — ${reason}.`);
+}
+
+export function pushTrigger(
+  state: GameState,
+  seat: Seat,
+  handler: string,
+  data: Record<string, unknown>,
+  front = false
+): void {
+  const item: QueuedTrigger = {
+    id: mintUid(state, 'trg'),
+    seat,
+    handler,
+    data,
+  };
+  if (front) {
+    state.triggerQueue.unshift(item);
+  } else {
+    state.triggerQueue.push(item);
+  }
+}
+
+export function drawCards(state: GameState, seat: Seat, count: number, viaEffect = false): number {
+  const p = state.players[seat];
+  let drawn = 0;
+  for (let i = 0; i < count; i++) {
+    if (state.winner !== null) break;
+    if (p.deck.length === 0) {
+      endMatch(state, otherSeat(seat), `Player ${seat + 1} ran out of cards in deck`);
+      break;
+    }
+    const card = p.deck.shift()!;
+    p.hand.push(card);
+    drawn += 1;
+    // Q17: The moment a deck has no cards in it, that player loses the game.
+    if (p.deck.length === 0) {
+      endMatch(state, otherSeat(seat), `Player ${seat + 1} drew the last card of their deck`);
+      break;
+    }
+  }
+  if (drawn > 0) {
+    if (viaEffect) p.drewWithEffectThisTurn = true;
+    logEvent(state, 'DRAW', seat, `Player ${seat + 1} drew ${drawn} card${drawn > 1 ? 's' : ''}.`, {
+      amount: drawn,
+    });
+  }
+  return drawn;
+}
+
+export function millCards(state: GameState, seat: Seat, count: number): CardInstance[] {
+  const p = state.players[seat];
+  const milled: CardInstance[] = [];
+  for (let i = 0; i < count; i++) {
+    if (state.winner !== null) break;
+    if (p.deck.length === 0) {
+      endMatch(state, otherSeat(seat), `Player ${seat + 1} ran out of cards in deck`);
+      break;
+    }
+    const card = p.deck.shift()!;
+    p.trash.push(card);
+    milled.push(card);
+    if (p.deck.length === 0) {
+      endMatch(state, otherSeat(seat), `Player ${seat + 1}'s deck was depleted`);
+      break;
+    }
+  }
+  if (milled.length > 0) {
+    logEvent(
+      state,
+      'CARD_DISCARD',
+      seat,
+      `Player ${seat + 1} placed ${milled.length} card${milled.length > 1 ? 's' : ''} from deck into trash.`,
+      { amount: milled.length }
+    );
+  }
+  return milled;
+}
+
+export function findFreeSlot(units: UnitInPlay[], preferred?: number): number {
+  const used = new Set(units.map(u => u.slotIndex));
+  if (preferred !== undefined && preferred >= 0 && preferred < 6 && !used.has(preferred)) {
+    return preferred;
+  }
+  for (let i = 0; i < 6; i++) {
+    if (!used.has(i)) return i;
+  }
+  return 0;
+}
+
+export function deployUnitToken(
+  state: GameState,
+  seat: Seat,
+  tokenId: string,
+  rested = false
+): UnitInPlay | null {
+  const p = state.players[seat];
+  if (p.units.length >= 6) return null; // Q104: max 6 Units including tokens
+  const tok = TOKENS[tokenId];
+  if (!tok) throw new Error(`Unknown token id: ${tokenId}`);
+  const unit: UnitInPlay = {
+    uid: mintUid(state, 'utok'),
+    cardId: tokenId,
+    isToken: true,
+    owner: seat,
+    rested,
+    damage: 0,
+    deployedTurn: state.turn,
+    slotIndex: findFreeSlot(p.units),
+    pilot: null,
+    cantUnrestNextStart: false,
+    cantAttackThisTurn: false,
+    cantAttackPlayerThisTurn: false,
+    canAttackActiveThisTurn: null,
+    canAttackOnDeployTurn: false,
+    usedAbilitiesThisTurn: [],
+    tempApTurn: 0,
+    tempApBattle: 0,
+    tempKeywordsTurn: [],
+    tempKeywordsBattle: [],
+    damageReductionNextTurn: 0,
+    drawOnDestroyThisTurn: false,
+  };
+  p.units.push(unit);
+  logEvent(
+    state,
+    'TOKEN_DEPLOY',
+    seat,
+    `Player ${seat + 1} deployed ${rested ? 'rested ' : ''}${tok.name} token (${tok.ap}/${tok.hp}).`,
+    { cardId: tokenId, unitUid: unit.uid }
+  );
+  return unit;
+}
+
+export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amount: number): number {
+  const p = state.players[seat];
+  const u = p.units.find(x => x.uid === unitUid);
+  if (!u || u.damage <= 0 || amount <= 0) return 0;
+  const healed = Math.min(u.damage, amount);
+  u.damage -= healed;
+  const meta = getCardOrTokenMeta(u.cardId);
+  logEvent(state, 'UNIT_RECOVER', seat, `${meta.name} recovered ${healed} HP.`, {
+    cardId: u.cardId,
+    unitUid: u.uid,
+    amount: healed,
+  });
+
+  // GD02-085 Four Murasame: 【During Link】【Once per Turn】During your turn, when this Unit recovers HP, if <=4 cards in hand, draw 1.
+  if (
+    state.activeSeat === seat &&
+    u.pilot?.cardId === 'GD02-085' &&
+    isUnitLinked(u) &&
+    !u.usedAbilitiesThisTurn.includes('GD02-085-heal-draw') &&
+    p.hand.length <= 4
+  ) {
+    u.usedAbilitiesThisTurn.push('GD02-085-heal-draw');
+    drawCards(state, seat, 1, true);
+  }
+
+  return healed;
+}
+
+export interface DamageContext {
+  isBattle: boolean;
+  sourceSeat: Seat;
+  sourceUnitUid?: string;
+  sourceTraits?: string[];
+  sourceLevel?: number;
+  sourceAp?: number;
+  via?: string;
+}
+
+export function dealDamageToUnit(
+  state: GameState,
+  targetSeat: Seat,
+  unitUid: string,
+  rawAmount: number,
+  ctx: DamageContext
+): { dealt: number; destroyed: boolean } {
+  const p = state.players[targetSeat];
+  const u = p.units.find(x => x.uid === unitUid);
+  if (!u || rawAmount <= 0) return { dealt: 0, destroyed: false };
+
+  const stats = getEffectiveStats(state, targetSeat, u);
+  let dmg = rawAmount;
+  const isEnemySource = ctx.sourceSeat !== targetSeat;
+
+  // ST07-012 Allelujah Haptism: During your turn, while you have a (CB) Link Unit in play,
+  // this Unit can't receive battle damage from enemy Units with 3 or less AP.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    state.activeSeat === targetSeat &&
+    u.pilot?.cardId === 'ST07-012' &&
+    (ctx.sourceAp ?? 99) <= 3 &&
+    p.units.some(x => unitHasTrait(x, 'CB') && isUnitLinked(x))
+  ) {
+    dmg = 0;
+  }
+
+  // GD04-098 Riddhe Marcenas (White): 【During Link】When this Unit receives effect damage from an enemy, reduce it by 2.
+  if (!ctx.isBattle && isEnemySource && u.pilot?.cardId === 'GD04-098' && stats.isLinked) {
+    dmg = Math.max(0, dmg - 2);
+  }
+
+  // GD05-055 Destiny Gundam: 【Once per Turn】When this Unit receives enemy battle damage, reduce it by 2.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    u.cardId === 'GD05-055' &&
+    !u.usedAbilitiesThisTurn.includes('GD05-055-reduce')
+  ) {
+    u.usedAbilitiesThisTurn.push('GD05-055-reduce');
+    dmg = Math.max(0, dmg - 2);
+  }
+
+  // GD06-093 Anavel Gato: 【Attack】During this battle, when this Unit receives battle damage from an enemy Unit Lv <= this Unit, reduce by 2.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    u.pilot?.cardId === 'GD06-093' &&
+    state.battle?.attackerUid === u.uid &&
+    (ctx.sourceLevel ?? 99) <= stats.level
+  ) {
+    dmg = Math.max(0, dmg - 2);
+  }
+
+  // GD04-093 Rey Za Burrel: reduce next damage received this turn by 2.
+  if (dmg > 0 && u.damageReductionNextTurn > 0) {
+    const red = Math.min(dmg, u.damageReductionNextTurn);
+    dmg -= red;
+    u.damageReductionNextTurn = 0;
+  }
+
+  if (dmg <= 0) {
+    logEvent(state, 'DAMAGE_UNIT', targetSeat, `${stats.name} prevented all incoming damage.`, {
+      cardId: u.cardId,
+      unitUid: u.uid,
+      amount: 0,
+      via: ctx.via,
+    });
+    return { dealt: 0, destroyed: false };
+  }
+
+  u.damage += dmg;
+  logEvent(
+    state,
+    'DAMAGE_UNIT',
+    targetSeat,
+    `${stats.name} took ${dmg} ${ctx.isBattle ? 'battle ' : ''}damage (${Math.max(0, stats.maxHp - u.damage)}/${stats.maxHp} HP left).`,
+    { cardId: u.cardId, unitUid: u.uid, amount: dmg, via: ctx.via }
+  );
+
+  // GD05-050 Gundam Exia Repair: When this Unit deals battle damage to an enemy Unit Lv<=4 with no paired Pilot, destroy it.
+  let forceDestroy = false;
+  if (ctx.isBattle && isEnemySource && ctx.sourceUnitUid) {
+    const srcUnit = state.players[ctx.sourceSeat].units.find(x => x.uid === ctx.sourceUnitUid);
+    if (srcUnit?.cardId === 'GD05-050' && stats.level <= 4 && !u.pilot) {
+      forceDestroy = true;
+    }
+  }
+
+  const destroyed = forceDestroy || u.damage >= stats.maxHp;
+  if (destroyed) {
+    destroyUnit(state, targetSeat, u.uid, ctx.isBattle ? 'battle' : 'effect', ctx.sourceSeat, ctx.sourceTraits);
+  }
+  return { dealt: dmg, destroyed };
+}
+
+export function destroyUnit(
+  state: GameState,
+  seat: Seat,
+  unitUid: string,
+  cause: 'battle' | 'effect' | 'scrap',
+  sourceSeat?: Seat,
+  sourceTraits?: string[]
+): UnitInPlay | null {
+  const p = state.players[seat];
+  const idx = p.units.findIndex(u => u.uid === unitUid);
+  if (idx < 0) return null;
+  const [u] = p.units.splice(idx, 1);
+  const meta = getCardOrTokenMeta(u.cardId);
+  const wasLinked = isUnitLinked(u);
+  const wasPaired = u.pilot !== null;
+  const pilotCard = u.pilot;
+
+  // Move Unit + paired Pilot to Trash (Q41; tokens cease to exist)
+  if (!u.isToken) {
+    p.trash.push({ uid: u.uid, cardId: u.cardId, owner: u.owner });
+  }
+  if (pilotCard) {
+    p.trash.push({ uid: pilotCard.uid, cardId: pilotCard.cardId, owner: pilotCard.owner });
+  }
+
+  logEvent(
+    state,
+    'UNIT_DESTROY',
+    seat,
+    cause === 'scrap'
+      ? `${meta.name} was scrapped to make room in the Battle Area.`
+      : `${meta.name} was destroyed${cause === 'battle' ? ' in battle' : ''}.`,
+    { cardId: u.cardId, unitUid: u.uid }
+  );
+
+  // Q27: Scrapping a Unit to deploy a 7th Unit is NOT treated as being destroyed!
+  if (cause !== 'scrap') {
+    pushTrigger(state, seat, 'ON_UNIT_DESTROYED', {
+      cardId: u.cardId,
+      unitUid: u.uid,
+      wasLinked,
+      wasPaired,
+      pilotCardId: pilotCard?.cardId ?? null,
+      pilotUid: pilotCard?.uid ?? null,
+      cause,
+      sourceSeat: sourceSeat ?? otherSeat(seat),
+      sourceTraits: sourceTraits ?? [],
+      unitTraits: meta.traits,
+    });
+  }
+
+  return u;
+}
+
+export function bounceUnitToHand(state: GameState, seat: Seat, unitUid: string, via?: string): boolean {
+  const p = state.players[seat];
+  const idx = p.units.findIndex(u => u.uid === unitUid);
+  if (idx < 0) return false;
+  const [u] = p.units.splice(idx, 1);
+  const meta = getCardOrTokenMeta(u.cardId);
+
+  // Q41: Paired Pilot moves to the same location as the Unit; refresh hidden UIDs!
+  if (!u.isToken) {
+    p.hand.push(refreshHiddenUid(state, { uid: u.uid, cardId: u.cardId, owner: u.owner }));
+  }
+  if (u.pilot) {
+    p.hand.push(refreshHiddenUid(state, u.pilot));
+  }
+  logEvent(state, 'UNIT_BOUNCE', seat, `${meta.name} returned to Player ${seat + 1}'s hand.`, {
+    cardId: u.cardId,
+    unitUid: u.uid,
+    via,
+  });
+  return true;
+}
+
+export function returnUnitToDeckBottom(state: GameState, seat: Seat, unitUid: string, via?: string): boolean {
+  const p = state.players[seat];
+  const idx = p.units.findIndex(u => u.uid === unitUid);
+  if (idx < 0) return false;
+  const [u] = p.units.splice(idx, 1);
+  const meta = getCardOrTokenMeta(u.cardId);
+
+  if (!u.isToken) {
+    p.deck.push(refreshHiddenUid(state, { uid: u.uid, cardId: u.cardId, owner: u.owner }));
+  }
+  if (u.pilot) {
+    p.deck.push(refreshHiddenUid(state, u.pilot));
+  }
+  logEvent(state, 'UNIT_BOUNCE', seat, `${meta.name} returned to the bottom of Player ${seat + 1}'s deck.`, {
+    cardId: u.cardId,
+    unitUid: u.uid,
+    via,
+  });
+  return true;
+}
+
+export function destroyBase(state: GameState, seat: Seat, cause: 'battle' | 'effect' | 'replace'): BaseInPlay | null {
+  const p = state.players[seat];
+  if (!p.base) return null;
+  const b = p.base;
+  p.base = null;
+  const meta = getCardOrTokenMeta(b.cardId);
+  if (!b.isToken) {
+    p.trash.push({ uid: b.uid, cardId: b.cardId, owner: b.owner });
+  }
+  logEvent(
+    state,
+    'BASE_DESTROY',
+    seat,
+    cause === 'replace' ? `${meta.name} was replaced and sent to trash.` : `${meta.name} was destroyed!`,
+    { cardId: b.cardId, unitUid: b.uid }
+  );
+
+  // Q29: Replacing a Base is NOT treated as being destroyed
+  if (cause !== 'replace' && b.cardId === 'GD02-127') {
+    // Freeden: 【Destroyed】Place the top 2 cards of your deck into your trash.
+    millCards(state, seat, 2);
+  }
+  return b;
+}
+
+export function dealDamageToShieldArea(
+  state: GameState,
+  targetSeat: Seat,
+  amount: number,
+  opts: {
+    isBattle: boolean;
+    isSuppression?: boolean;
+    sourceSeat: Seat;
+    sourceUnitUid?: string;
+    via?: string;
+  }
+): { brokeShieldCard: boolean } {
+  if (state.winner !== null) return { brokeShieldCard: false };
+  const target = state.players[targetSeat];
+  const sourceUnit = opts.sourceUnitUid
+    ? state.players[opts.sourceSeat].units.find(u => u.uid === opts.sourceUnitUid)
+    : undefined;
+  const sourceStats = sourceUnit ? getEffectiveStats(state, opts.sourceSeat, sourceUnit) : null;
+
+  // 1. Check Base first (Q32, Q37)
+  if (target.base) {
+    // ST07-015 Ptolemaios: While a rested friendly (CB) Unit is in play, this Base can't receive damage from enemy Units Lv<=3 (other than tokens).
+    if (
+      target.base.cardId === 'ST07-015' &&
+      sourceUnit &&
+      !sourceUnit.isToken &&
+      (sourceStats?.level ?? 99) <= 3 &&
+      target.units.some(u => u.rested && unitHasTrait(u, 'CB'))
+    ) {
+      logEvent(state, 'DAMAGE_BASE', targetSeat, `Ptolemaios blocked damage from Lv.${sourceStats?.level} Unit.`, {
+        cardId: target.base.cardId,
+        amount: 0,
+      });
+      return { brokeShieldCard: false };
+    }
+
+    if (amount <= 0) return { brokeShieldCard: false };
+    const bMeta = getCardOrTokenMeta(target.base.cardId);
+    target.base.damage += amount;
+    logEvent(
+      state,
+      'DAMAGE_BASE',
+      targetSeat,
+      `${bMeta.name} took ${amount} damage (${Math.max(0, bMeta.hp - target.base.damage)}/${bMeta.hp} HP left).`,
+      { cardId: target.base.cardId, amount, via: opts.via }
+    );
+    if (target.base.damage >= bMeta.hp) {
+      destroyBase(state, targetSeat, opts.isBattle ? 'battle' : 'effect');
+      queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceUnit, opts.isBattle);
+      return { brokeShieldCard: true };
+    }
+    return { brokeShieldCard: false };
+  }
+
+  // 2. Check Shields (Q32, Q35, Q165-Q167)
+  if (target.shields.length > 0) {
+    if (amount <= 0) return { brokeShieldCard: false }; // Q35: 0 AP cannot break a 1 HP Shield
+    const count = opts.isBattle && opts.isSuppression && target.shields.length >= 2 ? 2 : 1;
+    const broken = target.shields.splice(0, count);
+
+    for (const sh of broken) {
+      const def = CARDS[sh.cardId];
+      logEvent(
+        state,
+        'SHIELD_BREAK',
+        targetSeat,
+        `Player ${targetSeat + 1}'s Shield was destroyed — revealed ${def?.name ?? sh.cardId}!`,
+        { cardId: sh.cardId, via: opts.via }
+      );
+    }
+
+    // Queue Burst checks with priority (Q110: Burst gets priority!)
+    // Push in reverse so first broken checks first; defender decides whether to activate each Burst.
+    for (let i = broken.length - 1; i >= 0; i--) {
+      const sh = broken[i];
+      const def = CARDS[sh.cardId];
+      if (def && def.timings.includes('Burst')) {
+        pushTrigger(
+          state,
+          targetSeat,
+          'CHECK_BURST',
+          { cardUid: sh.uid, cardId: sh.cardId, owner: sh.owner },
+          true
+        );
+      } else {
+        target.trash.push(sh);
+      }
+    }
+
+    queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceUnit, opts.isBattle);
+    return { brokeShieldCard: true };
+  }
+
+  // 3. Direct attack to Player with 0 Base and 0 Shields (Q32, Q54)
+  if (opts.isBattle && amount >= 1) {
+    endMatch(state, opts.sourceSeat, 'Direct battle damage dealt with no Shields remaining');
+  }
+  return { brokeShieldCard: false };
+}
+
+function queueShieldCardDestroyedTriggers(
+  state: GameState,
+  sourceSeat: Seat,
+  sourceUnit: UnitInPlay | undefined,
+  isBattle: boolean
+): void {
+  if (!sourceUnit) return;
+  const p = state.players[sourceSeat];
+  const stats = getEffectiveStats(state, sourceSeat, sourceUnit);
+
+  // ST03-001 Sinanju: During your turn, when this Unit destroys an enemy shield area card with battle damage, deal 2 damage to 1 enemy Unit.
+  if (isBattle && state.activeSeat === sourceSeat && sourceUnit.cardId === 'ST03-001') {
+    pushTrigger(state, sourceSeat, 'SINANJU_SHIELD_PING', { sourceUid: sourceUnit.uid });
+  }
+
+  // GD05-098 Heero Yuy (White Pilot): When this Unit destroys an enemy shield area card with damage, 1 enemy Unit gets AP-2.
+  if (sourceUnit.pilot?.cardId === 'GD05-098') {
+    pushTrigger(state, sourceSeat, 'HEERO_WHITE_DEBUFF', { sourceUid: sourceUnit.uid });
+  }
+
+  // GD05-002 Strike Freedom buff: draw 1 when destroying an enemy card with battle damage this turn
+  if (isBattle && sourceUnit.drawOnDestroyThisTurn) {
+    drawCards(state, sourceSeat, 1, true);
+  }
+
+  // GD06-002 Infinite Justice Gundam: Once per turn during your turn when destroying enemy card with battle damage, recover 3 HP to an Orb Unit.
+  if (
+    isBattle &&
+    state.activeSeat === sourceSeat &&
+    sourceUnit.cardId === 'GD06-002' &&
+    !sourceUnit.usedAbilitiesThisTurn.includes('GD06-002-heal')
+  ) {
+    sourceUnit.usedAbilitiesThisTurn.push('GD06-002-heal');
+    pushTrigger(state, sourceSeat, 'INF_JUSTICE_HEAL', { sourceUid: sourceUnit.uid });
+  }
+
+  // GD02-001 Psycho Gundam: During Pair (Cyber-Newtype Pilot), when one of your (Titans) Units destroys an enemy shield area card with damage, recover 2 HP.
+  if (stats.traits.includes('Titans')) {
+    for (const u of p.units) {
+      if (u.cardId === 'GD02-001' && u.pilot && CARDS[u.pilot.cardId]?.traits.includes('Cyber-Newtype')) {
+        recoverUnitHp(state, sourceSeat, u.uid, 2);
+      }
+    }
+  }
+}
