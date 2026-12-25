@@ -179,9 +179,15 @@ export interface LogEvent {
   message: string;
   via?: string;
   cardId?: string;
+  sourceCardId?: string;
   targetCardId?: string;
   unitUid?: string;
   targetUid?: string;
+  slotIndex?: number;
+  targetSlotIndex?: number;
+  targetSeat?: Seat;
+  targetZone?: 'unit' | 'base' | 'shield' | 'player';
+  detail?: string;
   amount?: number;
 }
 

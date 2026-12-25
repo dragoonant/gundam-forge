@@ -202,4 +202,64 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     }
     expect(errors).toEqual([]);
   });
+
+  test('Live-play UX fixes: separated hand, enemy card backs, slot-filling board cards, interactive log refs, & auto-dismissing FX', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?auto&d0=blue-white-unicorn&d1=red-green-neo-zeon&seed=707');
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Wait a few seconds so units deploy and commands/combat occur with full FX enabled
+    await page.waitForTimeout(4200);
+    await page.screenshot({ path: 'e2e-out/battle-ux-updated.png' });
+
+    // 1. Enemy hand renders unmistakable SVG card backs + FOE HAND label
+    await expect(page.locator('.gf-opp-hand-label')).toHaveText('FOE HAND');
+    const backCount = await page.locator('.gf-opp-hand .gf-card-back-svg').count();
+    expect(backCount).toBeGreaterThan(0);
+
+    // 2. Bottom hand cards do NOT overlap when they fit comfortably on desktop
+    const handRects = await page
+      .locator('[data-testid="player-hand"] .gf-hand-card-wrap')
+      .evaluateAll(els => els.map(e => e.getBoundingClientRect()));
+    if (handRects.length >= 2 && handRects.length <= 8) {
+      expect(handRects[1].left, 'Bottom hand cards should be separated when space permits').toBeGreaterThan(
+        handRects[0].right - 1
+      );
+    }
+
+    // 3. Deployed board cards fill their slots cleanly while preserving 5:7 aspect ratio
+    const slotMetrics = await page.locator('.gf-unit-slot:not(.is-empty)').evaluateAll(slots =>
+      slots.map(slot => {
+        const sr = slot.getBoundingClientRect();
+        const card = slot.querySelector('.gf-card');
+        const cr = card ? card.getBoundingClientRect() : null;
+        return {
+          sw: sr.width,
+          sh: sr.height,
+          cw: cr?.width ?? 0,
+          ch: cr?.height ?? 0,
+        };
+      })
+    );
+    if (slotMetrics.length > 0) {
+      const m = slotMetrics[0];
+      expect(m.cw / m.sw, 'Board card should fill slot width cleanly').toBeGreaterThan(0.55);
+      const ratio = m.cw / Math.max(1, m.ch);
+      expect(ratio, 'Board card should preserve ~5:7 aspect ratio').toBeGreaterThan(0.62);
+      expect(ratio, 'Board card should preserve ~5:7 aspect ratio').toBeLessThan(0.82);
+    }
+
+    // 4. Open Battle Log -> underlined interactive card links appear and tapping/clicking opens CardZoom
+    await page.getByRole('button', { name: /LOG \(/ }).click();
+    await expect(page.getByTestId('log-drawer')).toBeVisible();
+    const logLinks = page.locator('[data-testid="log-drawer"] [data-log-card-ref="true"]');
+    expect(await logLinks.count()).toBeGreaterThan(0);
+    await logLinks.first().click();
+    await expect(page.getByTestId('card-zoom-overlay')).toBeVisible();
+    await page.screenshot({ path: 'e2e-out/battle-log-zoom.png' });
+    await page.getByRole('button', { name: 'Close card preview' }).click();
+    await expect(page.getByTestId('card-zoom-overlay')).toHaveCount(0);
+  });
 });

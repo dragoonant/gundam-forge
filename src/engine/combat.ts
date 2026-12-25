@@ -42,9 +42,15 @@ export function logEvent(
   extra?: Partial<{
     via: string;
     cardId: string;
+    sourceCardId: string;
     targetCardId: string;
     unitUid: string;
     targetUid: string;
+    slotIndex: number;
+    targetSlotIndex: number;
+    targetSeat: Seat;
+    targetZone: 'unit' | 'base' | 'shield' | 'player';
+    detail: string;
     amount: number;
   }>
 ): void {
@@ -197,7 +203,7 @@ export function deployUnitToken(
     'TOKEN_DEPLOY',
     seat,
     `Player ${seat + 1} deployed ${rested ? 'rested ' : ''}${tok.name} token (${tok.ap}/${tok.hp}).`,
-    { cardId: tokenId, unitUid: unit.uid }
+    { cardId: tokenId, unitUid: unit.uid, slotIndex: unit.slotIndex, targetZone: 'unit' }
   );
   return unit;
 }
@@ -211,7 +217,13 @@ export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amo
   const meta = getCardOrTokenMeta(u.cardId);
   logEvent(state, 'UNIT_RECOVER', seat, `${meta.name} recovered ${healed} HP.`, {
     cardId: u.cardId,
+    targetCardId: u.cardId,
     unitUid: u.uid,
+    slotIndex: u.slotIndex,
+    targetSlotIndex: u.slotIndex,
+    targetSeat: seat,
+    targetZone: 'unit',
+    detail: `Recovered +${healed} HP`,
     amount: healed,
   });
 
@@ -316,10 +328,20 @@ export function dealDamageToUnit(
     u.damageReductionNextTurn = 0;
   }
 
+  const viaDef = ctx.via && CARDS[ctx.via] ? CARDS[ctx.via] : null;
+  const viaPrefix = viaDef ? `${viaDef.name} → ` : '';
+
   if (dmg <= 0) {
-    logEvent(state, 'DAMAGE_UNIT', targetSeat, `${stats.name} prevented all incoming damage.`, {
+    logEvent(state, 'DAMAGE_UNIT', targetSeat, `${viaPrefix}${stats.name} prevented all incoming damage.`, {
       cardId: u.cardId,
+      sourceCardId: viaDef?.id ?? ctx.sourceCardId,
+      targetCardId: u.cardId,
       unitUid: u.uid,
+      slotIndex: u.slotIndex,
+      targetSlotIndex: u.slotIndex,
+      targetSeat,
+      targetZone: 'unit',
+      detail: 'Damage prevented (0)',
       amount: 0,
       via: ctx.via,
     });
@@ -327,12 +349,25 @@ export function dealDamageToUnit(
   }
 
   u.damage += dmg;
+  const hpLeft = Math.max(0, stats.maxHp - u.damage);
   logEvent(
     state,
     'DAMAGE_UNIT',
     targetSeat,
-    `${stats.name} took ${dmg} ${ctx.isBattle ? 'battle ' : ''}damage (${Math.max(0, stats.maxHp - u.damage)}/${stats.maxHp} HP left).`,
-    { cardId: u.cardId, unitUid: u.uid, amount: dmg, via: ctx.via }
+    `${viaPrefix}${stats.name} took ${dmg} ${ctx.isBattle ? 'battle ' : ''}damage (${hpLeft}/${stats.maxHp} HP left).`,
+    {
+      cardId: u.cardId,
+      sourceCardId: viaDef?.id ?? ctx.sourceCardId,
+      targetCardId: u.cardId,
+      unitUid: u.uid,
+      slotIndex: u.slotIndex,
+      targetSlotIndex: u.slotIndex,
+      targetSeat,
+      targetZone: 'unit',
+      detail: `${dmg} ${ctx.isBattle ? 'battle ' : ''}dmg (${hpLeft}/${stats.maxHp} HP)`,
+      amount: dmg,
+      via: ctx.via,
+    }
   );
 
   // GD05-050 Gundam Exia Repair: When this Unit deals battle damage to an enemy Unit Lv<=4 with no paired Pilot, destroy it.
@@ -384,8 +419,17 @@ export function destroyUnit(
     seat,
     cause === 'scrap'
       ? `${meta.name} was scrapped to make room in the Battle Area.`
-      : `${meta.name} was destroyed${cause === 'battle' ? ' in battle' : ''}.`,
-    { cardId: u.cardId, unitUid: u.uid }
+      : `${meta.name} was destroyed${cause === 'battle' ? ' in battle' : ' by card effect'}.`,
+    {
+      cardId: u.cardId,
+      targetCardId: u.cardId,
+      unitUid: u.uid,
+      slotIndex: u.slotIndex,
+      targetSlotIndex: u.slotIndex,
+      targetSeat: seat,
+      targetZone: 'unit',
+      detail: cause === 'scrap' ? 'Scrapped' : cause === 'battle' ? 'Destroyed in battle' : 'Destroyed by effect',
+    }
   );
 
   // Q27: Scrapping a Unit to deploy a 7th Unit is NOT treated as being destroyed!
@@ -421,11 +465,25 @@ export function bounceUnitToHand(state: GameState, seat: Seat, unitUid: string, 
   if (u.pilot) {
     p.hand.push(refreshHiddenUid(state, u.pilot));
   }
-  logEvent(state, 'UNIT_BOUNCE', seat, `${meta.name} returned to Player ${seat + 1}'s hand.`, {
-    cardId: u.cardId,
-    unitUid: u.uid,
-    via,
-  });
+  const viaDef = via && CARDS[via] ? CARDS[via] : null;
+  logEvent(
+    state,
+    'UNIT_BOUNCE',
+    seat,
+    `${viaDef ? `${viaDef.name} → ` : ''}${meta.name} returned to Player ${seat + 1}'s hand.`,
+    {
+      cardId: u.cardId,
+      sourceCardId: viaDef?.id,
+      targetCardId: u.cardId,
+      unitUid: u.uid,
+      slotIndex: u.slotIndex,
+      targetSlotIndex: u.slotIndex,
+      targetSeat: seat,
+      targetZone: 'unit',
+      detail: 'Returned to hand',
+      via,
+    }
+  );
   return true;
 }
 
@@ -442,11 +500,25 @@ export function returnUnitToDeckBottom(state: GameState, seat: Seat, unitUid: st
   if (u.pilot) {
     p.deck.push(refreshHiddenUid(state, u.pilot));
   }
-  logEvent(state, 'UNIT_BOUNCE', seat, `${meta.name} returned to the bottom of Player ${seat + 1}'s deck.`, {
-    cardId: u.cardId,
-    unitUid: u.uid,
-    via,
-  });
+  const viaDef = via && CARDS[via] ? CARDS[via] : null;
+  logEvent(
+    state,
+    'UNIT_BOUNCE',
+    seat,
+    `${viaDef ? `${viaDef.name} → ` : ''}${meta.name} returned to the bottom of Player ${seat + 1}'s deck.`,
+    {
+      cardId: u.cardId,
+      sourceCardId: viaDef?.id,
+      targetCardId: u.cardId,
+      unitUid: u.uid,
+      slotIndex: u.slotIndex,
+      targetSlotIndex: u.slotIndex,
+      targetSeat: seat,
+      targetZone: 'unit',
+      detail: 'Returned to deck bottom',
+      via,
+    }
+  );
   return true;
 }
 
@@ -464,7 +536,7 @@ export function destroyBase(state: GameState, seat: Seat, cause: 'battle' | 'eff
     'BASE_DESTROY',
     seat,
     cause === 'replace' ? `${meta.name} was replaced and sent to trash.` : `${meta.name} was destroyed!`,
-    { cardId: b.cardId, unitUid: b.uid }
+    { cardId: b.cardId, targetCardId: b.cardId, unitUid: b.uid, targetSeat: seat, targetZone: 'base' }
   );
 
   // Q29: Replacing a Base is NOT treated as being destroyed
@@ -533,7 +605,7 @@ export function dealDamageToShieldArea(
       'DAMAGE_BASE',
       targetSeat,
       `${bMeta.name} took ${amount} damage (${Math.max(0, bMeta.hp - target.base.damage)}/${bMeta.hp} HP left).`,
-      { cardId: target.base.cardId, amount, via: opts.via }
+      { cardId: target.base.cardId, targetCardId: target.base.cardId, targetSeat, targetZone: 'base', amount, via: opts.via }
     );
     if (target.base.damage >= bMeta.hp) {
       destroyBase(state, targetSeat, opts.isBattle ? 'battle' : 'effect');
@@ -556,7 +628,7 @@ export function dealDamageToShieldArea(
         'SHIELD_BREAK',
         targetSeat,
         `Player ${targetSeat + 1}'s Shield was destroyed — revealed ${def?.name ?? sh.cardId}!`,
-        { cardId: sh.cardId, via: opts.via }
+        { cardId: sh.cardId, targetCardId: sh.cardId, targetSeat, targetZone: 'shield', via: opts.via }
       );
     }
 

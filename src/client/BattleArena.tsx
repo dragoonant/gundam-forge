@@ -16,8 +16,10 @@ import {
   type UnitInPlay,
 } from '../engine/index.ts';
 import { BattleFxLayer } from './BattleFxLayer.tsx';
+import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
+import { LogMessage } from './LogMessage.tsx';
 import { getPlaymatArtUrl } from './artManifest.ts';
 
 interface BattleArenaProps {
@@ -86,7 +88,17 @@ export function BattleArena({
   const [toast, setToast] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
+  const [boardShaking, setBoardShaking] = useState(false);
+  const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
+  const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
+  const [handTrayWidth, setHandTrayWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
 
+  const handTrayRef = useRef<HTMLElement | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const lastAnimSeqRef = useRef(0);
+  const shakeTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -94,10 +106,102 @@ export function BattleArena({
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Auto-clear zoom, selections, and hidden-prompt state whenever pending or turn/phase changes (Rule 32)
-  const pendingId = state.pending?.id ?? null;
+  const triggerBoardShake = useCallback(() => {
+    if (speed === 'instant') return;
+    setBoardShaking(true);
+    if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = window.setTimeout(() => setBoardShaking(false), 240);
+  }, [speed]);
+
+  // Measure hand tray width dynamically so cards stay separated whenever room exists!
   useEffect(() => {
-    clearZoom();
+    const el = handTrayRef.current;
+    if (!el) return;
+    const measure = () => setHandTrayWidth(el.clientWidth || window.innerWidth);
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+
+  // Track freshly deployed & attacking units for kinetic card animations (safe independent timers)
+  useEffect(() => {
+    if (state.log.length === 0) {
+      lastAnimSeqRef.current = 0;
+      return;
+    }
+    const fresh = state.log.filter(ev => ev.seq > lastAnimSeqRef.current);
+    if (fresh.length === 0) return;
+    lastAnimSeqRef.current = fresh[fresh.length - 1].seq;
+    if (speed === 'instant') return;
+
+    const deployed: string[] = [];
+    const attacked: string[] = [];
+    for (const ev of fresh) {
+      if ((ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') && ev.unitUid) {
+        deployed.push(ev.unitUid);
+      }
+      if (ev.type === 'ATTACK_DECLARE' && ev.unitUid) {
+        attacked.push(ev.unitUid);
+      }
+    }
+    if (deployed.length > 0) {
+      setRecentDeployUids(prev => {
+        const next = new Set(prev);
+        for (const id of deployed) next.add(id);
+        return next;
+      });
+      window.setTimeout(() => {
+        setRecentDeployUids(prev => {
+          const next = new Set(prev);
+          for (const id of deployed) next.delete(id);
+          return next;
+        });
+      }, speed === 'quick' ? 380 : 580);
+    }
+    if (attacked.length > 0) {
+      setRecentAttackUids(prev => {
+        const next = new Set(prev);
+        for (const id of attacked) next.add(id);
+        return next;
+      });
+      window.setTimeout(() => {
+        setRecentAttackUids(prev => {
+          const next = new Set(prev);
+          for (const id of attacked) next.delete(id);
+          return next;
+        });
+      }, speed === 'quick' ? 320 : 480);
+    }
+  }, [state.log, speed]);
+
+  // Clean up any active window drag listeners on unmount
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Auto-clear transient zoom, drag ghost, selections, and hidden-prompt state whenever state/log advances (Rule 32 & Safari stuck-card guard!)
+  const pendingId = state.pending?.id ?? null;
+  const logLen = state.log.length;
+  useEffect(() => {
+    clearZoom({ keepPinned: true });
+    setDrag(null);
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+  }, [logLen, clearZoom]);
+
+  useEffect(() => {
+    clearZoom({ keepPinned: true });
+    setDrag(null);
     setSelectedChoiceIds([]);
     setHidePromptModal(false);
     setSelectedAttackerUid(null);
@@ -196,6 +300,13 @@ export function BattleArena({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      window.removeEventListener('keydown', onEsc);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+    };
+
+    const onEsc = (ke: KeyboardEvent) => {
+      if (ke.key === 'Escape') onCancel();
     };
 
     const onMove = (me: PointerEvent) => {
@@ -318,11 +429,16 @@ export function BattleArena({
     const onCancel = () => {
       cleanup();
       setDrag(null);
+      clearZoom();
     };
 
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    window.addEventListener('keydown', onEsc);
   };
 
   // Arrange 6 slots for each side cleanly
@@ -415,9 +531,20 @@ export function BattleArena({
               ? 'END ACTION'
               : 'MATCH OVER';
 
+  // Dynamic hand card spacing: keep cards cleanly separated whenever they fit!
+  const handCount = me.hand.length;
+  const handCardWidth = handTrayWidth <= 640 ? 74 : handTrayWidth <= 1060 ? 92 : 108;
+  const desiredGap = handTrayWidth <= 640 ? 6 : 10;
+  const usableHandW = Math.max(240, handTrayWidth - 28);
+  const unstackedTotal = handCount * handCardWidth + Math.max(0, handCount - 1) * desiredGap;
+  const handOverlapMargin =
+    handCount <= 1 || unstackedTotal <= usableHandW
+      ? desiredGap
+      : Math.max(-(handCardWidth - 36), Math.floor((usableHandW - handCount * handCardWidth) / (handCount - 1)));
+
   return (
     <div
-      className="gf-arena"
+      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''}`}
       data-testid="battle-arena"
       style={
         playmatUrl
@@ -444,11 +571,14 @@ export function BattleArena({
           </div>
         </div>
 
-        {/* Opponent Hand Card Backs (Rule 30: small & countable at a glance) */}
+        {/* Opponent Hand Card Backs (Rule 30: unmistakable mecha card backs, countable at a glance) */}
         <div className="gf-opp-hand" aria-label={`Opponent hand: ${opp.hand.length} cards`}>
-          {Array.from({ length: Math.min(opp.hand.length, 10) }).map((_, i) => (
-            <div key={i} className="gf-card-back-mini" />
-          ))}
+          <span className="gf-opp-hand-label">FOE HAND</span>
+          <div className="gf-opp-hand-fan">
+            {Array.from({ length: Math.min(opp.hand.length, 10) }).map((_, i) => (
+              <CardBack key={i} size="sm" className="gf-opp-card-back" />
+            ))}
+          </div>
           <span className="gf-opp-hand-count">{opp.hand.length}</span>
         </div>
 
@@ -482,6 +612,7 @@ export function BattleArena({
         <aside className="gf-col-left">
           {/* Opponent Shields & Base */}
           <div
+            data-board-zone={`shields-${oppSeat}`}
             className={`gf-shield-zone gf-opp-shield-zone ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
             onClick={() => {
               if (selectedAttackerUid && canAttackOppPlayer) {
@@ -498,7 +629,7 @@ export function BattleArena({
                 <div key={i} className={`gf-shield-cell ${i < opp.shields.length ? 'is-intact' : 'is-broken'}`} />
               ))}
             </div>
-            <div className="gf-base-slot">
+            <div className="gf-base-slot" data-board-zone={`base-${oppSeat}`}>
               {opp.base ? (
                 <div className="gf-base-card-wrap">
                   <CardFace
@@ -525,10 +656,11 @@ export function BattleArena({
 
           {/* Player Shields & Base */}
           <div
+            data-board-zone={`shields-${humanSeat}`}
             className={`gf-shield-zone gf-my-shield-zone ${dragCanDeployBase ? 'is-drop-ready' : ''}`}
             data-drop-zone="base"
           >
-            <div className="gf-base-slot">
+            <div className="gf-base-slot" data-board-zone={`base-${humanSeat}`}>
               {me.base ? (
                 <div className="gf-base-card-wrap">
                   <CardFace
@@ -576,7 +708,11 @@ export function BattleArena({
             {oppSlots.map((u, slotIdx) => {
               if (!u) {
                 return (
-                  <div key={`opp-empty-${slotIdx}`} className="gf-unit-slot is-empty">
+                  <div
+                    key={`opp-empty-${slotIdx}`}
+                    data-board-slot={`s${oppSeat}-${slotIdx}`}
+                    className="gf-unit-slot is-empty"
+                  >
                     <span className="gf-slot-num">E{slotIdx + 1}</span>
                   </div>
                 );
@@ -587,10 +723,21 @@ export function BattleArena({
                 state.battle &&
                 (state.battle.attackerUid === u.uid ||
                   (state.battle.target.kind === 'unit' && state.battle.target.unitUid === u.uid));
+              const isJustDeployed = recentDeployUids.has(u.uid);
+              const isLunging = recentAttackUids.has(u.uid);
               return (
                 <div
                   key={u.uid}
-                  className={`gf-unit-slot ${isAttackTarget ? 'is-attack-target' : ''} ${isBattling ? 'is-battling-opp' : ''}`}
+                  data-board-slot={`s${oppSeat}-${slotIdx}`}
+                  className={[
+                    'gf-unit-slot',
+                    isAttackTarget ? 'is-attack-target' : '',
+                    isBattling ? 'is-battling-opp' : '',
+                    isJustDeployed ? 'is-just-deployed' : '',
+                    isLunging ? 'is-lunging-down' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   onClick={() => {
                     if (selectedAttackerUid && isAttackTarget) {
                       dispatchSafe({
@@ -603,7 +750,7 @@ export function BattleArena({
                 >
                   <CardFace
                     cardId={u.cardId}
-                    size="sm"
+                    size="slot"
                     unitStats={stats}
                     pilotCardId={u.pilot?.cardId ?? null}
                     rested={u.rested}
@@ -681,6 +828,7 @@ export function BattleArena({
                   <div
                     key={`my-empty-${slotIdx}`}
                     data-drop-slot={slotIdx}
+                    data-board-slot={`s${humanSeat}-${slotIdx}`}
                     className={`gf-unit-slot is-empty ${isDropSlot ? 'is-drop-ready' : ''}`}
                   >
                     <span className="gf-slot-num">{isDropSlot ? 'DEPLOY' : `U${slotIdx + 1}`}</span>
@@ -699,17 +847,22 @@ export function BattleArena({
                 state.battle &&
                 (state.battle.attackerUid === u.uid ||
                   (state.battle.target.kind === 'unit' && state.battle.target.unitUid === u.uid));
+              const isJustDeployed = recentDeployUids.has(u.uid);
+              const isLunging = recentAttackUids.has(u.uid);
 
               return (
                 <div
                   key={u.uid}
                   data-drop-slot={slotIdx}
+                  data-board-slot={`s${humanSeat}-${slotIdx}`}
                   data-friendly-unit-uid={u.uid}
                   className={[
                     'gf-unit-slot',
                     isSelected ? 'is-selected-slot' : '',
                     isDropOnUnit ? 'is-drop-ready' : '',
                     isBattling ? 'is-battling-me' : '',
+                    isJustDeployed ? 'is-just-deployed' : '',
+                    isLunging ? 'is-lunging-up' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -725,7 +878,7 @@ export function BattleArena({
                 >
                   <CardFace
                     cardId={u.cardId}
-                    size="sm"
+                    size="slot"
                     unitStats={stats}
                     pilotCardId={u.pilot?.cardId ?? null}
                     rested={u.rested}
@@ -828,7 +981,10 @@ export function BattleArena({
           {/* Player Clickable Piles */}
           <div className="gf-pile-cluster">
             <button className="gf-pile-btn gf-pile-deck" onClick={() => setPileView('my-deck')}>
-              <span className="gf-pile-label">DECK</span>
+              <div className="gf-pile-deck-head">
+                <CardBack size="xs" />
+                <span className="gf-pile-label">DECK</span>
+              </div>
               <strong className="gf-pile-num">{me.deck.length}</strong>
             </button>
             <button className="gf-pile-btn" onClick={() => setPileView('my-trash')}>
@@ -845,16 +1001,17 @@ export function BattleArena({
         </aside>
       </main>
 
-      {/* BOTTOM HAND (Rule 30 Centered + Rule 31 Drag-to-Play Only) */}
-      <footer className="gf-hand-tray" data-drop-zone="hand" data-testid="player-hand">
+      {/* BOTTOM HAND (Rule 30 Centered + Rule 31 Drag-to-Play Only; separated whenever room allows!) */}
+      <footer ref={handTrayRef} className="gf-hand-tray" data-drop-zone="hand" data-testid="player-hand">
         <div className="gf-hand-fan">
-          {me.hand.map(c => {
+          {me.hand.map((c, idx) => {
             const isPlayable = playableHandUids.has(c.uid);
             const isBeingDragged = drag?.active && drag.cardUid === c.uid;
             return (
               <div
                 key={c.uid}
                 className={`gf-hand-card-wrap ${isBeingDragged ? 'is-dragging-source' : ''}`}
+                style={idx > 0 ? { marginLeft: `${handOverlapMargin}px` } : undefined}
               >
                 <CardFace
                   cardId={c.cardId}
@@ -900,14 +1057,22 @@ export function BattleArena({
         </div>
       )}
 
-      {/* LOG-DRIVEN KINETIC FX LAYER (Rule 34) */}
-      <BattleFxLayer log={state.log} speed={speed} />
+      {/* LOG-DRIVEN KINETIC FX LAYER (Rule 34 — guaranteed cleanup + varied animations) */}
+      <BattleFxLayer
+        log={state.log}
+        speed={speed}
+        humanSeat={humanSeat}
+        onBoardShake={triggerBoardShake}
+      />
 
-      {/* SLIDING LOG DRAWER (Rule 30: overlays board without shifting layout) */}
+      {/* SLIDING LOG DRAWER (Rule 30 + interactive underlined card & target refs!) */}
       {logOpen && (
         <div className="gf-log-drawer" data-testid="log-drawer">
           <div className="gf-log-header">
-            <span>BATTLE LOG</span>
+            <div className="gf-log-header-title">
+              <span>BATTLE LOG</span>
+              <span className="gf-log-hint">Hover / tap underlined cards to inspect</span>
+            </div>
             <button className="gf-hud-btn" onClick={() => setLogOpen(false)}>
               CLOSE
             </button>
@@ -916,7 +1081,7 @@ export function BattleArena({
             {[...state.log].reverse().map(ev => (
               <div key={ev.seq} className={`gf-log-item gf-log-seat-${ev.seat}`}>
                 <span className="gf-log-turn">T{ev.turn}</span>
-                <span>{ev.message}</span>
+                <LogMessage event={ev} />
               </div>
             ))}
           </div>

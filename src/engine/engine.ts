@@ -804,7 +804,16 @@ export function apply(prevState: GameState, action: Action): GameState {
         'BLOCK_DECLARE',
         defSeat,
         `${getCardOrTokenMeta(blocker.cardId).name} intercepted the attack with <Blocker>!`,
-        { cardId: blocker.cardId, unitUid: blocker.uid }
+        {
+          cardId: blocker.cardId,
+          targetCardId: blocker.cardId,
+          unitUid: blocker.uid,
+          slotIndex: blocker.slotIndex,
+          targetSlotIndex: blocker.slotIndex,
+          targetSeat: defSeat,
+          targetZone: 'unit',
+          detail: 'Intercepted attack with <Blocker>',
+        }
       );
     }
     enterBattleActionStep(state);
@@ -864,7 +873,17 @@ export function apply(prevState: GameState, action: Action): GameState {
         linked ? 'LINK_ACTIVATE' : 'PILOT_PAIR',
         seat,
         `Paired ${def.commandPilotName} (${def.name}) with ${getCardOrTokenMeta(targetU.cardId).name}${linked ? ' — LINK UNIT!' : ''}.`,
-        { cardId: def.id, targetCardId: targetU.cardId, unitUid: targetU.uid }
+        {
+          cardId: def.id,
+          sourceCardId: def.id,
+          targetCardId: targetU.cardId,
+          unitUid: targetU.uid,
+          slotIndex: targetU.slotIndex,
+          targetSlotIndex: targetU.slotIndex,
+          targetSeat: seat,
+          targetZone: 'unit',
+          detail: linked ? `Linked with ${getCardOrTokenMeta(targetU.cardId).name}` : `Paired with ${getCardOrTokenMeta(targetU.cardId).name}`,
+        }
       );
       pushTrigger(state, seat, 'ON_UNIT_PAIRED', { unitUid: targetU.uid, pilotCardId: def.id });
       processTriggerQueue(state);
@@ -882,7 +901,11 @@ export function apply(prevState: GameState, action: Action): GameState {
     payResourceCost(state, seat, cost);
     p.hand.splice(idx, 1);
     p.trash.push(card);
-    logEvent(state, 'COMMAND_PLAY', seat, `Player ${seat + 1} played Command ${def.name}.`, { cardId: def.id });
+    logEvent(state, 'COMMAND_PLAY', seat, `Player ${seat + 1} played Command ${def.name}.`, {
+      cardId: def.id,
+      sourceCardId: def.id,
+      detail: def.summary,
+    });
     resolveCommandEffect(state, seat, def.id, false);
     processTriggerQueue(state);
 
@@ -981,7 +1004,19 @@ export function apply(prevState: GameState, action: Action): GameState {
       linked ? 'LINK_ACTIVATE' : 'PILOT_PAIR',
       seat,
       `Paired ${def.name} with ${getCardOrTokenMeta(targetU.cardId).name}${linked ? ' — LINK UNIT ACTIVATED!' : ''}.`,
-      { cardId: def.id, targetCardId: targetU.cardId, unitUid: targetU.uid }
+      {
+        cardId: def.id,
+        sourceCardId: def.id,
+        targetCardId: targetU.cardId,
+        unitUid: targetU.uid,
+        slotIndex: targetU.slotIndex,
+        targetSlotIndex: targetU.slotIndex,
+        targetSeat: seat,
+        targetZone: 'unit',
+        detail: linked
+          ? `Linked with ${getCardOrTokenMeta(targetU.cardId).name} (+${def.ap}/+${def.hp})`
+          : `Paired with ${getCardOrTokenMeta(targetU.cardId).name} (+${def.ap}/+${def.hp})`,
+      }
     );
     pushTrigger(state, seat, 'ON_UNIT_PAIRED', { unitUid: targetU.uid, pilotCardId: def.id });
     processTriggerQueue(state);
@@ -1002,10 +1037,17 @@ export function apply(prevState: GameState, action: Action): GameState {
     attacker.rested = true;
     const defSeat = otherSeat(seat);
     const aMeta = getCardOrTokenMeta(attacker.cardId);
+    const defPlayer = state.players[defSeat];
+    const targetUnit =
+      action.target.kind === 'unit'
+        ? defPlayer.units.find(u => u.uid === (action.target as { kind: 'unit'; unitUid: string }).unitUid)
+        : undefined;
     const targetLabel =
       action.target.kind === 'player'
-        ? `Player ${defSeat + 1}`
-        : getCardOrTokenMeta(state.players[defSeat].units.find(u => u.uid === (action.target as { kind: 'unit'; unitUid: string }).unitUid)!.cardId).name;
+        ? defPlayer.base
+          ? `${getCardOrTokenMeta(defPlayer.base.cardId).name} (Player ${defSeat + 1})`
+          : `Player ${defSeat + 1} (${defPlayer.shields.length} Shields)`
+        : getCardOrTokenMeta(targetUnit!.cardId).name;
 
     state.battle = {
       attackerSeat: seat,
@@ -1020,8 +1062,15 @@ export function apply(prevState: GameState, action: Action): GameState {
 
     logEvent(state, 'ATTACK_DECLARE', seat, `${aMeta.name} attacked ${targetLabel}!`, {
       cardId: attacker.cardId,
+      sourceCardId: attacker.cardId,
+      targetCardId: targetUnit ? targetUnit.cardId : defPlayer.base?.cardId,
       unitUid: attacker.uid,
-      targetUid: action.target.kind === 'unit' ? action.target.unitUid : undefined,
+      targetUid: targetUnit?.uid,
+      slotIndex: attacker.slotIndex,
+      targetSlotIndex: targetUnit?.slotIndex,
+      targetSeat: defSeat,
+      targetZone: targetUnit ? 'unit' : defPlayer.base ? 'base' : 'shield',
+      detail: `Target: ${targetLabel}`,
     });
 
     pushTrigger(state, seat, 'ON_ATTACK_DECLARED', { attackerUid: attacker.uid });

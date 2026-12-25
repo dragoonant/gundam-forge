@@ -11,12 +11,16 @@ export interface ZoomTarget {
   pilotCardId?: string | null;
   unitStats?: EffectiveUnitStats | null;
   pointerType: 'mouse' | 'touch';
+  /** 'pinned' allows mobile users to tap an underlined card in the log and dismiss by tapping anywhere */
+  pinned?: boolean;
+  /** Prefer placing preview to the left of the trigger (e.g. inside right-docked Log Drawer) */
+  preferLeft?: boolean;
 }
 
 interface ZoomContextValue {
   zoom: ZoomTarget | null;
   showZoom: (target: ZoomTarget) => void;
-  clearZoom: () => void;
+  clearZoom: (opts?: { keepPinned?: boolean }) => void;
 }
 
 const ZoomContext = createContext<ZoomContextValue>({
@@ -33,36 +37,49 @@ export function CardZoomProvider({ children }: { children: React.ReactNode }) {
   const [zoom, setZoom] = useState<ZoomTarget | null>(null);
 
   const showZoom = useCallback((target: ZoomTarget) => {
-    setZoom(target);
+    setZoom(prev => {
+      // Never let a stray mouse hover overwrite an explicitly pinned preview
+      if (prev?.pinned && !target.pinned) return prev;
+      return target;
+    });
   }, []);
 
-  const clearZoom = useCallback(() => {
-    setZoom(null);
+  const clearZoom = useCallback((opts?: { keepPinned?: boolean }) => {
+    setZoom(prev => (opts?.keepPinned && prev?.pinned ? prev : null));
   }, []);
 
-  // Rule 32: Auto-clear zoom on Escape, window blur, or scroll
+  // Rule 32: Auto-clear zoom on Escape, window blur, or tapping outside a pinned preview
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setZoom(null);
     };
     const onBlur = () => setZoom(null);
+    const onPointerDown = (e: PointerEvent) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('[data-log-card-ref="true"]') || targetEl?.closest('[data-testid="card-zoom-overlay"]')) {
+        return;
+      }
+      setZoom(prev => (prev && (prev.pinned || prev.pointerType === 'mouse') ? null : prev));
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointerdown', onPointerDown, true);
     };
   }, []);
 
   return (
     <ZoomContext.Provider value={{ zoom, showZoom, clearZoom }}>
       {children}
-      {zoom && <CardZoomOverlay target={zoom} />}
+      {zoom && <CardZoomOverlay target={zoom} onClose={clearZoom} />}
     </ZoomContext.Provider>
   );
 }
 
-function CardZoomOverlay({ target }: { target: ZoomTarget }) {
+function CardZoomOverlay({ target, onClose }: { target: ZoomTarget; onClose: () => void }) {
   const card = CARDS[target.cardId];
   const token = !card ? TOKENS[target.cardId] : null;
   if (!card && !token) return null;
@@ -75,13 +92,21 @@ function CardZoomOverlay({ target }: { target: ZoomTarget }) {
   const zW = Math.min(286, vw - 24);
   const zH = Math.min(416, vh - 24);
 
-  // Rule 32: Enlarge in place under pointer (growing upward for bottom cards),
-  // or offset away from held touch point so finger never covers text!
   let left = target.rect.left + target.rect.width / 2 - zW / 2;
   let top = target.rect.top + target.rect.height / 2 - zH / 2;
 
-  if (target.pointerType === 'touch') {
-    // Prefer placing above the touched card, else to the side
+  if (target.preferLeft) {
+    // Position completely to the left of the right-docked Log Drawer with zero overlap
+    const drawerEl = typeof document !== 'undefined' ? document.querySelector('[data-testid="log-drawer"]') : null;
+    const anchorLeft = drawerEl ? Math.min(target.rect.left, drawerEl.getBoundingClientRect().left) : target.rect.left;
+    if (anchorLeft - zW - 14 >= 12) {
+      left = anchorLeft - zW - 14;
+      top = Math.max(52, Math.min(vh - zH - 12, target.rect.top - 40));
+    } else {
+      left = Math.max(12, (vw - zW) / 2);
+      top = Math.max(12, (vh - zH) / 2);
+    }
+  } else if (target.pointerType === 'touch') {
     if (target.rect.top - zH - 14 >= 12) {
       top = target.rect.top - zH - 14;
     } else if (target.rect.left + target.rect.width + 14 + zW <= vw - 12) {
@@ -107,7 +132,7 @@ function CardZoomOverlay({ target }: { target: ZoomTarget }) {
 
   return (
     <div
-      className="gf-zoom-overlay"
+      className={`gf-zoom-overlay ${target.pinned ? 'is-pinned' : ''}`}
       data-testid="card-zoom-overlay"
       style={{
         left,
@@ -127,7 +152,19 @@ function CardZoomOverlay({ target }: { target: ZoomTarget }) {
           )}
           {card && <ColorIcon color={card.color} size={18} />}
         </div>
-        <span className="gf-zoom-type">{card ? `${card.type} • ${card.id}` : 'TOKEN'}</span>
+        <div className="gf-zoom-header-right">
+          <span className="gf-zoom-type">{card ? `${card.type} • ${card.id}` : 'TOKEN'}</span>
+          {target.pinned && (
+            <button
+              type="button"
+              className="gf-zoom-close-btn"
+              aria-label="Close card preview"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="gf-zoom-art">

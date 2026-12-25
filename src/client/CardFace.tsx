@@ -8,7 +8,7 @@ import { getCardArtUrl } from './artManifest.ts';
 
 export interface CardFaceProps {
   cardId: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'slot';
   unitStats?: EffectiveUnitStats | null;
   pilotCardId?: string | null;
   rested?: boolean;
@@ -47,6 +47,7 @@ export function CardFace({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const holdFiredRef = useRef(false);
+  const hoveredRef = useRef(false);
   const suppressClickUntilRef = useRef(0);
 
   const card = CARDS[cardId];
@@ -71,12 +72,18 @@ export function CardFace({
       if (holdTimerRef.current !== null) {
         window.clearTimeout(holdTimerRef.current);
       }
+      if (hoveredRef.current || holdFiredRef.current) {
+        hoveredRef.current = false;
+        holdFiredRef.current = false;
+        clearZoom();
+      }
     };
-  }, []);
+  }, [clearZoom]);
 
   // Rule 32: Mouse hover zoom strictly on pointerType === 'mouse' (never synthetic touch mouseenter!)
   const handlePointerEnter = (e: React.PointerEvent) => {
     if (disableZoom || e.pointerType !== 'mouse' || !rootRef.current) return;
+    hoveredRef.current = true;
     const r = rootRef.current.getBoundingClientRect();
     showZoom({
       cardId,
@@ -89,6 +96,7 @@ export function CardFace({
 
   const handlePointerLeave = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
+    hoveredRef.current = false;
     clearZoom();
   };
 

@@ -139,7 +139,7 @@ export function deployUnitInstance(
     'UNIT_DEPLOY',
     seat,
     `Player ${seat + 1} deployed ${def.name} (${def.ap}/${def.hp})${fromZone !== 'hand' ? ` from ${fromZone}` : ''}.`,
-    { cardId: def.id, unitUid: unit.uid }
+    { cardId: def.id, unitUid: unit.uid, slotIndex: unit.slotIndex, targetZone: 'unit' }
   );
   pushTrigger(state, seat, 'ON_UNIT_DEPLOYED', { unitUid: unit.uid, cardId: def.id, fromZone });
   return unit;
@@ -168,6 +168,7 @@ export function deployBaseInstance(
   logEvent(state, 'BASE_DEPLOY', seat, `Player ${seat + 1} deployed Base ${def.name} (${def.hp} HP).`, {
     cardId: def.id,
     unitUid: cardInst.uid,
+    targetZone: 'base',
   });
   pushTrigger(state, seat, 'ON_BASE_DEPLOYED', { cardId: def.id, baseUid: cardInst.uid }, fromBurst);
 }
@@ -2566,14 +2567,24 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     }
 
     case 'REST_ENEMY_UNITS': {
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
       for (const uid of choiceIds) {
         const eu = opp.units.find(x => x.uid === uid);
         if (eu && !eu.rested) {
           eu.rested = true;
-          logEvent(state, 'REST_UNIT', oppSeat, `${getCardOrTokenMeta(eu.cardId).name} was rested.`, {
+          const tName = getCardOrTokenMeta(eu.cardId).name;
+          logEvent(state, 'REST_UNIT', oppSeat, `${viaName ? `${viaName} → ` : ''}${tName} was rested.`, {
             cardId: eu.cardId,
+            sourceCardId: viaId,
+            targetCardId: eu.cardId,
             unitUid: eu.uid,
-            via: data.via as string,
+            slotIndex: eu.slotIndex,
+            targetSlotIndex: eu.slotIndex,
+            targetSeat: oppSeat,
+            targetZone: 'unit',
+            detail: `Rested ${tName}`,
+            via: viaId,
           });
         }
       }
@@ -2599,8 +2610,21 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     }
 
     case 'DESTROY_ENEMY_UNIT': {
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
       for (const uid of choiceIds) {
-        destroyUnit(state, oppSeat, uid, 'effect', seat);
+        const eu = opp.units.find(x => x.uid === uid);
+        const tName = eu ? getCardOrTokenMeta(eu.cardId).name : null;
+        const destroyed = destroyUnit(state, oppSeat, uid, 'effect', seat);
+        if (destroyed && viaName && tName) {
+          const lastEv = state.log[state.log.length - 1];
+          if (lastEv && lastEv.type === 'UNIT_DESTROY') {
+            lastEv.message = `${viaName} → destroyed ${tName}!`;
+            lastEv.sourceCardId = viaId;
+            lastEv.via = viaId;
+            lastEv.detail = `Destroyed ${tName}`;
+          }
+        }
       }
       return;
     }
@@ -2615,17 +2639,34 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     case 'BUFF_FRIENDLY_AP': {
       const amt = data.amount as number;
       const scope = data.scope as 'turn' | 'battle';
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
       for (const uid of choiceIds) {
         const fu = p.units.find(x => x.uid === uid);
         if (fu) {
           if (scope === 'battle') fu.tempApBattle += amt;
           else fu.tempApTurn += amt;
-          logEvent(state, 'BUFF_STAT', seat, `${getCardOrTokenMeta(fu.cardId).name} gained AP+${amt}.`, {
-            cardId: fu.cardId,
-            unitUid: fu.uid,
-            amount: amt,
-            via: data.via as string,
-          });
+          const afterStats = getEffectiveStats(state, seat, fu);
+          const scopeLabel = scope === 'battle' ? 'this battle' : 'this turn';
+          logEvent(
+            state,
+            'BUFF_STAT',
+            seat,
+            `${viaName ? `${viaName} → ` : ''}${afterStats.name} gained AP+${amt} ${scopeLabel} (now ${afterStats.ap}/${afterStats.currentHp}).`,
+            {
+              cardId: fu.cardId,
+              sourceCardId: viaId,
+              targetCardId: fu.cardId,
+              unitUid: fu.uid,
+              slotIndex: fu.slotIndex,
+              targetSlotIndex: fu.slotIndex,
+              targetSeat: seat,
+              targetZone: 'unit',
+              detail: `AP+${amt} ${scopeLabel} (now ${afterStats.ap}/${afterStats.currentHp})`,
+              amount: amt,
+              via: viaId,
+            }
+          );
         }
       }
       return;
@@ -2634,17 +2675,34 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     case 'DEBUFF_ENEMY_AP': {
       const amt = data.amount as number;
       const scope = data.scope as 'turn' | 'battle';
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
       for (const uid of choiceIds) {
         const eu = opp.units.find(x => x.uid === uid);
         if (eu) {
           if (scope === 'battle') eu.tempApEnemyDebuffBattle = (eu.tempApEnemyDebuffBattle ?? 0) + amt;
           else eu.tempApEnemyDebuffTurn = (eu.tempApEnemyDebuffTurn ?? 0) + amt;
-          logEvent(state, 'BUFF_STAT', oppSeat, `${getCardOrTokenMeta(eu.cardId).name} got AP-${amt}.`, {
-            cardId: eu.cardId,
-            unitUid: eu.uid,
-            amount: -amt,
-            via: data.via as string,
-          });
+          const afterStats = getEffectiveStats(state, oppSeat, eu);
+          const scopeLabel = scope === 'battle' ? 'this battle' : 'this turn';
+          logEvent(
+            state,
+            'BUFF_STAT',
+            oppSeat,
+            `${viaName ? `${viaName} → ` : ''}${afterStats.name} got AP-${amt} ${scopeLabel} (now ${afterStats.ap}/${afterStats.currentHp}).`,
+            {
+              cardId: eu.cardId,
+              sourceCardId: viaId,
+              targetCardId: eu.cardId,
+              unitUid: eu.uid,
+              slotIndex: eu.slotIndex,
+              targetSlotIndex: eu.slotIndex,
+              targetSeat: oppSeat,
+              targetZone: 'unit',
+              detail: `AP-${amt} ${scopeLabel} (now ${afterStats.ap}/${afterStats.currentHp})`,
+              amount: -amt,
+              via: viaId,
+            }
+          );
         }
       }
       return;
@@ -2652,13 +2710,25 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
 
     case 'GRANT_KEYWORD_TURN': {
       const kw = data.keyword as { name: 'Breach' | 'Repair' | 'First Strike'; amount?: number };
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
+      const kwLabel = `<${kw.name}${kw.amount ? ` ${kw.amount}` : ''}>`;
       for (const uid of choiceIds) {
         const fu = p.units.find(x => x.uid === uid);
         if (fu) {
           fu.tempKeywordsTurn.push(kw);
-          logEvent(state, 'BUFF_STAT', seat, `${getCardOrTokenMeta(fu.cardId).name} gained <${kw.name}${kw.amount ? ` ${kw.amount}` : ''}>.`, {
+          const tName = getCardOrTokenMeta(fu.cardId).name;
+          logEvent(state, 'BUFF_STAT', seat, `${viaName ? `${viaName} → ` : ''}${tName} gained ${kwLabel} this turn.`, {
             cardId: fu.cardId,
+            sourceCardId: viaId,
+            targetCardId: fu.cardId,
             unitUid: fu.uid,
+            slotIndex: fu.slotIndex,
+            targetSlotIndex: fu.slotIndex,
+            targetSeat: seat,
+            targetZone: 'unit',
+            detail: `Gained ${kwLabel} this turn`,
+            via: viaId,
           });
         }
       }
@@ -2668,12 +2738,28 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     case 'SELF_PING_AND_BUFF': {
       const dmg = data.dmg as number;
       const ap = data.ap as number;
+      const viaId = data.via as string | undefined;
+      const viaName = viaId && CARDS[viaId] ? CARDS[viaId].name : null;
       const uid = choiceIds[0];
       if (!uid) return;
       const fu = p.units.find(x => x.uid === uid);
       if (fu) {
         fu.tempApTurn += ap;
-        dealDamageToUnit(state, seat, fu.uid, dmg, { isBattle: false, sourceSeat: seat, via: data.via as string });
+        const tName = getCardOrTokenMeta(fu.cardId).name;
+        logEvent(state, 'BUFF_STAT', seat, `${viaName ? `${viaName} → ` : ''}${tName} gained AP+${ap} and took ${dmg} damage.`, {
+          cardId: fu.cardId,
+          sourceCardId: viaId,
+          targetCardId: fu.cardId,
+          unitUid: fu.uid,
+          slotIndex: fu.slotIndex,
+          targetSlotIndex: fu.slotIndex,
+          targetSeat: seat,
+          targetZone: 'unit',
+          detail: `AP+${ap} & -${dmg} HP`,
+          amount: ap,
+          via: viaId,
+        });
+        dealDamageToUnit(state, seat, fu.uid, dmg, { isBattle: false, sourceSeat: seat, via: viaId });
       }
       return;
     }

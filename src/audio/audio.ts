@@ -128,15 +128,109 @@ export function logEventToSfx(ev: LogEvent): SfxKind | null {
   }
 }
 
+/**
+ * Trim leading/trailing silence and bake a seamless equal-power crossfade loop
+ * right into a new AudioBuffer so looping tracks (`title`, `battle`, `tense`)
+ * never end, pause in silence, or abruptly restart.
+ */
+function buildTrimmedOrLoopedBuffer(
+  ctx: AudioContext,
+  raw: AudioBuffer,
+  shouldLoop: boolean
+): AudioBuffer {
+  const channels = raw.numberOfChannels;
+  const len = raw.length;
+  const sr = raw.sampleRate;
+  if (len < sr * 2) return raw;
+
+  // 1. Locate first and last audible sample across all channels (~ -46 dB threshold)
+  const silenceThresh = 0.005;
+  let start = 0;
+  outerStart: for (let i = 0; i < len; i++) {
+    for (let ch = 0; ch < channels; ch++) {
+      if (Math.abs(raw.getChannelData(ch)[i]) > silenceThresh) {
+        start = i;
+        break outerStart;
+      }
+    }
+  }
+
+  let end = len;
+  outerEnd: for (let i = len - 1; i > start; i--) {
+    for (let ch = 0; ch < channels; ch++) {
+      if (Math.abs(raw.getChannelData(ch)[i]) > silenceThresh) {
+        end = i + 1;
+        break outerEnd;
+      }
+    }
+  }
+
+  // For looping tracks, also pull `end` inward past any quiet outro fade-out (< -32 dB RMS in 50ms windows)
+  if (shouldLoop) {
+    const win = Math.max(1, Math.floor(sr * 0.05));
+    const rmsThresh = 0.025;
+    while (end - start > sr * 6) {
+      let sumSq = 0;
+      const wStart = Math.max(start, end - win);
+      const count = (end - wStart) * channels;
+      for (let ch = 0; ch < channels; ch++) {
+        const data = raw.getChannelData(ch);
+        for (let i = wStart; i < end; i++) {
+          const s = data[i];
+          sumSq += s * s;
+        }
+      }
+      if (Math.sqrt(sumSq / Math.max(1, count)) >= rmsThresh) break;
+      end = wStart;
+    }
+  }
+
+  const trimmedLen = end - start;
+  if (trimmedLen <= sr * 2) return raw;
+
+  if (!shouldLoop) {
+    const out = ctx.createBuffer(channels, trimmedLen, sr);
+    for (let ch = 0; ch < channels; ch++) {
+      out.getChannelData(ch).set(raw.getChannelData(ch).subarray(start, end));
+    }
+    return out;
+  }
+
+  // 2. Bake a 3.0-second equal-power crossfade overlap (tail dissolves smoothly into head)
+  const fadeSamples = Math.min(Math.floor(sr * 3.0), Math.floor(trimmedLen * 0.18));
+  const loopLen = trimmedLen - fadeSamples;
+  const out = ctx.createBuffer(channels, loopLen, sr);
+
+  for (let ch = 0; ch < channels; ch++) {
+    const src = raw.getChannelData(ch);
+    const dst = out.getChannelData(ch);
+    // Copy main body
+    for (let i = fadeSamples; i < loopLen; i++) {
+      dst[i] = src[start + i];
+    }
+    // Equal-power crossfade: tail [end - fadeSamples .. end) -> head [start .. start + fadeSamples)
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      const headGain = Math.sin(t * Math.PI * 0.5);
+      const tailGain = Math.cos(t * Math.PI * 0.5);
+      dst[i] = src[start + i] * headGain + src[end - fadeSamples + i] * tailGain;
+    }
+  }
+  return out;
+}
+
 class SoundDirector {
   private ctx: AudioContext | null = null;
   private buffers = new Map<string, AudioBuffer>();
+  private loopBuffers = new Map<string, AudioBuffer>();
   private lastTakeIdx = new Map<SfxKind, number>();
   private lastPlayAt = new Map<SfxKind, number>();
   private currentMusicId: MusicTrackId | null = null;
   private musicSource: AudioBufferSourceNode | null = null;
+  private musicTrackGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private musicLoadSeq = 0;
   private muted = false;
   private unlocked = false;
 
@@ -169,14 +263,18 @@ class SoundDirector {
   wake(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    if (!this.unlocked) {
+    const onReady = () => {
       this.unlocked = true;
       if (this.currentMusicId && !this.musicSource) {
-        this.playMusic(this.currentMusicId);
+        const pending = this.currentMusicId;
+        this.currentMusicId = null;
+        void this.playMusic(pending);
       }
+    };
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(onReady).catch(() => {});
+    } else if (!this.unlocked || (this.currentMusicId && !this.musicSource)) {
+      onReady();
     }
   }
 
@@ -206,6 +304,18 @@ class SoundDirector {
     } catch {
       return null;
     }
+  }
+
+  private async loadMusicBuffer(url: string, shouldLoop: boolean): Promise<AudioBuffer | null> {
+    const key = `${url}|${shouldLoop ? 'loop' : 'once'}`;
+    const cached = this.loopBuffers.get(key);
+    if (cached) return cached;
+    const raw = await this.loadBuffer(url);
+    const ctx = this.ensureContext();
+    if (!raw || !ctx) return null;
+    const processed = buildTrimmedOrLoopedBuffer(ctx, raw, shouldLoop);
+    this.loopBuffers.set(key, processed);
+    return processed;
   }
 
   async playSfx(kind: SfxKind): Promise<void> {
@@ -239,26 +349,76 @@ class SoundDirector {
   async playMusic(track: MusicTrackId): Promise<void> {
     if (this.currentMusicId === track && this.musicSource) return;
     this.currentMusicId = track;
+    const loadToken = ++this.musicLoadSeq;
+
+    // Smoothly fade out and stop any previous track
     if (this.musicSource) {
-      try {
-        this.musicSource.stop();
-      } catch {
-        // ignore
-      }
+      const oldSrc = this.musicSource;
+      const oldGain = this.musicTrackGain;
       this.musicSource = null;
+      this.musicTrackGain = null;
+      const ctxNow = this.ctx?.currentTime ?? 0;
+      if (oldGain && this.ctx) {
+        try {
+          oldGain.gain.cancelScheduledValues(ctxNow);
+          oldGain.gain.setValueAtTime(oldGain.gain.value, ctxNow);
+          oldGain.gain.linearRampToValueAtTime(0, ctxNow + 0.35);
+          window.setTimeout(() => {
+            try {
+              oldSrc.stop();
+              oldSrc.disconnect();
+              oldGain.disconnect();
+            } catch {
+              // ignore
+            }
+          }, 380);
+        } catch {
+          try {
+            oldSrc.stop();
+          } catch {
+            // ignore
+          }
+        }
+      } else {
+        try {
+          oldSrc.stop();
+        } catch {
+          // ignore
+        }
+      }
     }
+
     const url = AUDIO_MANIFEST.music[track];
     if (!url) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.musicGain || ctx.state !== 'running') return;
-    const buf = await this.loadBuffer(url);
-    if (!buf || this.currentMusicId !== track) return;
+
+    const shouldLoop = track !== 'victory' && track !== 'defeat';
+    const buf = await this.loadMusicBuffer(url, shouldLoop);
+    if (!buf || this.musicLoadSeq !== loadToken || this.currentMusicId !== track) return;
+
+    const trackGain = ctx.createGain();
+    const t0 = ctx.currentTime;
+    trackGain.gain.setValueAtTime(0.0001, t0);
+    trackGain.gain.linearRampToValueAtTime(1, t0 + 0.35);
+    trackGain.connect(this.musicGain);
+
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.loop = track !== 'victory' && track !== 'defeat';
-    src.connect(this.musicGain);
+    src.loop = shouldLoop;
+    src.loopStart = 0;
+    src.loopEnd = buf.duration;
+    src.connect(trackGain);
+    src.onended = () => {
+      if (this.musicSource === src) {
+        this.musicSource = null;
+        this.musicTrackGain = null;
+      }
+    };
+    // Start looping tracks just past the crossfade splice or from 0 (0 already blends smoothly!)
     src.start(0);
     this.musicSource = src;
+    this.musicTrackGain = trackGain;
   }
 
   playLogEvents(events: LogEvent[]): void {
