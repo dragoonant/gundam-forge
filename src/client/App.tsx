@@ -59,6 +59,7 @@ export function App() {
   const [battleMode, setBattleMode] = useState<'duel' | 'cup'>('duel');
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal');
   const [aiThinking, setAiThinking] = useState(false);
+  const [spotlightBusy, setSpotlightBusy] = useState(false);
   const [autoBothSeats, setAutoBothSeats] = useState(false);
   const [fastAuto, setFastAuto] = useState(false);
 
@@ -189,7 +190,7 @@ export function App() {
     [gameState, matchConfig, battleMode, difficulty, commitNewState]
   );
 
-  // AI Turn Driver (runs in Web Worker with synchronous fallback)
+  // AI Turn Driver (runs in Web Worker with synchronous fallback; pauses during 3s card spotlight unless AI is completing its own target choice!)
   useEffect(() => {
     if (screen !== 'battle' || !gameState || !matchConfig || gameState.winner !== null) {
       setAiThinking(false);
@@ -202,9 +203,23 @@ export function App() {
       return;
     }
 
+    const aiCompletingTarget = Boolean(gameState.pending && (autoBothSeats || gameState.pending.seat === 1));
+    if (spotlightBusy && !fastAuto && !aiCompletingTarget) {
+      setAiThinking(false);
+      return;
+    }
+
     setAiThinking(true);
     let cancelled = false;
-    const delayMs = fastAuto ? 4 : prefs.speed === 'instant' ? 30 : prefs.speed === 'quick' ? 180 : 380;
+    const delayMs = fastAuto
+      ? 4
+      : aiCompletingTarget
+        ? 45
+        : prefs.speed === 'instant'
+          ? 30
+          : prefs.speed === 'quick'
+            ? 240
+            : 420;
 
     const timer = window.setTimeout(() => {
       if (cancelled) return;
@@ -234,7 +249,7 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, prefs.speed, commitNewState]);
+  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, spotlightBusy, prefs.speed, commitNewState]);
 
   const startMatch = (
     cfg: MatchConfig,
@@ -243,6 +258,7 @@ export function App() {
   ) => {
     const st = createMatch(cfg);
     lastAudioSeqRef.current = 0;
+    setSpotlightBusy(false);
     setMatchConfig(cfg);
     setBattleMode(mode);
     setDifficulty(diff);
@@ -376,9 +392,10 @@ export function App() {
           difficulty={difficulty}
           aiThinking={aiThinking}
           muted={prefs.muted}
-          speed={prefs.speed}
+          speed={fastAuto ? 'instant' : prefs.speed}
           storageError={storageError}
           mode={battleMode}
+          onSpotlightBusyChange={setSpotlightBusy}
           onDispatch={handleDispatch}
           onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
           onCycleSpeed={() =>

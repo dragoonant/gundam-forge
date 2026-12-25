@@ -210,8 +210,27 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/?auto&d0=blue-white-unicorn&d1=red-green-neo-zeon&seed=707');
     await expect(page.getByTestId('battle-arena')).toBeVisible();
 
-    // Wait a few seconds so units deploy and commands/combat occur with full FX enabled
-    await page.waitForTimeout(4200);
+    // Wait for first card play spotlight (3s pulsating center card + target arrows) & test click-anywhere-to-skip!
+    const spotlight = page.getByTestId('card-play-spotlight');
+    await expect(spotlight).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.gf-spotlight-arrows')).toBeVisible();
+    await page.screenshot({ path: 'e2e-out/battle-spotlight.png' });
+    // Click anywhere on screen -> skips immediately!
+    await page.mouse.click(40, 220);
+    await expect(spotlight).toHaveCount(0);
+
+    // Switch to Quick speed & advance a couple plays by clicking through spotlights
+    await page.getByRole('button', { name: /SPD:/ }).click();
+    for (let k = 0; k < 4; k++) {
+      await page.waitForTimeout(700);
+      if ((await spotlight.count()) > 0) {
+        await page.mouse.click(40, 220);
+      }
+    }
+    await page.waitForTimeout(300);
+    if ((await spotlight.count()) > 0) {
+      await page.mouse.click(40, 220);
+    }
     await page.screenshot({ path: 'e2e-out/battle-ux-updated.png' });
 
     // 1. Enemy hand renders unmistakable SVG card backs + FOE HAND label

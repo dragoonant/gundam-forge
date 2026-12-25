@@ -31,6 +31,7 @@ interface BattleArenaProps {
   speed: 'full' | 'quick' | 'instant';
   storageError: string | null;
   mode: 'duel' | 'cup';
+  onSpotlightBusyChange?: (busy: boolean) => void;
   onDispatch: (action: Action) => void;
   onToggleMute: () => void;
   onCycleSpeed: () => void;
@@ -62,6 +63,7 @@ export function BattleArena({
   speed,
   storageError,
   mode,
+  onSpotlightBusyChange,
   onDispatch,
   onToggleMute,
   onCycleSpeed,
@@ -1057,12 +1059,15 @@ export function BattleArena({
         </div>
       )}
 
-      {/* LOG-DRIVEN KINETIC FX LAYER (Rule 34 — guaranteed cleanup + varied animations) */}
+      {/* LOG-DRIVEN KINETIC FX & 3s PULSATING CARD SPOTLIGHT (Rule 34 — click anywhere to skip!) */}
       <BattleFxLayer
         log={state.log}
         speed={speed}
         humanSeat={humanSeat}
+        hasHumanPending={Boolean(isHumanTurn && (state.pending || state.phase === 'battle_block' || state.phase === 'mulligan'))}
+        aiPending={Boolean(state.pending && state.pending.seat !== humanSeat)}
         onBoardShake={triggerBoardShake}
+        onSpotlightBusyChange={onSpotlightBusyChange}
       />
 
       {/* SLIDING LOG DRAWER (Rule 30 + interactive underlined card & target refs!) */}
