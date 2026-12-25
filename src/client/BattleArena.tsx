@@ -1,0 +1,1201 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CARDS } from '../data/cards.ts';
+import {
+  getActingSeat,
+  getCardOrTokenMeta,
+  getEffectivePlayCost,
+  getEffectiveStats,
+  getLegalActivates,
+  legalActions,
+  whyNotAttack,
+  whyNotPlay,
+  type Action,
+  type AiDifficulty,
+  type GameState,
+  type Seat,
+  type UnitInPlay,
+} from '../engine/index.ts';
+import { BattleFxLayer } from './BattleFxLayer.tsx';
+import { CardFace } from './CardFace.tsx';
+import { useCardZoom } from './CardZoom.tsx';
+import { getPlaymatArtUrl } from './artManifest.ts';
+
+interface BattleArenaProps {
+  state: GameState;
+  humanSeat: Seat;
+  difficulty: AiDifficulty;
+  aiThinking: boolean;
+  muted: boolean;
+  speed: 'full' | 'quick' | 'instant';
+  storageError: string | null;
+  mode: 'duel' | 'cup';
+  onDispatch: (action: Action) => void;
+  onToggleMute: () => void;
+  onCycleSpeed: () => void;
+  onOpenHelp: () => void;
+  onExitToMenu: () => void;
+  onRematch: () => void;
+  onCupContinue?: () => void;
+  onCopyReplay: () => void;
+}
+
+interface DragState {
+  cardUid: string;
+  cardId: string;
+  pointerType: string;
+  x: number;
+  y: number;
+  active: boolean;
+  cost: number;
+}
+
+type PileViewKind = 'my-deck' | 'my-trash' | 'my-exile' | 'opp-trash' | 'opp-exile' | null;
+
+export function BattleArena({
+  state,
+  humanSeat,
+  difficulty,
+  aiThinking,
+  muted,
+  speed,
+  storageError,
+  mode,
+  onDispatch,
+  onToggleMute,
+  onCycleSpeed,
+  onOpenHelp,
+  onExitToMenu,
+  onRematch,
+  onCupContinue,
+  onCopyReplay,
+}: BattleArenaProps) {
+  const { clearZoom } = useCardZoom();
+  const oppSeat: Seat = humanSeat === 0 ? 1 : 0;
+  const me = state.players[humanSeat];
+  const opp = state.players[oppSeat];
+  const actingSeat = getActingSeat(state);
+  const isHumanTurn = state.winner === null && actingSeat === humanSeat && !aiThinking;
+
+  const actions = useMemo(() => (isHumanTurn ? legalActions(state) : []), [state, isHumanTurn]);
+
+  const [selectedAttackerUid, setSelectedAttackerUid] = useState<string | null>(null);
+  const [selectedChoiceIds, setSelectedChoiceIds] = useState<string[]>([]);
+  const [hidePromptModal, setHidePromptModal] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [pileView, setPileView] = useState<PileViewKind>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
+  }, []);
+
+  // Auto-clear zoom, selections, and hidden-prompt state whenever pending or turn/phase changes (Rule 32)
+  const pendingId = state.pending?.id ?? null;
+  useEffect(() => {
+    clearZoom();
+    setSelectedChoiceIds([]);
+    setHidePromptModal(false);
+    setSelectedAttackerUid(null);
+    setScrapConfirm(null);
+  }, [pendingId, state.phase, state.turn, state.activeSeat, clearZoom]);
+
+  // Keyboard shortcut: L toggles Log Drawer
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'l' || e.key === 'L') setLogOpen(v => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const dispatchSafe = useCallback(
+    (action: Action) => {
+      clearZoom();
+      setSelectedAttackerUid(null);
+      setScrapConfirm(null);
+      onDispatch(action);
+    },
+    [clearZoom, onDispatch]
+  );
+
+  // Quick legality maps from `legalActions` (never duplicate rules math in UI!)
+  const playableHandUids = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of actions) {
+      if (a.type === 'DEPLOY_UNIT' || a.type === 'DEPLOY_BASE' || a.type === 'PAIR_PILOT' || a.type === 'PLAY_COMMAND') {
+        set.add(a.cardUid);
+      }
+    }
+    return set;
+  }, [actions]);
+
+  const attackTargetsByUnit = useMemo(() => {
+    const map = new Map<string, Array<{ kind: 'player' } | { kind: 'unit'; unitUid: string }>>();
+    for (const a of actions) {
+      if (a.type === 'DECLARE_ATTACK') {
+        const list = map.get(a.attackerUid) ?? [];
+        list.push(a.target);
+        map.set(a.attackerUid, list);
+      }
+    }
+    return map;
+  }, [actions]);
+
+  const activatesBySource = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getLegalActivates>>();
+    if (!isHumanTurn || state.phase !== 'main' || state.pending) return map;
+    for (const opt of getLegalActivates(state, humanSeat)) {
+      const list = map.get(opt.sourceUid) ?? [];
+      list.push(opt);
+      map.set(opt.sourceUid, list);
+    }
+    return map;
+  }, [state, humanSeat, isHumanTurn]);
+
+  const trashDeployActions = useMemo(
+    () => actions.filter((a): a is Extract<Action, { type: 'DEPLOY_FROM_TRASH' }> => a.type === 'DEPLOY_FROM_TRASH'),
+    [actions]
+  );
+
+  // Legal drop capabilities for the currently dragged hand card
+  const dragCardDef = drag ? CARDS[drag.cardId] : null;
+  const dragCanDeployUnit = Boolean(drag && actions.some(a => a.type === 'DEPLOY_UNIT' && a.cardUid === drag.cardUid));
+  const dragCanDeployBase = Boolean(drag && actions.some(a => a.type === 'DEPLOY_BASE' && a.cardUid === drag.cardUid));
+  const dragPilotTargets = useMemo(() => {
+    const s = new Set<string>();
+    if (!drag) return s;
+    for (const a of actions) {
+      if (a.type === 'PAIR_PILOT' && a.cardUid === drag.cardUid) s.add(a.targetUnitUid);
+      if (a.type === 'PLAY_COMMAND' && a.cardUid === drag.cardUid && a.asPilotTargetUid) s.add(a.asPilotTargetUid);
+    }
+    return s;
+  }, [drag, actions]);
+  const dragCanPlayCommandEffect = Boolean(
+    drag && actions.some(a => a.type === 'PLAY_COMMAND' && a.cardUid === drag.cardUid && !a.asPilotTargetUid)
+  );
+  const dragUnicornAltTargets = useMemo(() => {
+    const s = new Set<string>();
+    if (!drag) return s;
+    for (const a of actions) {
+      if (a.type === 'DEPLOY_UNIT' && a.cardUid === drag.cardUid && a.altSacrificeUid) s.add(a.altSacrificeUid);
+    }
+    return s;
+  }, [drag, actions]);
+
+  // Rule 31: Drag-to-play ONLY from hand; attach window listeners synchronously inside pointerdown!
+  const handleHandPointerDown = (e: React.PointerEvent, cardUid: string, cardId: string) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const threshold = e.pointerType === 'mouse' ? 6 : 10;
+    const costInfo = getEffectivePlayCost(state, humanSeat, cardId, 'hand');
+    let started = false;
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+
+    const onMove = (me: PointerEvent) => {
+      const dist = Math.hypot(me.clientX - startX, me.clientY - startY);
+      if (!started && dist >= threshold) {
+        if (!playableHandUids.has(cardUid)) {
+          const why = whyNotPlay(state, humanSeat, cardUid) ?? 'Cannot play this card right now.';
+          showToast(why);
+          cleanup();
+          return;
+        }
+        started = true;
+        clearZoom();
+        setDrag({
+          cardUid,
+          cardId,
+          pointerType: e.pointerType,
+          x: me.clientX,
+          y: me.clientY,
+          active: true,
+          cost: costInfo.cost,
+        });
+      } else if (started) {
+        setDrag(prev => (prev ? { ...prev, x: me.clientX, y: me.clientY } : null));
+      }
+    };
+
+    const onUp = (ue: PointerEvent) => {
+      cleanup();
+      if (!started) {
+        // Click/tap without dragging NEVER plays the card (Rule 31!)
+        const why = whyNotPlay(state, humanSeat, cardUid);
+        showToast(why ?? 'Drag card onto the battlefield to play it.');
+        return;
+      }
+      setDrag(null);
+      const el = document.elementFromPoint(ue.clientX, ue.clientY);
+      if (!el) return;
+      // Dropping back over the hand cancels cleanly
+      if (el.closest('[data-drop-zone="hand"]')) return;
+
+      const unitEl = el.closest('[data-friendly-unit-uid]') as HTMLElement | null;
+      const unitUid = unitEl?.getAttribute('data-friendly-unit-uid');
+      const slotEl = el.closest('[data-drop-slot]') as HTMLElement | null;
+      const slotIdx = slotEl ? Number(slotEl.getAttribute('data-drop-slot')) : undefined;
+      const baseEl = el.closest('[data-drop-zone="base"]');
+      const boardEl = el.closest('[data-drop-zone="battlefield"]');
+
+      // 1. Pilot or Command-as-Pilot dropped onto legal unpaired Unit
+      if (unitUid) {
+        const pairAct = actions.find(a => a.type === 'PAIR_PILOT' && a.cardUid === cardUid && a.targetUnitUid === unitUid);
+        if (pairAct) {
+          dispatchSafe(pairAct);
+          return;
+        }
+        const cmdPilotAct = actions.find(
+          a => a.type === 'PLAY_COMMAND' && a.cardUid === cardUid && a.asPilotTargetUid === unitUid
+        );
+        if (cmdPilotAct) {
+          dispatchSafe(cmdPilotAct);
+          return;
+        }
+        // Unicorn Destroy Mode alt sacrifice
+        const altAct = actions.find(
+          a => a.type === 'DEPLOY_UNIT' && a.cardUid === cardUid && a.altSacrificeUid === unitUid
+        );
+        if (altAct) {
+          dispatchSafe(altAct);
+          return;
+        }
+        // Full 6-Unit board: dropping Unit onto own Unit triggers SCRAP & DEPLOY confirm (Rule 31 & 33)
+        const scrapAct = actions.find(
+          a => a.type === 'DEPLOY_UNIT' && a.cardUid === cardUid && a.scrapUnitUid === unitUid
+        );
+        if (scrapAct) {
+          const targetUnit = me.units.find(u => u.uid === unitUid);
+          setScrapConfirm({
+            cardUid,
+            cardId,
+            scrapUnitUid: unitUid,
+            scrapName: targetUnit ? getCardOrTokenMeta(targetUnit.cardId).name : 'Unit',
+          });
+          return;
+        }
+      }
+
+      // 2. Base dropped onto Base pedestal or Battlefield
+      if (baseEl || boardEl) {
+        const baseAct = actions.find(a => a.type === 'DEPLOY_BASE' && a.cardUid === cardUid);
+        if (baseAct) {
+          dispatchSafe(baseAct);
+          return;
+        }
+      }
+
+      // 3. Unit dropped onto open Battle Area slot or Battlefield
+      if (slotEl || boardEl) {
+        const unitAct = actions.find(
+          (a): a is Extract<Action, { type: 'DEPLOY_UNIT' }> =>
+            a.type === 'DEPLOY_UNIT' && a.cardUid === cardUid && !a.scrapUnitUid && !a.altSacrificeUid
+        );
+        if (unitAct) {
+          dispatchSafe({ ...unitAct, slotIndex: slotIdx });
+          return;
+        }
+      }
+
+      // 4. Command dropped onto Battlefield
+      if (boardEl || slotEl || baseEl) {
+        const cmdAct = actions.find(a => a.type === 'PLAY_COMMAND' && a.cardUid === cardUid && !a.asPilotTargetUid);
+        if (cmdAct) {
+          dispatchSafe(cmdAct);
+          return;
+        }
+      }
+
+      showToast('Drop onto a highlighted legal zone to play this card.');
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setDrag(null);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  };
+
+  // Arrange 6 slots for each side cleanly
+  const buildSlots = (units: UnitInPlay[]): (UnitInPlay | null)[] => {
+    const slots: (UnitInPlay | null)[] = [null, null, null, null, null, null];
+    for (const u of units) {
+      if (u.slotIndex >= 0 && u.slotIndex < 6 && !slots[u.slotIndex]) {
+        slots[u.slotIndex] = u;
+      } else {
+        const free = slots.findIndex(x => x === null);
+        if (free >= 0) slots[free] = u;
+      }
+    }
+    return slots;
+  };
+
+  const oppSlots = buildSlots(opp.units);
+  const mySlots = buildSlots(me.units);
+
+  const selectedTargets = selectedAttackerUid ? attackTargetsByUnit.get(selectedAttackerUid) ?? [] : [];
+  const canAttackOppPlayer = selectedTargets.some(t => t.kind === 'player');
+  const targetableEnemyUids = new Set(
+    selectedTargets.filter((t): t is { kind: 'unit'; unitUid: string } => t.kind === 'unit').map(t => t.unitUid)
+  );
+
+  // Resource pulsing preview while dragging
+  const pulsingResourceCount = drag?.active ? drag.cost : 0;
+  const activeRegularIndices: number[] = [];
+  const activeExIndices: number[] = [];
+  me.resources.forEach((r, i) => {
+    if (!r.rested) {
+      if (r.isEx) activeExIndices.push(i);
+      else activeRegularIndices.push(i);
+    }
+  });
+  const pulsedResSet = new Set<number>([...activeRegularIndices, ...activeExIndices].slice(0, pulsingResourceCount));
+
+  const playmatUrl = getPlaymatArtUrl();
+  const recentLog = state.log.slice(-2);
+
+  // Determine pile viewer contents (Rule 30 & 33)
+  const pileCards = useMemo(() => {
+    if (!pileView) return null;
+    if (pileView === 'my-deck') {
+      // Sorted by cardId so draw order stays hidden!
+      const counts = new Map<string, number>();
+      for (const c of me.deck) counts.set(c.cardId, (counts.get(c.cardId) ?? 0) + 1);
+      return {
+        title: `Your Remaining Deck (${me.deck.length} cards, sorted)`,
+        items: [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([cardId, count]) => ({ cardId, count })),
+      };
+    }
+    const list =
+      pileView === 'my-trash'
+        ? me.trash
+        : pileView === 'my-exile'
+          ? me.exile
+          : pileView === 'opp-trash'
+            ? opp.trash
+            : opp.exile;
+    const labels: Record<Exclude<PileViewKind, null>, string> = {
+      'my-deck': 'Your Deck',
+      'my-trash': `Your Trash (${me.trash.length})`,
+      'my-exile': `Your Exile (${me.exile.length})`,
+      'opp-trash': `Opponent Trash (${opp.trash.length})`,
+      'opp-exile': `Opponent Exile (${opp.exile.length})`,
+    };
+    return {
+      title: labels[pileView],
+      items: list.map(c => ({ cardId: c.cardId, uid: c.uid, count: 1 })),
+    };
+  }, [pileView, me.deck, me.trash, me.exile, opp.trash, opp.exile]);
+
+  const canPassAction = isHumanTurn && actions.some(a => a.type === 'PASS_ACTION_STEP');
+  const canEndMain = isHumanTurn && actions.some(a => a.type === 'END_MAIN_PHASE');
+  const noMainMovesLeft =
+    canEndMain &&
+    actions.every(a => a.type === 'END_MAIN_PHASE');
+
+  const phaseLabel =
+    state.phase === 'mulligan'
+      ? 'MULLIGAN'
+      : state.phase === 'main'
+        ? 'MAIN PHASE'
+        : state.phase === 'battle_block'
+          ? 'BLOCK STEP'
+          : state.phase === 'battle_action'
+            ? 'COMBAT ACTION'
+            : state.phase === 'end_action'
+              ? 'END ACTION'
+              : 'MATCH OVER';
+
+  return (
+    <div
+      className="gf-arena"
+      data-testid="battle-arena"
+      style={
+        playmatUrl
+          ? { backgroundImage: `linear-gradient(rgba(8,13,26,0.42), rgba(8,13,26,0.52)), url("${playmatUrl}")` }
+          : undefined
+      }
+    >
+      {/* TOP BAR: Opponent Telemetry, Card Backs & Controls */}
+      <header className="gf-topbar">
+        <div className="gf-topbar-left">
+          <div className="gf-turn-pill">
+            <span>TURN {state.turn}</span>
+            <span className="gf-phase-tag">{phaseLabel}</span>
+            <span className={state.activeSeat === humanSeat ? 'gf-active-you' : 'gf-active-ai'}>
+              {state.activeSeat === humanSeat ? 'YOUR TURN' : `AI (${difficulty.toUpperCase()})`}
+            </span>
+          </div>
+          <div className="gf-opp-identity">
+            <span className="gf-opp-name">{opp.deckName}</span>
+            <span className="gf-opp-res-pill">
+              RES {opp.resources.filter(r => !r.rested).length}/{opp.resources.length}
+            </span>
+            <span className="gf-opp-res-pill">DECK {opp.deck.length}</span>
+          </div>
+        </div>
+
+        {/* Opponent Hand Card Backs (Rule 30: small & countable at a glance) */}
+        <div className="gf-opp-hand" aria-label={`Opponent hand: ${opp.hand.length} cards`}>
+          {Array.from({ length: Math.min(opp.hand.length, 10) }).map((_, i) => (
+            <div key={i} className="gf-card-back-mini" />
+          ))}
+          <span className="gf-opp-hand-count">{opp.hand.length}</span>
+        </div>
+
+        <div className="gf-topbar-right">
+          <button className="gf-hud-btn" onClick={() => setLogOpen(v => !v)}>
+            LOG ({state.log.length})
+          </button>
+          <button className="gf-hud-btn" onClick={onCycleSpeed}>
+            SPD: {speed.toUpperCase()}
+          </button>
+          <button className="gf-hud-btn" onClick={onToggleMute}>
+            {muted ? 'MUTED' : 'SFX ON'}
+          </button>
+          <button className="gf-hud-btn" onClick={onOpenHelp}>
+            RULES
+          </button>
+          <button className="gf-hud-btn gf-hud-danger" onClick={onExitToMenu}>
+            MENU
+          </button>
+        </div>
+      </header>
+
+      {storageError && <div className="gf-storage-warn">{storageError}</div>}
+
+      {/* MAIN 3-COLUMN BATTLEFIELD */}
+      <main
+        className={`gf-board-grid ${dragCanPlayCommandEffect ? 'is-cmd-drop-ready' : ''}`}
+        data-drop-zone="battlefield"
+      >
+        {/* LEFT COLUMN: Shield Racks & Base Pedestals */}
+        <aside className="gf-col-left">
+          {/* Opponent Shields & Base */}
+          <div
+            className={`gf-shield-zone gf-opp-shield-zone ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
+            onClick={() => {
+              if (selectedAttackerUid && canAttackOppPlayer) {
+                dispatchSafe({ type: 'DECLARE_ATTACK', attackerUid: selectedAttackerUid, target: { kind: 'player' } });
+              }
+            }}
+          >
+            <div className="gf-zone-label">
+              ENEMY SHIELDS <strong>{opp.shields.length}</strong>
+              {canAttackOppPlayer && <span className="gf-strike-tag">STRIKE!</span>}
+            </div>
+            <div className="gf-shield-rack">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className={`gf-shield-cell ${i < opp.shields.length ? 'is-intact' : 'is-broken'}`} />
+              ))}
+            </div>
+            <div className="gf-base-slot">
+              {opp.base ? (
+                <div className="gf-base-card-wrap">
+                  <CardFace
+                    cardId={opp.base.cardId}
+                    size="xs"
+                    rested={opp.base.rested}
+                    damage={opp.base.damage}
+                    badgeText={
+                      opp.base.cardId === 'EX-BASE'
+                        ? `EX ${Math.max(0, 3 - opp.base.damage)}/3`
+                        : `${Math.max(0, getCardOrTokenMeta(opp.base.cardId).hp - opp.base.damage)} HP`
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="gf-base-empty">NO BASE</div>
+              )}
+            </div>
+          </div>
+
+          <div className="gf-vs-divider">
+            <span>VS</span>
+          </div>
+
+          {/* Player Shields & Base */}
+          <div
+            className={`gf-shield-zone gf-my-shield-zone ${dragCanDeployBase ? 'is-drop-ready' : ''}`}
+            data-drop-zone="base"
+          >
+            <div className="gf-base-slot">
+              {me.base ? (
+                <div className="gf-base-card-wrap">
+                  <CardFace
+                    cardId={me.base.cardId}
+                    size="xs"
+                    rested={me.base.rested}
+                    damage={me.base.damage}
+                    badgeText={
+                      me.base.cardId === 'EX-BASE'
+                        ? `EX ${Math.max(0, 3 - me.base.damage)}/3`
+                        : `${Math.max(0, getCardOrTokenMeta(me.base.cardId).hp - me.base.damage)} HP`
+                    }
+                  />
+                  {(activatesBySource.get(me.base.uid) ?? []).map(act => (
+                    <button
+                      key={act.abilityKey}
+                      className="gf-inline-act-btn"
+                      onClick={() =>
+                        dispatchSafe({ type: 'ACTIVATE_ABILITY', sourceUid: act.sourceUid, abilityKey: act.abilityKey })
+                      }
+                    >
+                      {act.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="gf-base-empty">{dragCanDeployBase ? 'DROP BASE HERE' : 'NO BASE'}</div>
+              )}
+            </div>
+            <div className="gf-shield-rack">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className={`gf-shield-cell ${i < me.shields.length ? 'is-intact' : 'is-broken'}`} />
+              ))}
+            </div>
+            <div className="gf-zone-label">
+              YOUR SHIELDS <strong>{me.shields.length}</strong>
+            </div>
+          </div>
+        </aside>
+
+        {/* CENTER COLUMN: 6-Slot Enemy Battle Row & 6-Slot Player Battle Row */}
+        <section className="gf-col-center">
+          {/* Opponent Units */}
+          <div className="gf-unit-row gf-opp-row">
+            {oppSlots.map((u, slotIdx) => {
+              if (!u) {
+                return (
+                  <div key={`opp-empty-${slotIdx}`} className="gf-unit-slot is-empty">
+                    <span className="gf-slot-num">E{slotIdx + 1}</span>
+                  </div>
+                );
+              }
+              const stats = getEffectiveStats(state, oppSeat, u);
+              const isAttackTarget = targetableEnemyUids.has(u.uid);
+              const isBattling =
+                state.battle &&
+                (state.battle.attackerUid === u.uid ||
+                  (state.battle.target.kind === 'unit' && state.battle.target.unitUid === u.uid));
+              return (
+                <div
+                  key={u.uid}
+                  className={`gf-unit-slot ${isAttackTarget ? 'is-attack-target' : ''} ${isBattling ? 'is-battling-opp' : ''}`}
+                  onClick={() => {
+                    if (selectedAttackerUid && isAttackTarget) {
+                      dispatchSafe({
+                        type: 'DECLARE_ATTACK',
+                        attackerUid: selectedAttackerUid,
+                        target: { kind: 'unit', unitUid: u.uid },
+                      });
+                    }
+                  }}
+                >
+                  <CardFace
+                    cardId={u.cardId}
+                    size="sm"
+                    unitStats={stats}
+                    pilotCardId={u.pilot?.cardId ?? null}
+                    rested={u.rested}
+                    damage={u.damage}
+                    targetable={isAttackTarget}
+                  />
+                  {isAttackTarget && <div className="gf-target-badge">ATTACK</div>}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Mid-line Tactical Status Strip (Compact rolling last event + Attack Helper) */}
+          <div className="gf-midline">
+            {selectedAttackerUid ? (
+              <div className="gf-attack-bar">
+                <span>
+                  Targeting with{' '}
+                  <strong>
+                    {getCardOrTokenMeta(me.units.find(u => u.uid === selectedAttackerUid)?.cardId ?? 'ST01-001').name}
+                  </strong>
+                  :
+                </span>
+                {canAttackOppPlayer && (
+                  <button
+                    className="gf-cta-sm gf-cta-red"
+                    onClick={() =>
+                      dispatchSafe({ type: 'DECLARE_ATTACK', attackerUid: selectedAttackerUid, target: { kind: 'player' } })
+                    }
+                  >
+                    Attack Enemy Player ({opp.base ? 'Base' : `${opp.shields.length} Shields`})
+                  </button>
+                )}
+                {[...targetableEnemyUids].map(eid => {
+                  const eu = opp.units.find(x => x.uid === eid);
+                  if (!eu) return null;
+                  const es = getEffectiveStats(state, oppSeat, eu);
+                  return (
+                    <button
+                      key={eid}
+                      className="gf-cta-sm gf-cta-amber"
+                      onClick={() =>
+                        dispatchSafe({
+                          type: 'DECLARE_ATTACK',
+                          attackerUid: selectedAttackerUid,
+                          target: { kind: 'unit', unitUid: eid },
+                        })
+                      }
+                    >
+                      Attack {es.name} ({es.ap}/{es.currentHp})
+                    </button>
+                  );
+                })}
+                <button className="gf-cta-sm" onClick={() => setSelectedAttackerUid(null)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="gf-feed-strip">
+                {aiThinking ? (
+                  <span className="gf-ai-pulse">AI PILOT CALCULATING MOVE...</span>
+                ) : (
+                  <span>{recentLog[recentLog.length - 1]?.message ?? 'Ready for sortie.'}</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Player Units (6 drop slots) */}
+          <div className="gf-unit-row gf-my-row">
+            {mySlots.map((u, slotIdx) => {
+              if (!u) {
+                const isDropSlot = dragCanDeployUnit && me.units.length < 6;
+                return (
+                  <div
+                    key={`my-empty-${slotIdx}`}
+                    data-drop-slot={slotIdx}
+                    className={`gf-unit-slot is-empty ${isDropSlot ? 'is-drop-ready' : ''}`}
+                  >
+                    <span className="gf-slot-num">{isDropSlot ? 'DEPLOY' : `U${slotIdx + 1}`}</span>
+                  </div>
+                );
+              }
+              const stats = getEffectiveStats(state, humanSeat, u);
+              const canAtk = (attackTargetsByUnit.get(u.uid)?.length ?? 0) > 0;
+              const unitActs = activatesBySource.get(u.uid) ?? [];
+              const isSelected = selectedAttackerUid === u.uid;
+              const isDropOnUnit =
+                dragPilotTargets.has(u.uid) ||
+                dragUnicornAltTargets.has(u.uid) ||
+                (dragCanDeployUnit && me.units.length >= 6);
+              const isBattling =
+                state.battle &&
+                (state.battle.attackerUid === u.uid ||
+                  (state.battle.target.kind === 'unit' && state.battle.target.unitUid === u.uid));
+
+              return (
+                <div
+                  key={u.uid}
+                  data-drop-slot={slotIdx}
+                  data-friendly-unit-uid={u.uid}
+                  className={[
+                    'gf-unit-slot',
+                    isSelected ? 'is-selected-slot' : '',
+                    isDropOnUnit ? 'is-drop-ready' : '',
+                    isBattling ? 'is-battling-me' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={() => {
+                    if (!isHumanTurn || state.phase !== 'main' || state.pending) return;
+                    if (canAtk) {
+                      setSelectedAttackerUid(prev => (prev === u.uid ? null : u.uid));
+                    } else if (unitActs.length === 0) {
+                      const why = whyNotAttack(state, humanSeat, u.uid);
+                      if (why) showToast(why);
+                    }
+                  }}
+                >
+                  <CardFace
+                    cardId={u.cardId}
+                    size="sm"
+                    unitStats={stats}
+                    pilotCardId={u.pilot?.cardId ?? null}
+                    rested={u.rested}
+                    damage={u.damage}
+                    playable={canAtk || unitActs.length > 0}
+                    selected={isSelected}
+                    targetable={isDropOnUnit}
+                  />
+                  {isDropOnUnit && (
+                    <div className="gf-drop-tag">
+                      {dragPilotTargets.has(u.uid)
+                        ? 'PAIR PILOT'
+                        : dragUnicornAltTargets.has(u.uid)
+                          ? 'DESTROY MODE'
+                          : 'SCRAP & DEPLOY'}
+                    </div>
+                  )}
+                  {unitActs.length > 0 && !drag && (
+                    <button
+                      className="gf-inline-act-btn"
+                      onClick={ev => {
+                        ev.stopPropagation();
+                        dispatchSafe({
+                          type: 'ACTIVATE_ABILITY',
+                          sourceUid: unitActs[0].sourceUid,
+                          abilityKey: unitActs[0].abilityKey,
+                        });
+                      }}
+                    >
+                      ACTIVATE
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN: Piles (Clickable Open Info), Resource Bay & End Turn Lever */}
+        <aside className="gf-col-right">
+          {/* Opponent Piles */}
+          <div className="gf-pile-cluster">
+            <button className="gf-pile-btn" onClick={() => setPileView('opp-trash')}>
+              <span className="gf-pile-label">FOE TRASH</span>
+              <strong className="gf-pile-num">{opp.trash.length}</strong>
+            </button>
+            {opp.exile.length > 0 && (
+              <button className="gf-pile-btn" onClick={() => setPileView('opp-exile')}>
+                <span className="gf-pile-label">FOE EXILE</span>
+                <strong className="gf-pile-num">{opp.exile.length}</strong>
+              </button>
+            )}
+          </div>
+
+          {/* Primary Turn / Action Ignition Button */}
+          <div className="gf-lever-box">
+            {canPassAction ? (
+              <button
+                className="gf-end-turn-btn is-action-step"
+                data-testid="pass-action-btn"
+                onClick={() => dispatchSafe({ type: 'PASS_ACTION_STEP' })}
+              >
+                PASS ACTION
+              </button>
+            ) : (
+              <button
+                className={`gf-end-turn-btn ${noMainMovesLeft ? 'is-jobs-done' : ''}`}
+                data-testid="end-turn-btn"
+                disabled={!canEndMain}
+                onClick={() => dispatchSafe({ type: 'END_MAIN_PHASE' })}
+              >
+                {canEndMain ? (noMainMovesLeft ? 'END TURN ✓' : 'END TURN') : aiThinking ? 'AI TURN' : 'WAIT'}
+              </button>
+            )}
+          </div>
+
+          {/* Player Resource Bay (Regular + EX Resources; pulses spend on drag!) */}
+          <div className="gf-resource-bay">
+            <div className="gf-zone-label">
+              RESOURCES <strong>{me.resources.filter(r => !r.rested).length}/{me.resources.length}</strong>
+              <span className="gf-res-deck-sub"> (Deck {me.resourceDeckCount})</span>
+            </div>
+            <div className="gf-resource-cells">
+              {me.resources.map((r, idx) => (
+                <div
+                  key={r.uid}
+                  className={[
+                    'gf-res-cell',
+                    r.isEx ? 'is-ex' : 'is-reg',
+                    r.rested ? 'is-rested' : 'is-active',
+                    pulsedResSet.has(idx) ? 'is-pulsing' : '',
+                  ].join(' ')}
+                >
+                  {r.isEx ? 'EX' : 'R'}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Player Clickable Piles */}
+          <div className="gf-pile-cluster">
+            <button className="gf-pile-btn gf-pile-deck" onClick={() => setPileView('my-deck')}>
+              <span className="gf-pile-label">DECK</span>
+              <strong className="gf-pile-num">{me.deck.length}</strong>
+            </button>
+            <button className="gf-pile-btn" onClick={() => setPileView('my-trash')}>
+              <span className="gf-pile-label">TRASH</span>
+              <strong className="gf-pile-num">{me.trash.length}</strong>
+            </button>
+            {me.exile.length > 0 && (
+              <button className="gf-pile-btn" onClick={() => setPileView('my-exile')}>
+                <span className="gf-pile-label">EXILE</span>
+                <strong className="gf-pile-num">{me.exile.length}</strong>
+              </button>
+            )}
+          </div>
+
+          {/* Trash Deploy shortcut (GD06-050 Legend Gundam) */}
+          {trashDeployActions.length > 0 && (
+            <button
+              className="gf-cta-sm gf-cta-amber"
+              onClick={() => dispatchSafe(trashDeployActions[0])}
+            >
+              Deploy Legend Gundam from Trash!
+            </button>
+          )}
+        </aside>
+      </main>
+
+      {/* BOTTOM HAND (Rule 30 Centered + Rule 31 Drag-to-Play Only) */}
+      <footer className="gf-hand-tray" data-drop-zone="hand" data-testid="player-hand">
+        <div className="gf-hand-fan">
+          {me.hand.map(c => {
+            const isPlayable = playableHandUids.has(c.uid);
+            const isBeingDragged = drag?.active && drag.cardUid === c.uid;
+            return (
+              <div
+                key={c.uid}
+                className={`gf-hand-card-wrap ${isBeingDragged ? 'is-dragging-source' : ''}`}
+              >
+                <CardFace
+                  cardId={c.cardId}
+                  size="md"
+                  playable={isPlayable}
+                  dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
+                  onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </footer>
+
+      {/* DRAG GHOST */}
+      {drag?.active && dragCardDef && (
+        <div
+          className="gf-drag-ghost"
+          style={{
+            left: drag.x,
+            top: drag.pointerType !== 'mouse' ? drag.y - 54 : drag.y,
+          }}
+        >
+          <CardFace cardId={drag.cardId} size="sm" playable disableZoom />
+          <div className="gf-drag-hint">
+            {dragCanDeployUnit
+              ? me.units.length >= 6
+                ? 'Drop on friendly Unit to Scrap & Deploy'
+                : 'Drop on open Battle Slot'
+              : dragCanDeployBase
+                ? 'Drop on Base Pedestal'
+                : dragPilotTargets.size > 0
+                  ? 'Drop on unpaired Unit'
+                  : 'Drop on Battlefield'}
+          </div>
+        </div>
+      )}
+
+      {/* TOAST */}
+      {toast && (
+        <div className="gf-toast" role="status" data-testid="battle-toast">
+          {toast}
+        </div>
+      )}
+
+      {/* LOG-DRIVEN KINETIC FX LAYER (Rule 34) */}
+      <BattleFxLayer log={state.log} speed={speed} />
+
+      {/* SLIDING LOG DRAWER (Rule 30: overlays board without shifting layout) */}
+      {logOpen && (
+        <div className="gf-log-drawer" data-testid="log-drawer">
+          <div className="gf-log-header">
+            <span>BATTLE LOG</span>
+            <button className="gf-hud-btn" onClick={() => setLogOpen(false)}>
+              CLOSE
+            </button>
+          </div>
+          <div className="gf-log-list">
+            {[...state.log].reverse().map(ev => (
+              <div key={ev.seq} className={`gf-log-item gf-log-seat-${ev.seat}`}>
+                <span className="gf-log-turn">T{ev.turn}</span>
+                <span>{ev.message}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* MULLIGAN MODAL (Rule 33: visual card faces!) */}
+      {isHumanTurn && state.phase === 'mulligan' && (
+        <div className="gf-modal-backdrop">
+          <div className="gf-modal-panel" data-testid="mulligan-modal">
+            <h2 className="gf-modal-title">STARTING HAND — MULLIGAN</h2>
+            <p className="gf-modal-sub">
+              You may redraw your entire 5-card starting hand once (returns old hand to bottom, draws 5, then shuffles).
+            </p>
+            <div className="gf-card-grid">
+              {me.hand.map(c => (
+                <CardFace key={c.uid} cardId={c.cardId} size="md" />
+              ))}
+            </div>
+            <div className="gf-modal-actions">
+              <button
+                className="gf-btn-primary"
+                data-testid="mulligan-keep"
+                onClick={() => dispatchSafe({ type: 'MULLIGAN', keep: true })}
+              >
+                Keep Starting Hand
+              </button>
+              <button
+                className="gf-btn-secondary"
+                data-testid="mulligan-redraw"
+                onClick={() => dispatchSafe({ type: 'MULLIGAN', keep: false })}
+              >
+                Redraw 5 Cards
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BLOCK STEP MODAL (Rule 33: visual blocker pick!) */}
+      {isHumanTurn && state.phase === 'battle_block' && state.battle && !hidePromptModal && (
+        <div className="gf-modal-backdrop">
+          <div className="gf-modal-panel" data-testid="block-modal">
+            <div className="gf-modal-top-row">
+              <h2 className="gf-modal-title">BLOCK STEP — INTERCEPT ATTACK?</h2>
+              <button className="gf-hud-btn" onClick={() => setHidePromptModal(true)}>
+                Hide — Check Board
+              </button>
+            </div>
+            <p className="gf-modal-sub">
+              Enemy attack incoming! Choose an active Unit with &lt;Blocker&gt; to rest and intercept, or let it through.
+            </p>
+            <div className="gf-card-grid">
+              {actions
+                .filter((a): a is Extract<Action, { type: 'DECLARE_BLOCK' }> => a.type === 'DECLARE_BLOCK' && a.blockerUid !== null)
+                .map(a => {
+                  const u = me.units.find(x => x.uid === a.blockerUid)!;
+                  const s = getEffectiveStats(state, humanSeat, u);
+                  const chosen = selectedChoiceIds[0] === u.uid;
+                  return (
+                    <div key={u.uid} className="gf-picker-tile" onClick={() => setSelectedChoiceIds([u.uid])}>
+                      <CardFace cardId={u.cardId} size="md" unitStats={s} pilotCardId={u.pilot?.cardId ?? null} selected={chosen} />
+                    </div>
+                  );
+                })}
+            </div>
+            <div className="gf-modal-actions">
+              <button
+                className="gf-btn-primary"
+                disabled={selectedChoiceIds.length === 0}
+                onClick={() => dispatchSafe({ type: 'DECLARE_BLOCK', blockerUid: selectedChoiceIds[0] })}
+              >
+                {selectedChoiceIds[0]
+                  ? `Block with ${getCardOrTokenMeta(me.units.find(u => u.uid === selectedChoiceIds[0])?.cardId ?? '').name}`
+                  : 'Select a Blocker'}
+              </button>
+              <button
+                className="gf-btn-secondary"
+                onClick={() => dispatchSafe({ type: 'DECLARE_BLOCK', blockerUid: null })}
+              >
+                Let Attack Through
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PENDING CHOICE MODAL (Rule 33: Visual Card Grid + Named Confirm + Hide-Check-Board!) */}
+      {isHumanTurn && state.pending && !hidePromptModal && (
+        <div className="gf-modal-backdrop">
+          <div className="gf-modal-panel" data-testid="choice-modal">
+            <div className="gf-modal-top-row">
+              <h2 className="gf-modal-title">
+                {state.pending.sourceCardId ? CARDS[state.pending.sourceCardId]?.name ?? 'DECISION' : 'DECISION'}
+              </h2>
+              <button className="gf-hud-btn" onClick={() => setHidePromptModal(true)}>
+                Hide — Check Board
+              </button>
+            </div>
+            <p className="gf-modal-sub">{state.pending.prompt}</p>
+
+            {state.pending.options.some(o => Boolean(o.cardId)) ? (
+              <div className="gf-card-grid">
+                {state.pending.options.map(opt => {
+                  const isPicked = selectedChoiceIds.includes(opt.id);
+                  return (
+                    <div
+                      key={opt.id}
+                      className={`gf-picker-tile ${isPicked ? 'is-picked' : ''}`}
+                      onClick={() => {
+                        setSelectedChoiceIds(prev => {
+                          if (prev.includes(opt.id)) return prev.filter(x => x !== opt.id);
+                          if (state.pending!.max === 1) return [opt.id];
+                          if (prev.length >= state.pending!.max) return prev;
+                          return [...prev, opt.id];
+                        });
+                      }}
+                    >
+                      {opt.cardId ? (
+                        <CardFace cardId={opt.cardId} size="md" selected={isPicked} />
+                      ) : (
+                        <div className={`gf-choice-btn-card ${isPicked ? 'is-picked' : ''}`}>{opt.label}</div>
+                      )}
+                      <div className="gf-picker-label">{opt.label}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="gf-choice-btn-row">
+                {state.pending.options.map(opt => {
+                  const isPicked = selectedChoiceIds.includes(opt.id);
+                  return (
+                    <button
+                      key={opt.id}
+                      className={isPicked ? 'gf-btn-primary' : 'gf-btn-secondary'}
+                      onClick={() => setSelectedChoiceIds([opt.id])}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="gf-modal-actions">
+              <button
+                className="gf-btn-primary"
+                disabled={selectedChoiceIds.length < state.pending.min || selectedChoiceIds.length > state.pending.max}
+                onClick={() => dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: selectedChoiceIds })}
+              >
+                {selectedChoiceIds.length > 0
+                  ? `Confirm (${selectedChoiceIds
+                      .map(id => state.pending!.options.find(o => o.id === id)?.label ?? id)
+                      .join(', ')})`
+                  : state.pending.min === 0
+                    ? 'Decline / Skip'
+                    : `Select ${state.pending.min}${state.pending.max > state.pending.min ? `–${state.pending.max}` : ''}`}
+              </button>
+              {state.pending.min === 0 && (
+                <button
+                  className="gf-btn-secondary"
+                  onClick={() => dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: [] })}
+                >
+                  Decline
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING RESTORE PILL WHEN MODAL IS HIDDEN TO CHECK BOARD */}
+      {isHumanTurn && hidePromptModal && (state.pending || state.phase === 'battle_block') && (
+        <button className="gf-return-prompt-pill" onClick={() => setHidePromptModal(false)}>
+          Return to Active Prompt
+        </button>
+      )}
+
+      {/* SCRAP & DEPLOY CONFIRMATION (Rule 31 & 33) */}
+      {scrapConfirm && (
+        <div className="gf-modal-backdrop">
+          <div className="gf-modal-panel">
+            <h2 className="gf-modal-title">BATTLE AREA FULL — SCRAP &amp; DEPLOY</h2>
+            <p className="gf-modal-sub">
+              Scrap <strong>{scrapConfirm.scrapName}</strong> (sent to trash, not destroyed) to deploy{' '}
+              <strong>{CARDS[scrapConfirm.cardId]?.name}</strong>?
+            </p>
+            <div className="gf-modal-actions">
+              <button
+                className="gf-btn-primary"
+                onClick={() =>
+                  dispatchSafe({
+                    type: 'DEPLOY_UNIT',
+                    cardUid: scrapConfirm.cardUid,
+                    scrapUnitUid: scrapConfirm.scrapUnitUid,
+                  })
+                }
+              >
+                Scrap {scrapConfirm.scrapName} &amp; Deploy {CARDS[scrapConfirm.cardId]?.name}
+              </button>
+              <button className="gf-btn-secondary" onClick={() => setScrapConfirm(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* OPEN-INFORMATION PILE VIEWER MODAL (Rule 30 & 33) */}
+      {pileCards && (
+        <div className="gf-modal-backdrop" onClick={() => setPileView(null)}>
+          <div className="gf-modal-panel gf-modal-wide" onClick={e => e.stopPropagation()} data-testid="pile-viewer-modal">
+            <div className="gf-modal-top-row">
+              <h2 className="gf-modal-title">{pileCards.title}</h2>
+              <button className="gf-hud-btn" onClick={() => setPileView(null)}>
+                CLOSE
+              </button>
+            </div>
+            {pileCards.items.length === 0 ? (
+              <p className="gf-modal-sub">No cards in this zone.</p>
+            ) : (
+              <div className="gf-card-grid">
+                {pileCards.items.map((item, idx) => (
+                  <CardFace key={`${item.cardId}-${idx}`} cardId={item.cardId} size="md" countBadge={item.count} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* VICTORY / DEFEAT OVERLAY */}
+      {state.winner !== null && (
+        <div className="gf-modal-backdrop">
+          <div className="gf-modal-panel gf-victory-panel" data-testid="match-end-modal">
+            <div className="gf-victory-badge">{state.winner === humanSeat ? 'MISSION COMPLETE' : 'SIGNAL LOST'}</div>
+            <h2 className="gf-modal-title">{state.winner === humanSeat ? 'VICTORY!' : 'DEFEAT'}</h2>
+            <p className="gf-modal-sub">{state.winReason}</p>
+            <div className="gf-victory-stats">
+              <span>Turns: {state.turn}</span>
+              <span>Your Shields: {me.shields.length}</span>
+              <span>Enemy Shields: {opp.shields.length}</span>
+            </div>
+            <div className="gf-modal-actions">
+              {mode === 'cup' && onCupContinue ? (
+                <button className="gf-btn-primary" onClick={onCupContinue}>
+                  Continue Orbital Cup
+                </button>
+              ) : (
+                <button className="gf-btn-primary" onClick={onRematch}>
+                  Rematch
+                </button>
+              )}
+              <button className="gf-btn-secondary" onClick={onCopyReplay}>
+                Copy Replay Trace
+              </button>
+              <button className="gf-btn-secondary" onClick={onExitToMenu}>
+                Return to Title
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
