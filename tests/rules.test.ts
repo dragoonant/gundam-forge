@@ -137,6 +137,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -161,6 +163,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -193,6 +197,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -217,6 +223,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -276,6 +284,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -300,6 +310,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -338,6 +350,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -385,6 +399,8 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
@@ -395,5 +411,146 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
     const afterEnd = apply(s, { type: 'END_MAIN_PHASE' });
     // Repair 2 reduced damage from 3 -> 1 (persists!)
     expect(afterEnd.players[0].units[0].damage).toBe(1);
+  });
+
+  it('Audit #1 Regression: Post-damage Shield Burst prompt resolves once and NEVER double-hits Shields', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    s.players[1].base = null;
+    // Top 2 shields are both Burst Pilots (ST01-010 Amuro Ray)
+    s.players[1].shields = [
+      { uid: 'sh-b1', cardId: 'ST01-010', owner: 1 },
+      { uid: 'sh-b2', cardId: 'ST01-010', owner: 1 },
+      { uid: 'sh-b3', cardId: 'ST01-005', owner: 1 },
+    ];
+    s.players[0].units.push({
+      uid: 'att-gm',
+      cardId: 'ST01-005', // 2/2 GM
+      isToken: false,
+      owner: 0,
+      rested: false,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    const afterAtk = apply(s, { type: 'DECLARE_ATTACK', attackerUid: 'att-gm', target: { kind: 'player' } });
+    expect(afterAtk.pending?.kind).toBe('BURST_DECISION');
+    expect(afterAtk.players[1].shields.length).toBe(2);
+
+    // Accept Burst -> adds Amuro to P2 hand, battle ends cleanly with STILL 2 shields remaining!
+    const afterBurst = apply(afterAtk, { type: 'ANSWER_CHOICE', choiceIds: ['YES'] });
+    expect(afterBurst.phase).toBe('main');
+    expect(afterBurst.battle).toBeNull();
+    expect(afterBurst.pending).toBeNull();
+    expect(afterBurst.players[1].shields.length).toBe(2);
+  });
+
+  it('Audit #6 Regression: Defending GD05-050 Exia Repair destroys Lv<=4 unpaired attacker on simultaneous lethal', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    // Attacker: 3/4 Lv.4 unpaired Unit (ST01-001)
+    s.players[0].units.push({
+      uid: 'att-lv4',
+      cardId: 'ST01-001',
+      isToken: false,
+      owner: 0,
+      rested: false,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    // Defender: rested 2/1 GD05-050 Exia Repair
+    s.players[1].units.push({
+      uid: 'def-exia',
+      cardId: 'GD05-050',
+      isToken: false,
+      owner: 1,
+      rested: true,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    const after = apply(s, { type: 'DECLARE_ATTACK', attackerUid: 'att-lv4', target: { kind: 'unit', unitUid: 'def-exia' } });
+    // Both Units destroyed! Exia Repair's battle damage destroyed the 4-HP unpaired Lv.4 attacker!
+    expect(after.players[1].units.length).toBe(0);
+    expect(after.players[0].units.length).toBe(0);
+  });
+
+  it('Audit #8 Regression: GD01-090 Duo Maxwell blocks enemy AP debuffs without reducing friendly AP buffs', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    s.players[0].units.push({
+      uid: 'ds',
+      cardId: 'GD01-025', // Deathscythe 5/4 links [Duo Maxwell]
+      isToken: false,
+      owner: 0,
+      rested: false,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: { uid: 'p-duo', cardId: 'GD01-090', owner: 0 }, // +1/+2
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 2, // +2 friendly buff
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 3, // -3 enemy debuff (must be completely ignored!)
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    const st = getEffectiveStats(s, 0, s.players[0].units[0]);
+    expect(st.isLinked).toBe(true);
+    expect(st.ap).toBe(5 + 1 + 2); // 8 AP (friendly +2 preserved, enemy -3 ignored!)
   });
 });

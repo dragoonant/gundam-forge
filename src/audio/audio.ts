@@ -26,27 +26,67 @@ export interface AudioManifest {
 
 // Populated by tools/audio/gen-elevenlabs.mjs with content-hashed URLs
 export const AUDIO_MANIFEST: AudioManifest = {
-  sfx: {
-    'card-play': [],
-    'card-draw': [],
-    'resource-lock': [],
-    'pilot-link': [],
-    'beam-attack': [],
-    'beam-impact': [],
-    'blocker-clang': [],
-    'shield-break': [],
-    'burst-flare': [],
-    'unit-explode': [],
-    'repair-chime': [],
-    'turn-chime': [],
+  "sfx": {
+    "card-play": [
+      "./audio/sfx/card-play-1.mp3?v=ec799d1c",
+      "./audio/sfx/card-play-2.mp3?v=f8607d6d",
+      "./audio/sfx/card-play-3.mp3?v=ee163764"
+    ],
+    "card-draw": [
+      "./audio/sfx/card-draw-1.mp3?v=f97a64d9",
+      "./audio/sfx/card-draw-2.mp3?v=66b56172",
+      "./audio/sfx/card-draw-3.mp3?v=0552ccf9"
+    ],
+    "resource-lock": [
+      "./audio/sfx/resource-lock-1.mp3?v=5da1a5a3",
+      "./audio/sfx/resource-lock-2.mp3?v=f9df3642"
+    ],
+    "pilot-link": [
+      "./audio/sfx/pilot-link-1.mp3?v=75e05dea",
+      "./audio/sfx/pilot-link-2.mp3?v=4d8010c6"
+    ],
+    "beam-attack": [
+      "./audio/sfx/beam-attack-1.mp3?v=7d86834b",
+      "./audio/sfx/beam-attack-2.mp3?v=d1773af2",
+      "./audio/sfx/beam-attack-3.mp3?v=c5211eaa"
+    ],
+    "beam-impact": [
+      "./audio/sfx/beam-impact-1.mp3?v=56108d0f",
+      "./audio/sfx/beam-impact-2.mp3?v=cc8a014e",
+      "./audio/sfx/beam-impact-3.mp3?v=8946113a"
+    ],
+    "blocker-clang": [
+      "./audio/sfx/blocker-clang-1.mp3?v=28747d80",
+      "./audio/sfx/blocker-clang-2.mp3?v=6ca300fc"
+    ],
+    "shield-break": [
+      "./audio/sfx/shield-break-1.mp3?v=63c91c22",
+      "./audio/sfx/shield-break-2.mp3?v=c53750ff"
+    ],
+    "burst-flare": [
+      "./audio/sfx/burst-flare-1.mp3?v=f424175c",
+      "./audio/sfx/burst-flare-2.mp3?v=c7d500a8"
+    ],
+    "unit-explode": [
+      "./audio/sfx/unit-explode-1.mp3?v=7d715597",
+      "./audio/sfx/unit-explode-2.mp3?v=f06788c7"
+    ],
+    "repair-chime": [
+      "./audio/sfx/repair-chime-1.mp3?v=c4a63d0f",
+      "./audio/sfx/repair-chime-2.mp3?v=ab95aad0"
+    ],
+    "turn-chime": [
+      "./audio/sfx/turn-chime-1.mp3?v=ebc97f91",
+      "./audio/sfx/turn-chime-2.mp3?v=b0ad7ee4"
+    ]
   },
-  music: {
-    title: '',
-    battle: '',
-    tense: '',
-    victory: '',
-    defeat: '',
-  },
+  "music": {
+    "title": "./audio/music/title.mp3?v=3adf61ce",
+    "battle": "./audio/music/battle.mp3?v=21317593",
+    "tense": "./audio/music/tense.mp3?v=a91ce64f",
+    "victory": "./audio/music/victory.mp3?v=c87845bb",
+    "defeat": "./audio/music/defeat.mp3?v=cbbe8acd"
+  }
 };
 
 export function logEventToSfx(ev: LogEvent): SfxKind | null {

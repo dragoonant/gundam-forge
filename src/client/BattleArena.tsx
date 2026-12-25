@@ -158,11 +158,6 @@ export function BattleArena({
     return map;
   }, [state, humanSeat, isHumanTurn]);
 
-  const trashDeployActions = useMemo(
-    () => actions.filter((a): a is Extract<Action, { type: 'DEPLOY_FROM_TRASH' }> => a.type === 'DEPLOY_FROM_TRASH'),
-    [actions]
-  );
-
   // Legal drop capabilities for the currently dragged hand card
   const dragCardDef = drag ? CARDS[drag.cardId] : null;
   const dragCanDeployUnit = Boolean(drag && actions.some(a => a.type === 'DEPLOY_UNIT' && a.cardUid === drag.cardUid));
@@ -847,16 +842,6 @@ export function BattleArena({
               </button>
             )}
           </div>
-
-          {/* Trash Deploy shortcut (GD06-050 Legend Gundam) */}
-          {trashDeployActions.length > 0 && (
-            <button
-              className="gf-cta-sm gf-cta-amber"
-              onClick={() => dispatchSafe(trashDeployActions[0])}
-            >
-              Deploy Legend Gundam from Trash!
-            </button>
-          )}
         </aside>
       </main>
 
@@ -1080,7 +1065,12 @@ export function BattleArena({
             <div className="gf-modal-actions">
               <button
                 className="gf-btn-primary"
-                disabled={selectedChoiceIds.length < state.pending.min || selectedChoiceIds.length > state.pending.max}
+                disabled={
+                  selectedChoiceIds.length < state.pending.min ||
+                  selectedChoiceIds.length > state.pending.max ||
+                  (state.pending.allowedCounts !== undefined &&
+                    !state.pending.allowedCounts.includes(selectedChoiceIds.length))
+                }
                 onClick={() => dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: selectedChoiceIds })}
               >
                 {selectedChoiceIds.length > 0

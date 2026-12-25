@@ -481,6 +481,7 @@ button {
 }
 
 .gf-card-xs { width: 64px; height: 90px; font-size: 9px; }
+.gf-card-xs .gf-card-kind-tag { display: none; }
 .gf-card-sm { width: 88px; height: 124px; font-size: 10px; }
 .gf-card-md { width: 106px; height: 148px; font-size: 11px; }
 .gf-card-lg { width: 140px; height: 196px; font-size: 12px; }
@@ -2177,6 +2178,16 @@ button {
   .gf-topbar {
     padding: 4px 6px;
     gap: 4px;
+    flex-wrap: wrap;
+  }
+  .gf-turn-pill {
+    padding: 3px 6px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .gf-card-back-mini {
+    width: 11px;
+    height: 16px;
   }
   .gf-opp-identity {
     display: none;

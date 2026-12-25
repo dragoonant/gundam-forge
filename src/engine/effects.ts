@@ -7,6 +7,7 @@ import {
   destroyBase,
   destroyUnit,
   drawCards,
+  endMatch,
   findFreeSlot,
   logEvent,
   millCards,
@@ -17,8 +18,10 @@ import {
   returnUnitToDeckBottom,
 } from './combat.ts';
 import {
+  canCommandTargetExist,
   countTrashMatching,
   getCardOrTokenMeta,
+  getEffectivePlayCost,
   getEffectiveStats,
   hasFriendlyUnitMatching,
   isUnitLinked,
@@ -122,10 +125,13 @@ export function deployUnitInstance(
     usedAbilitiesThisTurn: [],
     tempApTurn: 0,
     tempApBattle: 0,
+    tempApEnemyDebuffTurn: 0,
+    tempApEnemyDebuffBattle: 0,
     tempKeywordsTurn: [],
     tempKeywordsBattle: [],
     damageReductionNextTurn: 0,
     drawOnDestroyThisTurn: false,
+    unitModeOverride: null,
   };
   p.units.push(unit);
   logEvent(
@@ -142,7 +148,8 @@ export function deployUnitInstance(
 export function deployBaseInstance(
   state: GameState,
   seat: Seat,
-  cardInst: { uid: string; cardId: string; owner: Seat }
+  cardInst: { uid: string; cardId: string; owner: Seat },
+  fromBurst = false
 ): void {
   const p = state.players[seat];
   const def = CARDS[cardInst.cardId];
@@ -162,7 +169,7 @@ export function deployBaseInstance(
     cardId: def.id,
     unitUid: cardInst.uid,
   });
-  pushTrigger(state, seat, 'ON_BASE_DEPLOYED', { cardId: def.id, baseUid: cardInst.uid });
+  pushTrigger(state, seat, 'ON_BASE_DEPLOYED', { cardId: def.id, baseUid: cardInst.uid }, fromBurst);
 }
 
 // ============================================================
@@ -233,10 +240,9 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
       });
     }
 
-    // GD05-057 Gyunei's Jagd Doga: 【Once per Turn】Destroy 1 other friendly Unit -> set active, cant attack player
+    // GD05-057 Gyunei's Jagd Doga: 【Once per Turn】Destroy 1 other friendly Unit -> set active, cant attack player (Q371: usable even while active!)
     if (
       u.cardId === 'GD05-057' &&
-      u.rested &&
       !u.usedAbilitiesThisTurn.includes('GD05-057-UNREST') &&
       p.units.length >= 2
     ) {
@@ -547,42 +553,6 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
 // COMMAND CARD RESOLUTION (Main / Action / Burst)
 // ============================================================
 
-export function canCommandTargetExist(state: GameState, seat: Seat, cardId: string): boolean {
-  // Q100: Cannot play a card if it requires a target and no legal target exists.
-  const p = state.players[seat];
-  const opp = state.players[otherSeat(seat)];
-  switch (cardId) {
-    case 'GD01-099': // 1-2 enemy Units HP <= 3
-      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);
-    case 'GD01-100': // Draw 2
-      return true;
-    case 'GD05-110': // 1 enemy Unit deal 2 dmg
-      return opp.units.length > 0;
-    case 'ST01-012': // 1 rested enemy Unit deal 1 dmg
-      return opp.units.some(u => u.rested);
-    case 'ST01-014': // 1 enemy Unit AP-3
-      return opp.units.length > 0;
-    case 'ST02-012': // 1 friendly Unit gains Breach 3
-      return p.units.length > 0;
-    case 'ST03-012': // 1 friendly Unit AP+2
-      return p.units.length > 0;
-    case 'ST03-013': // 1 enemy Unit deal 2 dmg
-      return opp.units.length > 0;
-    case 'ST04-013': // 1 enemy Unit HP <= 3 bounce
-      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);
-    case 'ST05-013': // 1 friendly Unit deal 1 dmg & AP+3
-      return p.units.length > 0;
-    case 'ST05-014': // 1 enemy Unit Lv <= 3 destroy
-      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).level <= 3);
-    case 'ST07-014': // Look at top 3 -> pick CB Unit/Pilot
-      return p.deck.length > 0;
-    case 'ST09-009': // 1 active enemy Unit AP <= 4 destroy
-      return opp.units.some(u => !u.rested && getEffectiveStats(state, otherSeat(seat), u).ap <= 4);
-    default:
-      return true;
-  }
-}
-
 export function resolveCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst = false): void {
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
@@ -835,6 +805,9 @@ function startLookTopDeck(
       state.rngSeed = shuf.nextSeed;
       for (const c of shuf.items) p.deck.push(c);
     }
+    if (p.deck.length === 0) {
+      endMatch(state, otherSeat(seat), `Player ${seat + 1}'s deck was depleted`);
+    }
     return;
   }
 
@@ -1068,14 +1041,16 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           deployUnitToken(state, seat, 'T-FATUM-00', false);
           return;
         }
-        case 'GD02-038': { // GQuuuuuuX Lv7: Look at top 3, may deploy 1 (Clan) Unit Lv<=4, rest bottom random
+        case 'GD02-038': { // GQuuuuuuX Lv7: Look at top 3 (mandatory per Q473), may deploy 1 (Clan) Unit Lv<=4, rest bottom random
           const take = Math.min(3, p.deck.length);
-          if (take > 0 && p.units.length < 6) {
+          if (take > 0) {
             const looked = p.deck.splice(0, take);
-            const matches = looked.filter(c => {
-              const d = CARDS[c.cardId];
-              return d.type === 'UNIT' && d.traits.includes('Clan') && d.level <= 4;
-            });
+            const matches = p.units.length < 6
+              ? looked.filter(c => {
+                  const d = CARDS[c.cardId];
+                  return d.type === 'UNIT' && d.traits.includes('Clan') && d.level <= 4;
+                })
+              : [];
             if (matches.length > 0) {
               setPending(state, {
                 seat,
@@ -1091,6 +1066,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               const sh = shuffleDeterministic(looked, state.rngSeed);
               state.rngSeed = sh.nextSeed;
               p.deck.push(...sh.items);
+              if (p.deck.length === 0) endMatch(state, otherSeat(seat), `Player ${seat + 1}'s deck was depleted`);
             }
           }
           return;
@@ -1208,6 +1184,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               sourceCardId: cardId,
               min: 0,
               max: 2,
+              allowedCounts: [0, 2],
               options: mfUnits,
               continuation: { handler: 'GD05_066_AFTER_EXILE', data: {} },
             });
@@ -1225,6 +1202,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               sourceCardId: cardId,
               min: 0,
               max: 3,
+              allowedCounts: [0, 3],
               options: unitsTrash,
               continuation: { handler: 'GD06_002_AFTER_EXILE', data: {} },
             });
@@ -1496,6 +1474,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               sourceCardId: u.cardId,
               min: 0,
               max: 3,
+              allowedCounts: [0, 3],
               options: lb,
               continuation: { handler: 'GD05_017_AFTER_EXILE', data: { sourceUid: u.uid } },
             });
@@ -1935,11 +1914,12 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
         case 'GD02-054': // Barbatos 1st Form: If damaged, draw 1
           if (u.damage > 0) drawCards(state, seat, 1, true);
           return;
-        case 'GD04-050': { // Destiny Gundam Lv7: During Pair Attack -> may deploy 1 Minerva Squad Unit from trash paying its cost
+        case 'GD04-050': { // Destiny Gundam Lv7: During Pair Attack -> may deploy 1 Minerva Squad Unit from trash paying its effective cost (incl. GD06-050 -3 discount!)
           if (u.pilot && p.units.length < 6) {
             const opts = trashOptions(state, seat, c => {
               if (c.type !== 'UNIT' || !c.traits.includes('Minerva Squad')) return false;
-              return canPayCost(state, seat, 0, c.cost);
+              const eff = getEffectivePlayCost(state, seat, c.id, 'trash');
+              return canPayCost(state, seat, 0, eff.cost);
             });
             if (opts.length > 0) {
               setPending(state, {
@@ -1957,7 +1937,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         case 'GD04-065': // Banshee Norn: Attack -> All enemy Units AP-1 this turn
-          for (const eu of opp.units) eu.tempApTurn -= 1;
+          for (const eu of opp.units) eu.tempApEnemyDebuffTurn = (eu.tempApEnemyDebuffTurn ?? 0) + 1;
           if (opp.units.length > 0) {
             logEvent(state, 'BUFF_STAT', seat, 'Banshee Norn reduced all enemy Units by AP-1 this turn.', { cardId: u.cardId });
           }
@@ -1971,6 +1951,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               sourceCardId: u.cardId,
               min: 0,
               max: 2,
+              allowedCounts: [0, 2],
               options: handOptions(state, seat),
               continuation: { handler: 'GD05_002_AFTER_DISCARD', data: {} },
             });
@@ -1987,6 +1968,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
               sourceCardId: u.cardId,
               min: 0,
               max: 2,
+              allowedCounts: [0, 2],
               options: opts,
               continuation: { handler: 'GD05_033_AFTER_EXILE', data: { sourceUid: u.uid } },
             });
@@ -2496,7 +2478,7 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
         return;
       }
       if (def.type === 'BASE') {
-        deployBaseInstance(state, seat, { uid: cardUid, cardId, owner });
+        deployBaseInstance(state, seat, { uid: cardUid, cardId, owner }, true);
         return;
       }
       if (def.type === 'COMMAND') {
@@ -2545,8 +2527,38 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
       const cardId = data.cardId as string;
       const owner = data.owner as Seat;
       if (choiceIds[0] === 'DEPLOY' && p.units.length < 6) {
-        deployUnitToken(state, seat, 'T-MASTER-ASIA', false);
-        p.trash.push({ uid: cardUid, cardId, owner });
+        // Q389: Deploy actual GD05-089 Master Asia card (Lv.6 Red) as a 3 AP / 3 HP Unit!
+        const unit: UnitInPlay = {
+          uid: cardUid,
+          cardId,
+          isToken: false,
+          owner,
+          rested: false,
+          damage: 0,
+          deployedTurn: state.turn,
+          slotIndex: findFreeSlot(p.units),
+          pilot: null,
+          cantUnrestNextStart: false,
+          cantAttackThisTurn: false,
+          cantAttackPlayerThisTurn: false,
+          canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false,
+          usedAbilitiesThisTurn: [],
+          tempApTurn: 0,
+          tempApBattle: 0,
+          tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0,
+          tempKeywordsTurn: [],
+          tempKeywordsBattle: [],
+          damageReductionNextTurn: 0,
+          drawOnDestroyThisTurn: false,
+          unitModeOverride: { ap: 3, hp: 3 },
+        };
+        p.units.push(unit);
+        logEvent(state, 'UNIT_DEPLOY', seat, 'Master Asia deployed from Burst as a Lv.6 (3/3) Unit!', {
+          cardId,
+          unitUid: unit.uid,
+        });
       } else {
         p.hand.push(refreshHiddenUid(state, { uid: cardUid, cardId, owner }));
       }
@@ -2625,8 +2637,8 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
       for (const uid of choiceIds) {
         const eu = opp.units.find(x => x.uid === uid);
         if (eu) {
-          if (scope === 'battle') eu.tempApBattle -= amt;
-          else eu.tempApTurn -= amt;
+          if (scope === 'battle') eu.tempApEnemyDebuffBattle = (eu.tempApEnemyDebuffBattle ?? 0) + amt;
+          else eu.tempApEnemyDebuffTurn = (eu.tempApEnemyDebuffTurn ?? 0) + amt;
           logEvent(state, 'BUFF_STAT', oppSeat, `${getCardOrTokenMeta(eu.cardId).name} got AP-${amt}.`, {
             cardId: eu.cardId,
             unitUid: eu.uid,
@@ -2749,6 +2761,9 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
         state.rngSeed = sh.nextSeed;
         p.deck.push(...sh.items);
       }
+      if (p.deck.length === 0) {
+        endMatch(state, otherSeat(seat), `Player ${seat + 1}'s deck was depleted`);
+      }
       return;
     }
 
@@ -2766,6 +2781,9 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
       const sh = shuffleDeterministic(rest, state.rngSeed);
       state.rngSeed = sh.nextSeed;
       p.deck.push(...sh.items);
+      if (p.deck.length === 0) {
+        endMatch(state, otherSeat(seat), `Player ${seat + 1}'s deck was depleted`);
+      }
       return;
     }
 
@@ -2806,8 +2824,8 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
       if (!uid || p.units.length >= 6) return;
       const idx = p.trash.findIndex(c => c.uid === uid);
       if (idx >= 0) {
-        const def = CARDS[p.trash[idx].cardId];
-        if (payResourceCost(state, seat, def.cost)) {
+        const eff = getEffectivePlayCost(state, seat, p.trash[idx].cardId, 'trash');
+        if (payResourceCost(state, seat, eff.cost)) {
           const [card] = p.trash.splice(idx, 1);
           deployUnitInstance(state, seat, card, 'trash');
         }
@@ -3037,29 +3055,81 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
       if (!srcU || !targetU) return;
       const sStats = getEffectiveStats(state, seat, srcU);
       const tStats = getEffectiveStats(state, oppSeat, targetU);
-      const r1 = dealDamageToUnit(state, oppSeat, targetU.uid, sStats.ap, {
-        isBattle: true,
-        sourceSeat: seat,
-        sourceUnitUid: srcU.uid,
-        sourceLevel: sStats.level,
-        sourceAp: sStats.ap,
-        via: 'GD05-017',
-      });
-      dealDamageToUnit(state, seat, srcU.uid, tStats.ap, {
-        isBattle: true,
-        sourceSeat: oppSeat,
-        sourceUnitUid: targetU.uid,
-        sourceLevel: tStats.level,
-        sourceAp: tStats.ap,
-        via: 'GD05-017',
-      });
-      if (r1.destroyed && sStats.keywords.breach > 0 && state.activeSeat === seat) {
-        dealDamageToShieldArea(state, oppSeat, sStats.keywords.breach, {
-          isBattle: false,
+      const srcSnap = {
+        uid: srcU.uid,
+        cardId: srcU.cardId,
+        isToken: srcU.isToken,
+        level: sStats.level,
+        traits: sStats.traits,
+        pilotCardId: srcU.pilot?.cardId ?? null,
+        drawOnDestroyThisTurn: srcU.drawOnDestroyThisTurn,
+        usedAbilitiesThisTurn: srcU.usedAbilitiesThisTurn,
+      };
+      let targetDied = false;
+      let srcDied = false;
+
+      if (sStats.keywords.firstStrike) {
+        const r1 = dealDamageToUnit(state, oppSeat, targetU.uid, sStats.ap, {
+          isBattle: true,
           sourceSeat: seat,
           sourceUnitUid: srcU.uid,
-          via: 'Breach',
+          sourceCardId: srcU.cardId,
+          sourceLevel: sStats.level,
+          sourceAp: sStats.ap,
+          via: 'GD05-017',
         });
+        targetDied = r1.destroyed;
+        if (!targetDied && state.winner === null) {
+          const tStatsAfter = getEffectiveStats(state, oppSeat, targetU);
+          dealDamageToUnit(state, seat, srcU.uid, tStatsAfter.ap, {
+            isBattle: true,
+            sourceSeat: oppSeat,
+            sourceUnitUid: targetU.uid,
+            sourceCardId: targetU.cardId,
+            sourceLevel: tStatsAfter.level,
+            sourceAp: tStatsAfter.ap,
+            via: 'GD05-017',
+          });
+        }
+      } else {
+        const r1 = dealDamageToUnit(state, oppSeat, targetU.uid, sStats.ap, {
+          isBattle: true,
+          sourceSeat: seat,
+          sourceUnitUid: srcU.uid,
+          sourceCardId: srcU.cardId,
+          sourceLevel: sStats.level,
+          sourceAp: sStats.ap,
+          via: 'GD05-017',
+          deferDestroy: true,
+        });
+        const r2 = dealDamageToUnit(state, seat, srcU.uid, tStats.ap, {
+          isBattle: true,
+          sourceSeat: oppSeat,
+          sourceUnitUid: targetU.uid,
+          sourceCardId: targetU.cardId,
+          sourceLevel: tStats.level,
+          sourceAp: tStats.ap,
+          via: 'GD05-017',
+          deferDestroy: true,
+        });
+        targetDied = r1.destroyed;
+        srcDied = r2.destroyed;
+        if (srcDied) destroyUnit(state, seat, srcU.uid, 'battle', oppSeat);
+        if (targetDied) destroyUnit(state, oppSeat, targetU.uid, 'battle', seat);
+      }
+
+      if (targetDied && state.winner === null) {
+        if (sStats.keywords.breach > 0 && state.activeSeat === seat) {
+          dealDamageToShieldArea(state, oppSeat, sStats.keywords.breach, {
+            isBattle: false,
+            sourceSeat: seat,
+            sourceUnitUid: srcU.uid,
+            sourceUnitSnapshot: srcSnap,
+            via: 'Breach',
+          });
+        }
+        // Q347: Nu Gundam damage-step battle counts as destroying an enemy Unit with battle damage!
+        onAttackerDestroyedEnemyUnit(state, seat, srcU, true);
       }
       return;
     }

@@ -116,9 +116,9 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   const pilotDef = unit.pilot ? CARDS[unit.pilot.cardId] : null;
   const isMyTurn = state.activeSeat === seat;
 
-  // Base + Pilot stats (Q89: AP/HP bonuses always apply when paired, regardless of Link)
-  let rawAp = meta.ap + (pilotDef ? pilotDef.ap : 0);
-  let maxHp = meta.hp + (pilotDef ? pilotDef.hp : 0);
+  // Base + Pilot stats (Q89: AP/HP bonuses always apply when paired; Q389: unitModeOverride for Master Asia Burst Unit)
+  let rawAp = (unit.unitModeOverride ? unit.unitModeOverride.ap : meta.ap) + (pilotDef ? pilotDef.ap : 0);
+  let maxHp = (unit.unitModeOverride ? unit.unitModeOverride.hp : meta.hp) + (pilotDef ? pilotDef.hp : 0);
 
   // Collect keywords
   let blocker = false;
@@ -235,11 +235,11 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     }
   }
 
-  // Temporary AP buffs/debuffs (GD01-090 Duo Maxwell: During Link, AP can't be reduced by enemy effects)
+  // Temporary AP buffs/debuffs (GD01-090 Duo Maxwell: During Link, AP can't be reduced by enemy effects — friendly buffs stay intact!)
   const immuneToApDrop = linked && pilotDef?.id === 'GD01-090';
-  const turnMod = immuneToApDrop ? Math.max(0, unit.tempApTurn) : unit.tempApTurn;
-  const battleMod = immuneToApDrop ? Math.max(0, unit.tempApBattle) : unit.tempApBattle;
-  const ap = Math.max(0, rawAp + turnMod + battleMod); // Q94-Q95: floor 0 after summing
+  const enemyDropTurn = immuneToApDrop ? 0 : (unit.tempApEnemyDebuffTurn ?? 0);
+  const enemyDropBattle = immuneToApDrop ? 0 : (unit.tempApEnemyDebuffBattle ?? 0);
+  const ap = Math.max(0, rawAp + unit.tempApTurn + unit.tempApBattle - enemyDropTurn - enemyDropBattle); // Q94-Q95
   const currentHp = Math.max(0, maxHp - unit.damage);
 
   // Attack-restriction & active-target rules
@@ -255,7 +255,7 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   }
 
   const deployedThisTurn = unit.deployedTurn === state.turn;
-  const blastImpulseRush = unit.cardId === 'GD06-058' && deployedThisTurn;
+  const blastImpulseRush = unit.cardId === 'GD06-058' && deployedThisTurn && opp.units.some(u => u.rested);
   const canAttackNow =
     isMyTurn &&
     state.phase === 'main' &&
@@ -360,6 +360,11 @@ export function canAttackTarget(
   if (!enemy) return { ok: false, reason: 'Target enemy Unit is no longer in play.' };
   if (enemy.rested) return { ok: true };
 
+  // Q524: Blast Impulse Gundam deploy-turn attack may ONLY target a rested enemy Unit
+  if (blastImpulseRush) {
+    return { ok: false, reason: 'Blast Impulse Gundam may only attack a rested enemy Unit on the turn it is deployed.' };
+  }
+
   // Active enemy Unit — only allowed if attacker has an active-target rule matching this enemy
   const rule = stats.canAttackActiveRule;
   if (!rule) return { ok: false, reason: 'You can only attack rested enemy Units.' };
@@ -385,6 +390,42 @@ export function whyNotAttack(state: GameState, seat: Seat, unitUid: string): str
   return resPlayer.reason ?? 'No legal attack targets.';
 }
 
+export function canCommandTargetExist(state: GameState, seat: Seat, cardId: string): boolean {
+  // Q100: Cannot play a card if it requires a target and no legal target exists.
+  const p = state.players[seat];
+  const opp = state.players[otherSeat(seat)];
+  switch (cardId) {
+    case 'GD01-099':
+      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);
+    case 'GD01-100':
+      return true;
+    case 'GD05-110':
+      return opp.units.length > 0;
+    case 'ST01-012':
+      return opp.units.some(u => u.rested);
+    case 'ST01-014':
+      return opp.units.length > 0;
+    case 'ST02-012':
+      return p.units.length > 0;
+    case 'ST03-012':
+      return p.units.length > 0;
+    case 'ST03-013':
+      return opp.units.length > 0;
+    case 'ST04-013':
+      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);
+    case 'ST05-013':
+      return p.units.length > 0;
+    case 'ST05-014':
+      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).level <= 3);
+    case 'ST07-014':
+      return p.deck.length > 0;
+    case 'ST09-009':
+      return opp.units.some(u => !u.rested && getEffectiveStats(state, otherSeat(seat), u).ap <= 4);
+    default:
+      return true;
+  }
+}
+
 export function whyNotPlay(state: GameState, seat: Seat, cardUid: string): string | null {
   if (state.winner !== null) return 'Match is over.';
   if (state.pending) return 'Resolve the active prompt first.';
@@ -407,6 +448,7 @@ export function whyNotPlay(state: GameState, seat: Seat, cardUid: string): strin
     }
     if (totalRes < level) return `Requires Lv.${level} (you have ${totalRes} Resources).`;
     if (activeRes < cost) return `Requires ${cost} active Resources (you have ${activeRes}).`;
+    if (!canCommandTargetExist(state, seat, def.id)) return 'No legal target available for this Command.';
     return null;
   }
 
@@ -431,9 +473,12 @@ export function whyNotPlay(state: GameState, seat: Seat, cardUid: string): strin
   }
 
   if (def.type === 'COMMAND') {
-    const canMain = def.timings.includes('Main');
+    const canMain = def.timings.includes('Main') && canCommandTargetExist(state, seat, def.id);
     const canPilot = def.commandPilotName !== null && p.units.some(u => u.pilot === null);
     if (!canMain && !canPilot) {
+      if (def.timings.includes('Main') && !canCommandTargetExist(state, seat, def.id)) {
+        return 'No legal target available for this Command.';
+      }
       return def.commandPilotName
         ? 'No unpaired Unit to pair as Pilot and no 【Main】 effect.'
         : 'This Command can only be played during an Action Step.';

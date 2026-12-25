@@ -85,8 +85,7 @@ export function evaluateState(state: GameState, seat: Seat): number {
 function actionPrior(state: GameState, seat: Seat, act: Action): number {
   const me = state.players[seat];
   switch (act.type) {
-    case 'DEPLOY_UNIT':
-    case 'DEPLOY_FROM_TRASH': {
+    case 'DEPLOY_UNIT': {
       // Slightly prefer deploying over idling; penalize scrapping own healthy unit unless needed
       return act.scrapUnitUid ? -15 : 14;
     }

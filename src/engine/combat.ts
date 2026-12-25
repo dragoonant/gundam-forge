@@ -184,6 +184,8 @@ export function deployUnitToken(
     usedAbilitiesThisTurn: [],
     tempApTurn: 0,
     tempApBattle: 0,
+    tempApEnemyDebuffTurn: 0,
+    tempApEnemyDebuffBattle: 0,
     tempKeywordsTurn: [],
     tempKeywordsBattle: [],
     damageReductionNextTurn: 0,
@@ -228,14 +230,27 @@ export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amo
   return healed;
 }
 
+export interface SourceUnitSnapshot {
+  uid: string;
+  cardId: string;
+  isToken: boolean;
+  level: number;
+  traits: string[];
+  pilotCardId: string | null;
+  drawOnDestroyThisTurn: boolean;
+  usedAbilitiesThisTurn: string[];
+}
+
 export interface DamageContext {
   isBattle: boolean;
   sourceSeat: Seat;
   sourceUnitUid?: string;
+  sourceCardId?: string;
   sourceTraits?: string[];
   sourceLevel?: number;
   sourceAp?: number;
   via?: string;
+  deferDestroy?: boolean;
 }
 
 export function dealDamageToUnit(
@@ -273,6 +288,7 @@ export function dealDamageToUnit(
 
   // GD05-055 Destiny Gundam: 【Once per Turn】When this Unit receives enemy battle damage, reduce it by 2.
   if (
+    dmg > 0 &&
     ctx.isBattle &&
     isEnemySource &&
     u.cardId === 'GD05-055' &&
@@ -321,18 +337,20 @@ export function dealDamageToUnit(
 
   // GD05-050 Gundam Exia Repair: When this Unit deals battle damage to an enemy Unit Lv<=4 with no paired Pilot, destroy it.
   let forceDestroy = false;
-  if (ctx.isBattle && isEnemySource && ctx.sourceUnitUid) {
-    const srcUnit = state.players[ctx.sourceSeat].units.find(x => x.uid === ctx.sourceUnitUid);
-    if (srcUnit?.cardId === 'GD05-050' && stats.level <= 4 && !u.pilot) {
+  if (ctx.isBattle && isEnemySource) {
+    const srcCardId =
+      ctx.sourceCardId ??
+      (ctx.sourceUnitUid ? state.players[ctx.sourceSeat].units.find(x => x.uid === ctx.sourceUnitUid)?.cardId : undefined);
+    if (srcCardId === 'GD05-050' && stats.level <= 4 && !u.pilot) {
       forceDestroy = true;
     }
   }
 
-  const destroyed = forceDestroy || u.damage >= stats.maxHp;
-  if (destroyed) {
+  const lethal = forceDestroy || u.damage >= stats.maxHp;
+  if (lethal && !ctx.deferDestroy) {
     destroyUnit(state, targetSeat, u.uid, ctx.isBattle ? 'battle' : 'effect', ctx.sourceSeat, ctx.sourceTraits);
   }
-  return { dealt: dmg, destroyed };
+  return { dealt: dmg, destroyed: lethal };
 }
 
 export function destroyUnit(
@@ -466,27 +484,41 @@ export function dealDamageToShieldArea(
     isSuppression?: boolean;
     sourceSeat: Seat;
     sourceUnitUid?: string;
+    sourceUnitSnapshot?: SourceUnitSnapshot;
     via?: string;
   }
 ): { brokeShieldCard: boolean } {
   if (state.winner !== null) return { brokeShieldCard: false };
   const target = state.players[targetSeat];
-  const sourceUnit = opts.sourceUnitUid
+  const liveSourceUnit = opts.sourceUnitUid
     ? state.players[opts.sourceSeat].units.find(u => u.uid === opts.sourceUnitUid)
     : undefined;
-  const sourceStats = sourceUnit ? getEffectiveStats(state, opts.sourceSeat, sourceUnit) : null;
+  const sourceSnap: SourceUnitSnapshot | null =
+    opts.sourceUnitSnapshot ??
+    (liveSourceUnit
+      ? {
+          uid: liveSourceUnit.uid,
+          cardId: liveSourceUnit.cardId,
+          isToken: liveSourceUnit.isToken,
+          level: getEffectiveStats(state, opts.sourceSeat, liveSourceUnit).level,
+          traits: getEffectiveStats(state, opts.sourceSeat, liveSourceUnit).traits,
+          pilotCardId: liveSourceUnit.pilot?.cardId ?? null,
+          drawOnDestroyThisTurn: liveSourceUnit.drawOnDestroyThisTurn,
+          usedAbilitiesThisTurn: liveSourceUnit.usedAbilitiesThisTurn,
+        }
+      : null);
 
   // 1. Check Base first (Q32, Q37)
   if (target.base) {
     // ST07-015 Ptolemaios: While a rested friendly (CB) Unit is in play, this Base can't receive damage from enemy Units Lv<=3 (other than tokens).
     if (
       target.base.cardId === 'ST07-015' &&
-      sourceUnit &&
-      !sourceUnit.isToken &&
-      (sourceStats?.level ?? 99) <= 3 &&
+      sourceSnap &&
+      !sourceSnap.isToken &&
+      sourceSnap.level <= 3 &&
       target.units.some(u => u.rested && unitHasTrait(u, 'CB'))
     ) {
-      logEvent(state, 'DAMAGE_BASE', targetSeat, `Ptolemaios blocked damage from Lv.${sourceStats?.level} Unit.`, {
+      logEvent(state, 'DAMAGE_BASE', targetSeat, `Ptolemaios blocked damage from Lv.${sourceSnap.level} Unit.`, {
         cardId: target.base.cardId,
         amount: 0,
       });
@@ -505,7 +537,7 @@ export function dealDamageToShieldArea(
     );
     if (target.base.damage >= bMeta.hp) {
       destroyBase(state, targetSeat, opts.isBattle ? 'battle' : 'effect');
-      queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceUnit, opts.isBattle);
+      queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceSnap, liveSourceUnit, opts.isBattle);
       return { brokeShieldCard: true };
     }
     return { brokeShieldCard: false };
@@ -529,7 +561,6 @@ export function dealDamageToShieldArea(
     }
 
     // Queue Burst checks with priority (Q110: Burst gets priority!)
-    // Push in reverse so first broken checks first; defender decides whether to activate each Burst.
     for (let i = broken.length - 1; i >= 0; i--) {
       const sh = broken[i];
       const def = CARDS[sh.cardId];
@@ -546,7 +577,7 @@ export function dealDamageToShieldArea(
       }
     }
 
-    queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceUnit, opts.isBattle);
+    queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceSnap, liveSourceUnit, opts.isBattle);
     return { brokeShieldCard: true };
   }
 
@@ -560,25 +591,25 @@ export function dealDamageToShieldArea(
 function queueShieldCardDestroyedTriggers(
   state: GameState,
   sourceSeat: Seat,
-  sourceUnit: UnitInPlay | undefined,
+  sourceSnap: SourceUnitSnapshot | null,
+  liveSourceUnit: UnitInPlay | undefined,
   isBattle: boolean
 ): void {
-  if (!sourceUnit) return;
+  if (!sourceSnap) return;
   const p = state.players[sourceSeat];
-  const stats = getEffectiveStats(state, sourceSeat, sourceUnit);
 
   // ST03-001 Sinanju: During your turn, when this Unit destroys an enemy shield area card with battle damage, deal 2 damage to 1 enemy Unit.
-  if (isBattle && state.activeSeat === sourceSeat && sourceUnit.cardId === 'ST03-001') {
-    pushTrigger(state, sourceSeat, 'SINANJU_SHIELD_PING', { sourceUid: sourceUnit.uid });
+  if (isBattle && state.activeSeat === sourceSeat && sourceSnap.cardId === 'ST03-001') {
+    pushTrigger(state, sourceSeat, 'SINANJU_SHIELD_PING', { sourceUid: sourceSnap.uid });
   }
 
   // GD05-098 Heero Yuy (White Pilot): When this Unit destroys an enemy shield area card with damage, 1 enemy Unit gets AP-2.
-  if (sourceUnit.pilot?.cardId === 'GD05-098') {
-    pushTrigger(state, sourceSeat, 'HEERO_WHITE_DEBUFF', { sourceUid: sourceUnit.uid });
+  if (sourceSnap.pilotCardId === 'GD05-098') {
+    pushTrigger(state, sourceSeat, 'HEERO_WHITE_DEBUFF', { sourceUid: sourceSnap.uid });
   }
 
   // GD05-002 Strike Freedom buff: draw 1 when destroying an enemy card with battle damage this turn
-  if (isBattle && sourceUnit.drawOnDestroyThisTurn) {
+  if (isBattle && sourceSnap.drawOnDestroyThisTurn) {
     drawCards(state, sourceSeat, 1, true);
   }
 
@@ -586,15 +617,15 @@ function queueShieldCardDestroyedTriggers(
   if (
     isBattle &&
     state.activeSeat === sourceSeat &&
-    sourceUnit.cardId === 'GD06-002' &&
-    !sourceUnit.usedAbilitiesThisTurn.includes('GD06-002-heal')
+    sourceSnap.cardId === 'GD06-002' &&
+    !sourceSnap.usedAbilitiesThisTurn.includes('GD06-002-heal')
   ) {
-    sourceUnit.usedAbilitiesThisTurn.push('GD06-002-heal');
-    pushTrigger(state, sourceSeat, 'INF_JUSTICE_HEAL', { sourceUid: sourceUnit.uid });
+    liveSourceUnit?.usedAbilitiesThisTurn.push('GD06-002-heal');
+    pushTrigger(state, sourceSeat, 'INF_JUSTICE_HEAL', { sourceUid: sourceSnap.uid });
   }
 
   // GD02-001 Psycho Gundam: During Pair (Cyber-Newtype Pilot), when one of your (Titans) Units destroys an enemy shield area card with damage, recover 2 HP.
-  if (stats.traits.includes('Titans')) {
+  if (sourceSnap.traits.includes('Titans')) {
     for (const u of p.units) {
       if (u.cardId === 'GD02-001' && u.pilot && CARDS[u.pilot.cardId]?.traits.includes('Cyber-Newtype')) {
         recoverUnitHp(state, sourceSeat, u.uid, 2);

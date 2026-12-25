@@ -10,7 +10,6 @@ import {
   refreshHiddenUid,
 } from './combat.ts';
 import {
-  canCommandTargetExist,
   deployBaseInstance,
   deployUnitInstance,
   executeActivateAbility,
@@ -24,12 +23,12 @@ import {
 } from './effects.ts';
 import {
   canAttackTarget,
+  canCommandTargetExist,
   getCardOrTokenMeta,
   getEffectivePlayCost,
   getEffectiveStats,
   isUnitLinked,
   otherSeat,
-  unitHasTrait,
 } from './query.ts';
 import { canPayCost, payResourceCost, placeExResource, placeResourceFromDeck } from './resources.ts';
 import { shuffleDeterministic } from './rng.ts';
@@ -266,11 +265,31 @@ function enterBattleActionStep(state: GameState): void {
   tryAutoPassBattleAction(state);
 }
 
+function isBattleParticipantGone(state: GameState): boolean {
+  const b = state.battle;
+  if (!b) return true;
+  const attacker = state.players[b.attackerSeat].units.find(u => u.uid === b.attackerUid);
+  if (!attacker) return true;
+  if (b.target.kind === 'unit') {
+    const tUid = b.target.unitUid;
+    if (!state.players[b.defenderSeat].units.some(u => u.uid === tUid)) return true;
+  }
+  return false;
+}
+
 function tryAutoPassBattleAction(state: GameState): boolean {
   if (!state.battle || state.phase !== 'battle_action') return false;
+  if (isBattleParticipantGone(state)) {
+    finishBattleEndStep(state);
+    return true;
+  }
   if (!state.autoPassActionSteps) return false;
 
   while (state.battle && state.phase === 'battle_action' && state.pending === null && state.winner === null) {
+    if (isBattleParticipantGone(state)) {
+      finishBattleEndStep(state);
+      return true;
+    }
     const prio = state.battle.actionPrioritySeat;
     if (hasPlayableActionCommand(state, prio)) return false;
     state.battle.consecutivePasses += 1;
@@ -285,7 +304,8 @@ function tryAutoPassBattleAction(state: GameState): boolean {
 
 function resolveBattleDamageStep(state: GameState): void {
   const b = state.battle;
-  if (!b) return;
+  if (!b || b.damageResolved) return;
+  b.damageResolved = true; // Critical audit fix #1: never execute Damage Step twice!
   const attSeat = b.attackerSeat;
   const defSeat = b.defenderSeat;
   const attacker = state.players[attSeat].units.find(u => u.uid === b.attackerUid);
@@ -294,78 +314,115 @@ function resolveBattleDamageStep(state: GameState): void {
     return;
   }
   const aStats = getEffectiveStats(state, attSeat, attacker);
+  const attackerSnap = {
+    uid: attacker.uid,
+    cardId: attacker.cardId,
+    isToken: attacker.isToken,
+    level: aStats.level,
+    traits: aStats.traits,
+    pilotCardId: attacker.pilot?.cardId ?? null,
+    drawOnDestroyThisTurn: attacker.drawOnDestroyThisTurn,
+    usedAbilitiesThisTurn: attacker.usedAbilitiesThisTurn,
+  };
 
   if (b.target.kind === 'unit') {
     const bTarget = b.target;
-    const defender = bTarget.kind === 'unit' ? state.players[defSeat].units.find(u => u.uid === bTarget.unitUid) : undefined;
+    const defender = state.players[defSeat].units.find(u => u.uid === bTarget.unitUid);
     if (!defender) {
       finishBattleEndStep(state);
       return;
     }
     const dStats = getEffectiveStats(state, defSeat, defender);
-    const attackerPreRef = attacker; // preserve pilot/traits for Breach & onDestroy triggers (Q55)
+    const attackerPreRef = attacker;
     let defenderDestroyed = false;
+    let attackerDestroyed = false;
 
     if (aStats.keywords.firstStrike) {
-      // Q39, Q61-Q62: Attacker deals damage first; if defender destroyed, attacker takes no counter-damage
+      // Q39, Q61-Q62: Attacker deals damage first; if defender survives, recompute its AP before counter-damage (audit #9)!
       const rDef = dealDamageToUnit(state, defSeat, defender.uid, aStats.ap, {
         isBattle: true,
         sourceSeat: attSeat,
         sourceUnitUid: attacker.uid,
+        sourceCardId: attacker.cardId,
         sourceLevel: aStats.level,
         sourceAp: aStats.ap,
         via: 'First Strike',
+        deferDestroy: true,
       });
       defenderDestroyed = rDef.destroyed;
-      if (!defenderDestroyed && state.winner === null) {
-        dealDamageToUnit(state, attSeat, attacker.uid, dStats.ap, {
+      if (defenderDestroyed) {
+        // Resolve Breach & attacker's active-seat triggers BEFORE defender's 【Destroyed】 (Q56 & Q108)!
+        if (aStats.keywords.breach > 0 && state.activeSeat === attSeat) {
+          logEvent(state, 'BREACH_DAMAGE', attSeat, `${aStats.name} triggered <Breach ${aStats.keywords.breach}>!`, {
+            cardId: attackerPreRef.cardId,
+            amount: aStats.keywords.breach,
+          });
+          dealDamageToShieldArea(state, defSeat, aStats.keywords.breach, {
+            isBattle: false,
+            sourceSeat: attSeat,
+            sourceUnitUid: attackerPreRef.uid,
+            sourceUnitSnapshot: attackerSnap,
+            via: 'Breach',
+          });
+        }
+        onAttackerDestroyedEnemyUnit(state, attSeat, attackerPreRef, true);
+        destroyUnit(state, defSeat, defender.uid, 'battle', attSeat);
+      } else if (state.winner === null) {
+        const dStatsAfter = getEffectiveStats(state, defSeat, defender);
+        dealDamageToUnit(state, attSeat, attacker.uid, dStatsAfter.ap, {
           isBattle: true,
           sourceSeat: defSeat,
           sourceUnitUid: defender.uid,
-          sourceLevel: dStats.level,
-          sourceAp: dStats.ap,
+          sourceCardId: defender.cardId,
+          sourceLevel: dStatsAfter.level,
+          sourceAp: dStatsAfter.ap,
           via: 'Battle',
         });
       }
     } else {
-      // Simultaneous battle damage
+      // Simultaneous battle damage (audit #6): compute BOTH hits before splicing lethal units!
       const rDef = dealDamageToUnit(state, defSeat, defender.uid, aStats.ap, {
         isBattle: true,
         sourceSeat: attSeat,
         sourceUnitUid: attacker.uid,
+        sourceCardId: attacker.cardId,
         sourceLevel: aStats.level,
         sourceAp: aStats.ap,
         via: 'Battle',
+        deferDestroy: true,
       });
-      defenderDestroyed = rDef.destroyed;
-      dealDamageToUnit(state, attSeat, attacker.uid, dStats.ap, {
+      const rAtt = dealDamageToUnit(state, attSeat, attacker.uid, dStats.ap, {
         isBattle: true,
         sourceSeat: defSeat,
         sourceUnitUid: defender.uid,
+        sourceCardId: defender.cardId,
         sourceLevel: dStats.level,
         sourceAp: dStats.ap,
         via: 'Battle',
+        deferDestroy: true,
       });
-    }
+      defenderDestroyed = rDef.destroyed;
+      attackerDestroyed = rAtt.destroyed;
 
-    if (defenderDestroyed && state.winner === null) {
-      // Q55-Q56: Resolve <Breach X> BEFORE defender's 【Destroyed】 effects!
-      if (aStats.keywords.breach > 0 && state.activeSeat === attSeat) {
-        logEvent(
-          state,
-          'BREACH_DAMAGE',
-          attSeat,
-          `${aStats.name} triggered <Breach ${aStats.keywords.breach}>!`,
-          { cardId: attackerPreRef.cardId, amount: aStats.keywords.breach }
-        );
-        dealDamageToShieldArea(state, defSeat, aStats.keywords.breach, {
-          isBattle: false,
-          sourceSeat: attSeat,
-          sourceUnitUid: attackerPreRef.uid,
-          via: 'Breach',
-        });
+      // Q55, Q56, Q108: Active player's Breach & destroy-enemy triggers + active Destroyed queue ahead of standby Destroyed!
+      if (defenderDestroyed && state.winner === null) {
+        if (aStats.keywords.breach > 0 && state.activeSeat === attSeat) {
+          logEvent(state, 'BREACH_DAMAGE', attSeat, `${aStats.name} triggered <Breach ${aStats.keywords.breach}>!`, {
+            cardId: attackerPreRef.cardId,
+            amount: aStats.keywords.breach,
+          });
+          dealDamageToShieldArea(state, defSeat, aStats.keywords.breach, {
+            isBattle: false,
+            sourceSeat: attSeat,
+            sourceUnitUid: attackerPreRef.uid,
+            sourceUnitSnapshot: attackerSnap,
+            via: 'Breach',
+          });
+        }
+        onAttackerDestroyedEnemyUnit(state, attSeat, attackerPreRef, true);
       }
-      onAttackerDestroyedEnemyUnit(state, attSeat, attackerPreRef, true);
+      if (attackerDestroyed) destroyUnit(state, attSeat, attacker.uid, 'battle', defSeat);
+      if (defenderDestroyed) destroyUnit(state, defSeat, defender.uid, 'battle', attSeat);
     }
   } else {
     // Attacking opposing player directly (Base -> Shields -> Win)
@@ -374,6 +431,7 @@ function resolveBattleDamageStep(state: GameState): void {
       isSuppression: aStats.keywords.suppression,
       sourceSeat: attSeat,
       sourceUnitUid: attacker.uid,
+      sourceUnitSnapshot: attackerSnap,
       via: 'Attack',
     });
   }
@@ -389,6 +447,7 @@ function finishBattleEndStep(state: GameState): void {
   for (const s of [0, 1] as Seat[]) {
     for (const u of state.players[s].units) {
       u.tempApBattle = 0;
+      u.tempApEnemyDebuffBattle = 0;
       u.tempKeywordsBattle = [];
     }
   }
@@ -450,13 +509,19 @@ function checkHandLimitAndAdvanceTurn(state: GameState): void {
     return;
   }
 
-  // Cleanup Step: expire "during this turn" effects
+  // Cleanup Step: expire "during this turn" effects & reset Once per Turn flags for BOTH players (audit #5!)
   for (const s of [0, 1] as Seat[]) {
+    if (state.players[s].base) {
+      state.players[s].base!.usedAbilitiesThisTurn = [];
+    }
     for (const u of state.players[s].units) {
       u.tempApTurn = 0;
       u.tempApBattle = 0;
+      u.tempApEnemyDebuffTurn = 0;
+      u.tempApEnemyDebuffBattle = 0;
       u.tempKeywordsTurn = [];
       u.tempKeywordsBattle = [];
+      u.usedAbilitiesThisTurn = [];
       u.cantAttackThisTurn = false;
       u.cantAttackPlayerThisTurn = false;
       u.canAttackActiveThisTurn = null;
@@ -513,7 +578,9 @@ export function legalActions(state: GameState): Action[] {
   // 1. Pending Choice
   if (state.pending) {
     const ids = state.pending.options.map(o => o.id);
-    const combos = generateCombinations(ids, state.pending.min, state.pending.max, 36);
+    const allowed = state.pending.allowedCounts ? new Set(state.pending.allowedCounts) : null;
+    const rawCombos = generateCombinations(ids, state.pending.min, state.pending.max, 40);
+    const combos = allowed ? rawCombos.filter(c => allowed.has(c.length)) : rawCombos;
     if (combos.length === 0) return [{ type: 'ANSWER_CHOICE', choiceIds: [] }];
     return combos.map(choiceIds => ({ type: 'ANSWER_CHOICE', choiceIds }));
   }
@@ -617,24 +684,6 @@ export function legalActions(state: GameState): Action[] {
     }
   }
 
-  // GD06-050 Legend Gundam: Deploy from trash while a (ZAFT) Link Unit is in play
-  const hasZaftLink = p.units.some(u => unitHasTrait(u, 'ZAFT') && isUnitLinked(u));
-  if (hasZaftLink) {
-    for (const tc of p.trash) {
-      if (tc.cardId !== 'GD06-050') continue;
-      const { level, cost } = getEffectivePlayCost(state, seat, tc.cardId, 'trash');
-      if (canPayCost(state, seat, level, cost)) {
-        if (p.units.length < 6) {
-          actions.push({ type: 'DEPLOY_FROM_TRASH', cardUid: tc.uid });
-        } else {
-          for (const existing of p.units) {
-            actions.push({ type: 'DEPLOY_FROM_TRASH', cardUid: tc.uid, scrapUnitUid: existing.uid });
-          }
-        }
-      }
-    }
-  }
-
   // Activated abilities
   for (const act of getLegalActivates(state, seat)) {
     actions.push({ type: 'ACTIVATE_ABILITY', sourceUid: act.sourceUid, abilityKey: act.abilityKey });
@@ -669,9 +718,11 @@ export function apply(prevState: GameState, action: Action): GameState {
   if (action.type === 'ANSWER_CHOICE') {
     if (!state.pending) throw new Error('Illegal ANSWER_CHOICE: no pending choice.');
     const validIds = new Set(state.pending.options.map(o => o.id));
+    const allowedSet = state.pending.allowedCounts ? new Set(state.pending.allowedCounts) : null;
     if (
       action.choiceIds.length < state.pending.min ||
       action.choiceIds.length > state.pending.max ||
+      (allowedSet && !allowedSet.has(action.choiceIds.length)) ||
       action.choiceIds.some(id => !validIds.has(id)) ||
       new Set(action.choiceIds).size !== action.choiceIds.length
     ) {
@@ -681,12 +732,14 @@ export function apply(prevState: GameState, action: Action): GameState {
     processTriggerQueue(state);
     if (state.winner === null && state.pending === null) {
       if (state.battle) {
-        if (state.phase === 'main') {
+        if (state.battle.damageResolved || isBattleParticipantGone(state)) {
+          // Audit #1 & #2: Post-damage prompts or Q33 removed unit finish battle immediately!
+          finishBattleEndStep(state);
+        } else if (state.phase === 'main') {
           advanceBattleSteps(state);
         } else if (state.phase === 'battle_action') {
           tryAutoPassBattleAction(state);
         } else {
-          // Was resolving Burst/Destroyed after damage step
           finishBattleEndStep(state);
         }
       } else if (state.phase === 'end_action') {
@@ -733,8 +786,14 @@ export function apply(prevState: GameState, action: Action): GameState {
     if (state.phase !== 'battle_block' || !state.battle) throw new Error('Illegal DECLARE_BLOCK.');
     const defSeat = state.battle.defenderSeat;
     if (action.blockerUid) {
+      const targetUnitUid = state.battle.target.kind === 'unit' ? state.battle.target.unitUid : null;
       const blocker = state.players[defSeat].units.find(u => u.uid === action.blockerUid);
-      if (!blocker || blocker.rested || !getEffectiveStats(state, defSeat, blocker).keywords.blocker) {
+      if (
+        !blocker ||
+        blocker.rested ||
+        blocker.uid === targetUnitUid ||
+        !getEffectiveStats(state, defSeat, blocker).keywords.blocker
+      ) {
         throw new Error('Illegal blocker chosen.');
       }
       blocker.rested = true;
@@ -829,9 +888,13 @@ export function apply(prevState: GameState, action: Action): GameState {
 
     if (isActionStep && state.winner === null) {
       if (state.phase === 'battle_action' && state.battle) {
-        state.battle.consecutivePasses = 0;
-        state.battle.actionPrioritySeat = otherSeat(seat);
-        if (state.pending === null) tryAutoPassBattleAction(state);
+        if (state.pending === null && isBattleParticipantGone(state)) {
+          finishBattleEndStep(state);
+        } else {
+          state.battle.consecutivePasses = 0;
+          state.battle.actionPrioritySeat = otherSeat(seat);
+          if (state.pending === null) tryAutoPassBattleAction(state);
+        }
       } else if (state.phase === 'end_action') {
         state.endActionConsecutivePasses = 0;
         state.endActionPrioritySeat = otherSeat(seat);
@@ -856,8 +919,9 @@ export function apply(prevState: GameState, action: Action): GameState {
     if (action.altSacrificeUid) {
       if (def.id !== 'GD01-002') throw new Error('Alt sacrifice only applies to GD01-002.');
       const sacU = p.units.find(u => u.uid === action.altSacrificeUid);
-      if (!sacU || !isUnitLinked(sacU) || !getCardOrTokenMeta(sacU.cardId).name.includes('Unicorn Mode')) {
-        throw new Error('Invalid Unicorn Mode Link Unit to sacrifice.');
+      const sacMeta = sacU ? getCardOrTokenMeta(sacU.cardId) : null;
+      if (!sacU || !sacMeta || !isUnitLinked(sacU) || !sacMeta.name.includes('Unicorn Mode') || sacMeta.level !== 5) {
+        throw new Error('Invalid Lv.5 Unicorn Mode Link Unit to sacrifice.');
       }
       destroyUnit(state, seat, sacU.uid, 'effect', seat);
       p.hand.splice(idx, 1);
@@ -879,27 +943,6 @@ export function apply(prevState: GameState, action: Action): GameState {
     payResourceCost(state, seat, cost);
     p.hand.splice(idx, 1);
     deployUnitInstance(state, seat, card, 'hand', slotIdx);
-    processTriggerQueue(state);
-    return state;
-  }
-
-  if (action.type === 'DEPLOY_FROM_TRASH') {
-    const idx = p.trash.findIndex(c => c.uid === action.cardUid);
-    if (idx < 0) throw new Error('Card not in trash.');
-    const card = p.trash[idx];
-    const { level, cost } = getEffectivePlayCost(state, seat, card.cardId, 'trash');
-    if (!canPayCost(state, seat, level, cost)) throw new Error('Cannot pay trash deploy cost.');
-    let slotIdx = action.slotIndex;
-    if (p.units.length >= 6) {
-      if (!action.scrapUnitUid) throw new Error('Battle Area full; must scrap a Unit.');
-      const scrap = p.units.find(u => u.uid === action.scrapUnitUid);
-      if (!scrap) throw new Error('Scrap Unit not found.');
-      slotIdx = scrap.slotIndex;
-      destroyUnit(state, seat, scrap.uid, 'scrap');
-    }
-    payResourceCost(state, seat, cost);
-    p.trash.splice(idx, 1);
-    deployUnitInstance(state, seat, card, 'trash', slotIdx);
     processTriggerQueue(state);
     return state;
   }

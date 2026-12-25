@@ -1,0 +1,205 @@
+import { expect, test } from '@playwright/test';
+import { DECKS } from '../../src/data/decks.ts';
+
+test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () => {
+  test('Title screen, zero console errors, zero tooltips, Rule 24 mobile no-select, & multi-viewport fit with Continue active', async ({
+    browser,
+  }) => {
+    const viewports = [
+      { name: 'desktop-1280', width: 1280, height: 720 },
+      { name: 'desktop-1920', width: 1920, height: 1080 },
+      { name: 'tablet-1024', width: 1024, height: 768 },
+      { name: 'tablet-900', width: 900, height: 675 },
+      { name: 'phone-portrait', width: 390, height: 844 },
+      { name: 'phone-landscape', width: 844, height: 390 },
+    ];
+
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('console', msg => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto('/');
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+    await page.screenshot({ path: 'e2e-out/title-desktop.png' });
+
+    // Start a duel briefly so gf-save is created (Rule 22 Continue banner active on Title!)
+    await page.getByTestId('mode-duel').click();
+    await expect(page.getByTestId('deck-picker')).toBeVisible();
+    await page.screenshot({ path: 'e2e-out/picker-desktop.png' });
+    await page.getByTestId('start-duel-btn').click();
+    await expect(page.getByTestId('mulligan-modal')).toBeVisible();
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'e2e-out/battle-desktop.png' });
+
+    // Return to Title and verify Continue banner + zero horizontal overflow across all 6 viewports
+    await page.getByRole('button', { name: 'MENU' }).click();
+    await expect(page.getByTestId('continue-banner')).toBeVisible();
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(120);
+      const metrics = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const bodyStyle = getComputedStyle(document.body);
+        const titled = document.querySelectorAll('[title], svg title').length;
+        const modeCards = [...document.querySelectorAll('[data-testid="mode-grid"] button')];
+        const clipped = modeCards.some(el => el.getBoundingClientRect().right > window.innerWidth + 2);
+        return {
+          overflowX: doc.scrollWidth > window.innerWidth + 2,
+          userSelect: bodyStyle.userSelect,
+          titled,
+          clipped,
+        };
+      });
+      expect(metrics.overflowX, `Title horizontal overflow on ${vp.name}`).toBe(false);
+      expect(metrics.clipped, `Mode card clipped on ${vp.name}`).toBe(false);
+      expect(metrics.titled, `Native tooltip found on ${vp.name}`).toBe(0);
+      expect(metrics.userSelect, `Rule 24 userSelect on ${vp.name}`).toBe('none');
+    }
+
+    // Verify battle arena fits all 5 viewports cleanly without horizontal overflow
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    for (const vp of [
+      { name: '1280x720', width: 1280, height: 720 },
+      { name: '1920x1080', width: 1920, height: 1080 },
+      { name: '2560x1080', width: 2560, height: 1080 },
+      { name: '390x844', width: 390, height: 844 },
+      { name: '844x390', width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(100);
+      const ov = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      expect(ov, `Battle arena horizontal overflow on ${vp.name}`).toBe(false);
+    }
+
+    expect(errors, `Console/page errors: ${errors.join('; ')}`).toEqual([]);
+    await context.close();
+  });
+
+  test('Rule 22 Autosave reload persistence & corrupt save notice', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Wait for Turn 1 Main Phase and reload browser
+    await page.waitForTimeout(300);
+    await page.reload();
+    await expect(page.getByTestId('continue-banner')).toBeVisible();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Test corrupt save handling (Rule 22: never silent!)
+    await page.evaluate(() => localStorage.setItem('gf-save', '{bad json!!!'));
+    await page.reload();
+    await expect(page.getByTestId('corrupt-save-banner')).toBeVisible();
+    await page.getByRole('button', { name: 'Discard Corrupt Save' }).click();
+    await expect(page.getByTestId('corrupt-save-banner')).toHaveCount(0);
+  });
+
+  test('Rule 24/31/32/36 Touch playability: tap never plays/zooms, hold zooms & dismisses, no text selection', async ({
+    browser,
+  }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await page.getByTestId('mode-duel').tap();
+    await page.getByTestId('start-duel-btn').tap();
+    await page.getByTestId('mulligan-keep').tap();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    // Wait until it is the human player's Main Phase (END TURN enabled)
+    await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
+    await page.screenshot({ path: 'e2e-out/battle-phone-portrait.png' });
+
+    // Triple click on HUD text leaves selection empty (Rule 24)
+    await page.locator('.gf-turn-pill').click({ clickCount: 3 });
+    const sel = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(sel).toBe('');
+
+    // Tapping a hand card must NOT open zoom and must NOT play the card (Rule 31 & 32)
+    const targetHandCard = page.locator('[data-testid="player-hand"] .gf-card').last();
+    const handCountBefore = await page.locator('[data-testid="player-hand"] .gf-card').count();
+    await targetHandCard.tap();
+    await page.waitForTimeout(150);
+    await expect(page.getByTestId('card-zoom-overlay')).toHaveCount(0);
+    const handCountAfterTap = await page.locator('[data-testid="player-hand"] .gf-card').count();
+    expect(handCountAfterTap).toBe(handCountBefore);
+
+    // Touch tap-and-hold (450ms) opens zoom overlay, pointerup dismisses immediately (Rule 32)
+    const box = await targetHandCard.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      await targetHandCard.dispatchEvent('pointerdown', {
+        pointerId: 7,
+        pointerType: 'touch',
+        clientX: cx,
+        clientY: cy,
+        isPrimary: true,
+      });
+      await page.waitForTimeout(460);
+      await expect(page.getByTestId('card-zoom-overlay')).toBeVisible();
+      await page.evaluate(
+        ({ x, y }) => {
+          window.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: 'touch',
+              clientX: x,
+              clientY: y,
+            })
+          );
+        },
+        { x: cx, y: cy }
+      );
+      await expect(page.getByTestId('card-zoom-overlay')).toHaveCount(0);
+    }
+
+    await ctx.close();
+  });
+
+  test('Deck Builder & Orbital Cup Bracket flows work cleanly', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('mode-builder').click();
+    await expect(page.getByTestId('deck-builder')).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+
+    await page.getByTestId('mode-cup').click();
+    await expect(page.getByTestId('cup-bracket')).toBeVisible();
+    await page.getByTestId('enter-cup-btn').click();
+    await expect(page.getByTestId('launch-cup-round-btn')).toBeVisible();
+  });
+
+  test('Live browser ?auto&fast sweep across all 12 competitive decks (6 full pairings)', async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    for (let i = 0; i < 6; i++) {
+      const d0 = DECKS[i * 2];
+      const d1 = DECKS[i * 2 + 1];
+      await page.goto(`/?auto&fast&d0=${d0.id}&d1=${d1.id}&seed=${300 + i}`);
+      await expect(page.getByTestId('battle-arena')).toBeVisible();
+      // Let AI play both seats for several turns or until match end, checking for zero crashes/NaN/undefined
+      await page.waitForTimeout(1600);
+      const bodyText = await page.evaluate(() => document.body.innerText);
+      expect(bodyText).not.toContain('NaN');
+      expect(bodyText).not.toContain('undefined');
+    }
+    expect(errors).toEqual([]);
+  });
+});

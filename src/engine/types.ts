@@ -37,10 +37,13 @@ export interface UnitInPlay {
   // Temporary modifiers scoped to this unit
   tempApTurn: number;
   tempApBattle: number;
+  tempApEnemyDebuffTurn: number;
+  tempApEnemyDebuffBattle: number;
   tempKeywordsTurn: KeywordSpec[];
   tempKeywordsBattle: KeywordSpec[];
   damageReductionNextTurn: number;
   drawOnDestroyThisTurn: boolean;
+  unitModeOverride?: { ap: number; hp: number } | null;
 }
 
 export interface ActiveAttackRule {
@@ -94,6 +97,7 @@ export interface BattleState {
   actionPrioritySeat: Seat;
   consecutivePasses: number;
   damageOnly: boolean; // For GD05-017 Nu Gundam damage-step-only battle
+  damageResolved?: boolean;
 }
 
 export interface ChoiceOption {
@@ -120,6 +124,7 @@ export interface PendingChoice {
   sourceCardId?: string;
   min: number;
   max: number;
+  allowedCounts?: number[];
   options: ChoiceOption[];
   // Continuation payload (plain JSON)
   continuation: {
@@ -205,7 +210,6 @@ export interface GameState {
 export type Action =
   | { type: 'MULLIGAN'; keep: boolean }
   | { type: 'DEPLOY_UNIT'; cardUid: string; scrapUnitUid?: string; slotIndex?: number; altSacrificeUid?: string }
-  | { type: 'DEPLOY_FROM_TRASH'; cardUid: string; scrapUnitUid?: string; slotIndex?: number }
   | { type: 'DEPLOY_BASE'; cardUid: string }
   | { type: 'PAIR_PILOT'; cardUid: string; targetUnitUid: string }
   | { type: 'PLAY_COMMAND'; cardUid: string; asPilotTargetUid?: string }

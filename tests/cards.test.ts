@@ -59,6 +59,8 @@ describe('Signature Archetype Card Behaviour Tests (All 5 Colors)', () => {
       usedAbilitiesThisTurn: [],
       tempApTurn: 0,
       tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
       tempKeywordsTurn: [],
       tempKeywordsBattle: [],
       damageReductionNextTurn: 0,
