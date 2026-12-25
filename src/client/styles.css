@@ -761,10 +761,35 @@ button {
    UNIVERSAL IN-PLACE CARD ZOOM OVERLAY (Rule 32, z-index 200 above all modals)
    ============================================================================ */
 
-.gf-zoom-overlay {
+.gf-zoom-shell {
   position: fixed;
   z-index: 200;
   pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.gf-zoom-shell.is-pinned {
+  pointer-events: auto;
+}
+
+.gf-zoom-shell.is-side-by-side {
+  flex-direction: row;
+}
+
+.gf-zoom-shell.is-side-by-side.is-kw-left {
+  flex-direction: row-reverse;
+}
+
+.gf-zoom-shell.is-stacked {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gf-zoom-overlay {
+  position: relative;
+  flex: 0 0 auto;
   background: #0c1324;
   border: 3px solid var(--ink);
   box-shadow: 0 0 0 2px var(--card-accent, var(--cyan)), 0 18px 42px rgba(0, 0, 0, 0.85);
@@ -774,8 +799,68 @@ button {
   flex-direction: column;
 }
 
-.gf-zoom-overlay.is-pinned {
-  pointer-events: auto;
+.gf-zoom-kw-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 416px;
+  overflow-y: auto;
+  background: rgba(9, 14, 26, 0.97);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 0 0 2px var(--gold), 0 14px 32px rgba(0, 0, 0, 0.82);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gf-zoom-shell.is-stacked .gf-zoom-kw-panel {
+  width: 100%;
+  max-height: 148px;
+  padding: 6px 8px;
+}
+
+.gf-zoom-kw-head {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 3px;
+}
+
+.gf-zoom-kw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gf-zoom-kw-item {
+  padding: 4px 6px;
+  background: rgba(23, 34, 58, 0.82);
+  border-left: 3px solid var(--cyan);
+  border-radius: 2px;
+}
+
+.gf-kw-acc-cyan { border-left-color: #38bdf8; }
+.gf-kw-acc-gold { border-left-color: #facc15; }
+.gf-kw-acc-crimson { border-left-color: #fb7185; }
+.gf-kw-acc-emerald { border-left-color: #4ade80; }
+.gf-kw-acc-purple { border-left-color: #c084fc; }
+
+.gf-zoom-kw-term {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 1px;
+}
+
+.gf-zoom-kw-desc {
+  font-size: 11px;
+  line-height: 1.32;
+  color: #cbd5e1;
 }
 
 .gf-zoom-header-right {

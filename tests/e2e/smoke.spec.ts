@@ -251,7 +251,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
       expect(ratio, 'Board card should preserve ~5:7 aspect ratio').toBeLessThan(0.82);
     }
 
-    // 4. Open Battle Log -> underlined interactive card links appear and tapping/clicking opens CardZoom
+    // 4. Open Battle Log -> underlined interactive card links appear and tapping/clicking opens CardZoom + Keyword Guide
     await page.getByRole('button', { name: /LOG \(/ }).click();
     await expect(page.getByTestId('log-drawer')).toBeVisible();
     const logLinks = page.locator('[data-testid="log-drawer"] [data-log-card-ref="true"]');
@@ -261,5 +261,21 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.screenshot({ path: 'e2e-out/battle-log-zoom.png' });
     await page.getByRole('button', { name: 'Close card preview' }).click();
     await expect(page.getByTestId('card-zoom-overlay')).toHaveCount(0);
+
+    // Close log and verify hovering a keyworded card pops up the Keyword Guide side panel within viewport
+    await page.getByRole('button', { name: 'CLOSE' }).click();
+    const kwCard = page.locator('.gf-card:has(.gf-kw-pill)').first();
+    if ((await kwCard.count()) > 0) {
+      await kwCard.hover();
+      await expect(page.getByTestId('card-zoom-overlay')).toBeVisible();
+      await expect(page.getByTestId('card-zoom-keywords')).toBeVisible();
+      const kwBox = await page.getByTestId('card-zoom-keywords').boundingBox();
+      expect(kwBox).not.toBeNull();
+      if (kwBox) {
+        expect(kwBox.x).toBeGreaterThanOrEqual(0);
+        expect(kwBox.x + kwBox.width).toBeLessThanOrEqual(1442);
+      }
+      await page.screenshot({ path: 'e2e-out/battle-hover-keywords.png' });
+    }
   });
 });
