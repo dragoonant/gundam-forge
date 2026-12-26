@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CARDS } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
 import type { LogEvent, Seat } from '../engine/types.ts';
+import { useCardZoom } from './CardZoom.tsx';
 import { COLOR_PALETTE, ColorIcon } from './ColorIcon.tsx';
 import { getCardArtUrl } from './artManifest.ts';
 
@@ -28,6 +29,15 @@ interface SpotlightItem {
   accent: string;
   targets: SpotlightTarget[];
   durationMs: number;
+  remainingMs: number;
+}
+
+interface RecapPill {
+  id: number;
+  cardId?: string;
+  kicker: string;
+  text: string;
+  accent: string;
   expiresAt: number;
 }
 
@@ -80,12 +90,32 @@ type FxItem =
       at: Point;
       text: string;
       accent: string;
+      durationMs: number;
       expiresAt: number;
     };
 
 function cardName(id?: string): string {
   if (!id) return '';
   return CARDS[id]?.name ?? TOKENS[id]?.name ?? id;
+}
+
+/**
+ * Reading-time scaled spotlight duration (Hearthstone / LoR / MTG Arena pacing):
+ * Scales with rules + outcome word count so complex cards stay readable without rushing.
+ */
+function computeSpotlightMs(
+  speed: 'full' | 'quick' | 'instant',
+  cardId: string,
+  outcome: string,
+  isComplex: boolean
+): number {
+  if (speed === 'instant') return 0;
+  const summary = CARDS[cardId]?.summary ?? '';
+  const words = `${summary} ${outcome}`.trim().split(/\s+/).filter(Boolean).length;
+  if (speed === 'quick') {
+    return Math.min(3400, Math.max(2000, (isComplex ? 2200 : 1900) + words * 38));
+  }
+  return Math.min(7200, Math.max(4500, (isComplex ? 4800 : 4200) + words * 85));
 }
 
 function classifyAttackStyle(cardId?: string): AttackStyle {
@@ -160,20 +190,33 @@ export function BattleFxLayer({
   onBoardShake?: () => void;
   onSpotlightBusyChange?: (busy: boolean) => void;
 }) {
+  const { showZoom, clearZoom } = useCardZoom();
   const [items, setItems] = useState<FxItem[]>([]);
-  const [spotlight, setSpotlight] = useState<SpotlightItem | null>(null);
+  const [spotlightQueue, setSpotlightQueue] = useState<SpotlightItem[]>([]);
+  const [recapPills, setRecapPills] = useState<RecapPill[]>([]);
+  const [hoverPaused, setHoverPaused] = useState(false);
+
   const lastSeqRef = useRef(0);
   const nextIdRef = useRef(1);
   const recentCmdRef = useRef<{ cardId: string; seat: Seat; at: number } | null>(null);
+  const hoverPausedRef = useRef(false);
 
-  const skipSpotlight = useCallback(() => {
-    setSpotlight(null);
+  const spotlight = spotlightQueue[0] ?? null;
+
+  const advanceSpotlight = useCallback(() => {
+    hoverPausedRef.current = false;
+    setHoverPaused(false);
+    setSpotlightQueue(prev => prev.slice(1));
   }, []);
 
-  // Keep parent AI turn driver synced with whether the 3s spotlight is currently displayed
+  const dismissRecap = useCallback((id: number) => {
+    setRecapPills(prev => prev.filter(p => p.id !== id));
+  }, []);
+
+  // Keep parent AI turn driver synced with whether any spotlight beat is currently active
   useEffect(() => {
-    onSpotlightBusyChange?.(spotlight !== null);
-  }, [spotlight, onSpotlightBusyChange]);
+    onSpotlightBusyChange?.(spotlightQueue.length > 0);
+  }, [spotlightQueue.length, onSpotlightBusyChange]);
 
   useEffect(() => {
     return () => {
@@ -184,35 +227,58 @@ export function BattleFxLayer({
   // Never cover an active human decision modal (Mulligan, Block Step, Target Picker)
   useEffect(() => {
     if (hasHumanPending) {
-      setSpotlight(null);
+      hoverPausedRef.current = false;
+      setHoverPaused(false);
+      setSpotlightQueue([]);
     }
   }, [hasHumanPending]);
 
-  // Keyboard skip (Space / Enter / Escape) while spotlight is visible
+  // Keyboard skip (Space / Enter / Escape) advances current spotlight beat immediately
   useEffect(() => {
     if (!spotlight) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
-        setSpotlight(null);
+        advanceSpotlight();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [spotlight]);
+  }, [spotlight, advanceSpotlight]);
 
-  // Deterministic sweeper for BOTH spatial FX and the 3-second Spotlight (never cancelled on [log]!)
-  const hasAnything = items.length > 0 || spotlight !== null;
+  // Deterministic 60ms sweeper for spatial FX, recap pills, and hover-pausable spotlight queue
+  const hasAnything = items.length > 0 || spotlightQueue.length > 0 || recapPills.length > 0;
   useEffect(() => {
     if (!hasAnything) return;
+    let lastTick = Date.now();
     const interval = window.setInterval(() => {
       const now = Date.now();
+      const dt = Math.min(200, Math.max(0, now - lastTick));
+      lastTick = now;
+
       setItems(prev => {
         if (prev.length === 0) return prev;
         const next = prev.filter(x => x.expiresAt > now);
         return next.length === prev.length ? prev : next;
       });
-      setSpotlight(prev => (prev && prev.expiresAt <= now ? null : prev));
+
+      setRecapPills(prev => {
+        if (prev.length === 0) return prev;
+        const next = prev.filter(x => x.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+
+      if (!hoverPausedRef.current) {
+        setSpotlightQueue(prev => {
+          if (prev.length === 0) return prev;
+          const head = prev[0];
+          const nextRem = head.remainingMs - dt;
+          if (nextRem <= 0) {
+            return prev.slice(1);
+          }
+          return [{ ...head, remainingMs: nextRem }, ...prev.slice(1)];
+        });
+      }
     }, 60);
     return () => window.clearInterval(interval);
   }, [hasAnything]);
@@ -221,26 +287,53 @@ export function BattleFxLayer({
     if (log.length === 0) {
       lastSeqRef.current = 0;
       setItems([]);
-      setSpotlight(null);
+      setSpotlightQueue([]);
+      setRecapPills([]);
       return;
     }
     const fresh = log.filter(ev => ev.seq > lastSeqRef.current);
     if (fresh.length === 0) return;
     lastSeqRef.current = fresh[fresh.length - 1].seq;
     if (speed === 'instant') {
-      setSpotlight(null);
+      setSpotlightQueue([]);
       return;
     }
 
     const now = Date.now();
     const scale = speed === 'quick' ? 0.62 : 1.0;
-    const spotlightDuration = speed === 'quick' ? 1200 : 3000;
+    const popMs = speed === 'quick' ? 1300 : 2200;
+    const recapMs = speed === 'quick' ? 3800 : 6800;
+
     const spawned: FxItem[] = [];
-    let nextSpotlight: SpotlightItem | null = null;
+    const queuedSpots: SpotlightItem[] = [];
+    const newRecaps: RecapPill[] = [];
     let shouldShake = false;
+
+    const pushSpotlight = (spec: Omit<SpotlightItem, 'id' | 'durationMs' | 'remainingMs'>, isComplex: boolean) => {
+      const dur = computeSpotlightMs(speed, spec.cardId, spec.outcome, isComplex);
+      if (dur <= 0) return;
+      queuedSpots.push({
+        ...spec,
+        id: nextIdRef.current++,
+        durationMs: dur,
+        remainingMs: dur,
+      });
+    };
+
+    const pushRecap = (kicker: string, text: string, accent: string, cardId?: string) => {
+      newRecaps.push({
+        id: nextIdRef.current++,
+        cardId,
+        kicker,
+        text,
+        accent,
+        expiresAt: now + recapMs,
+      });
+    };
 
     // Collect all targeted effect resolutions in this batch keyed by their source cardId
     const resBySource = new Map<string, LogEvent[]>();
+    const destroyedBySource = new Set<string>();
     for (const ev of fresh) {
       const src = ev.sourceCardId ?? (ev.via && CARDS[ev.via] ? ev.via : undefined);
       if (
@@ -256,6 +349,9 @@ export function BattleFxLayer({
         const list = resBySource.get(src) ?? [];
         list.push(ev);
         resBySource.set(src, list);
+        if (ev.type === 'UNIT_DESTROY' && ev.unitUid) {
+          destroyedBySource.add(ev.unitUid);
+        }
       }
     }
 
@@ -278,7 +374,9 @@ export function BattleFxLayer({
       return targets;
     };
 
-    for (const ev of fresh.slice(-10)) {
+    const handledSourceIds = new Set<string>();
+
+    for (const ev of fresh.slice(-12)) {
       const actorLabel = ev.seat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY';
 
       if (ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') {
@@ -289,21 +387,21 @@ export function BattleFxLayer({
           at,
           accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
           label: 'DEPLOY',
-          expiresAt: now + Math.round(740 * scale),
+          expiresAt: now + Math.round(920 * scale),
         });
         if (!hasHumanPending && !aiPending && ev.cardId) {
           const slotLabel = `${ev.seat === humanSeat ? 'U' : 'E'}${(ev.slotIndex ?? 0) + 1}`;
-          nextSpotlight = {
-            id: nextIdRef.current++,
-            cardId: ev.cardId,
-            actorLabel,
-            actionKind: 'UNIT DEPLOYED',
-            outcome: ev.message,
-            accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
-            targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
-            durationMs: spotlightDuration,
-            expiresAt: now + spotlightDuration,
-          };
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel,
+              actionKind: 'UNIT DEPLOYED',
+              outcome: ev.message,
+              accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
+              targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
+            },
+            Boolean(CARDS[ev.cardId]?.summary)
+          );
         }
       } else if (ev.type === 'BASE_DEPLOY') {
         const at = getZoneCenter(ev.seat, 'base', undefined, humanSeat);
@@ -313,20 +411,21 @@ export function BattleFxLayer({
           at,
           accent: '#38bdf8',
           label: 'BASE ONLINE',
-          expiresAt: now + Math.round(820 * scale),
+          expiresAt: now + Math.round(960 * scale),
         });
         if (!hasHumanPending && !aiPending && ev.cardId) {
-          nextSpotlight = {
-            id: nextIdRef.current++,
-            cardId: ev.cardId,
-            actorLabel,
-            actionKind: 'BASE DEPLOYED',
-            outcome: ev.message,
-            accent: '#38bdf8',
-            targets: [{ point: at, label: ev.seat === humanSeat ? 'Your Base' : 'Enemy Base', cardId: ev.cardId }],
-            durationMs: spotlightDuration,
-            expiresAt: now + spotlightDuration,
-          };
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel,
+              actionKind: 'BASE DEPLOYED',
+              outcome: ev.message,
+              accent: '#38bdf8',
+              targets: [{ point: at, label: ev.seat === humanSeat ? 'Your Base' : 'Enemy Base', cardId: ev.cardId }],
+            },
+            true
+          );
+          pushRecap('BASE DEPLOYED', `${cardName(ev.cardId)} deployed`, '#38bdf8', ev.cardId);
         }
       } else if (ev.type === 'PILOT_PAIR' || ev.type === 'LINK_ACTIVATE') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex ?? ev.targetSlotIndex, humanSeat);
@@ -338,62 +437,72 @@ export function BattleFxLayer({
           accent: '#facc15',
           isLink,
           label: isLink ? 'LINK SYNC!' : 'PILOT PAIRED',
-          expiresAt: now + Math.round(860 * scale),
+          expiresAt: now + Math.round(1100 * scale),
         });
         if (!hasHumanPending && !aiPending && ev.cardId) {
-          nextSpotlight = {
-            id: nextIdRef.current++,
-            cardId: ev.cardId,
-            actorLabel,
-            actionKind: isLink ? 'LINK UNIT ACTIVATED!' : 'PILOT PAIRED',
-            outcome: ev.detail ?? ev.message,
-            accent: '#facc15',
-            targets: [{ point: at, label: cardName(ev.targetCardId) || 'Unit', cardId: ev.targetCardId }],
-            durationMs: spotlightDuration,
-            expiresAt: now + spotlightDuration,
-          };
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel,
+              actionKind: isLink ? 'LINK UNIT ACTIVATED!' : 'PILOT PAIRED',
+              outcome: ev.detail ?? ev.message,
+              accent: '#facc15',
+              targets: [{ point: at, label: cardName(ev.targetCardId) || 'Unit', cardId: ev.targetCardId }],
+            },
+            true
+          );
+          pushRecap(
+            isLink ? 'LINK ACTIVATED' : 'PILOT PAIRED',
+            `${cardName(ev.cardId)} → ${cardName(ev.targetCardId)}`,
+            '#facc15',
+            ev.cardId
+          );
         }
       } else if (ev.type === 'COMMAND_PLAY') {
         if (ev.cardId) {
           recentCmdRef.current = { cardId: ev.cardId, seat: ev.seat, at: now };
         }
-        // If AI is about to pick a target in 45ms, wait for the resolved target batch so the arrows appear!
         if (!hasHumanPending && !aiPending && ev.cardId) {
           const resolved = resBySource.get(ev.cardId) ?? [];
+          handledSourceIds.add(ev.cardId);
           const targets = buildTargetsFromEvents(resolved);
           const outcome =
             resolved.length > 0
               ? resolved.map(r => r.detail ?? r.message).join(' • ')
               : ev.detail ?? CARDS[ev.cardId]?.summary ?? 'Command resolved.';
-          nextSpotlight = {
-            id: nextIdRef.current++,
-            cardId: ev.cardId,
-            actorLabel,
-            actionKind: 'COMMAND ACTIVATED',
-            outcome,
-            accent: '#c084fc',
-            targets,
-            durationMs: spotlightDuration,
-            expiresAt: now + spotlightDuration,
-          };
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel,
+              actionKind: 'COMMAND ACTIVATED',
+              outcome,
+              accent: '#c084fc',
+              targets,
+            },
+            true
+          );
+          pushRecap('COMMAND', `${cardName(ev.cardId)}: ${outcome}`, '#c084fc', ev.cardId);
         }
       } else if (ev.type === 'BURST_TRIGGER') {
         if (!hasHumanPending && !aiPending && ev.cardId) {
           const resolved = resBySource.get(ev.cardId) ?? [];
-          nextSpotlight = {
-            id: nextIdRef.current++,
-            cardId: ev.cardId,
-            actorLabel: ev.seat === humanSeat ? 'YOUR SHIELD BURST' : 'ENEMY SHIELD BURST',
-            actionKind: 'SHIELD BURST!',
-            outcome:
-              resolved.length > 0
-                ? resolved.map(r => r.detail ?? r.message).join(' • ')
-                : CARDS[ev.cardId]?.summary ?? ev.message,
-            accent: '#38bdf8',
-            targets: buildTargetsFromEvents(resolved),
-            durationMs: spotlightDuration,
-            expiresAt: now + spotlightDuration,
-          };
+          handledSourceIds.add(ev.cardId);
+          const outcome =
+            resolved.length > 0
+              ? resolved.map(r => r.detail ?? r.message).join(' • ')
+              : CARDS[ev.cardId]?.summary ?? ev.message;
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel: ev.seat === humanSeat ? 'YOUR SHIELD BURST' : 'ENEMY SHIELD BURST',
+              actionKind: 'SHIELD BURST!',
+              outcome,
+              accent: '#38bdf8',
+              targets: buildTargetsFromEvents(resolved),
+            },
+            true
+          );
+          pushRecap('SHIELD BURST', `${cardName(ev.cardId)} activated!`, '#38bdf8', ev.cardId);
         }
       } else if (ev.type === 'ATTACK_DECLARE') {
         const from = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
@@ -408,7 +517,7 @@ export function BattleFxLayer({
           to,
           accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
           label: `${cardName(ev.cardId)} → ${ev.targetCardId ? cardName(ev.targetCardId) : 'SHIELDS'}`,
-          expiresAt: now + Math.round(780 * scale),
+          expiresAt: now + Math.round(1050 * scale),
         });
       } else if (ev.type === 'BLOCK_DECLARE') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
@@ -417,7 +526,7 @@ export function BattleFxLayer({
           kind: 'blocker-wall',
           at,
           accent: '#38bdf8',
-          expiresAt: now + Math.round(760 * scale),
+          expiresAt: now + Math.round(1050 * scale),
         });
         spawned.push({
           id: nextIdRef.current++,
@@ -425,8 +534,10 @@ export function BattleFxLayer({
           at,
           text: 'BLOCKED!',
           accent: '#38bdf8',
-          expiresAt: now + Math.round(820 * scale),
+          durationMs: popMs,
+          expiresAt: now + popMs,
         });
+        pushRecap('BLOCKED', `${cardName(ev.cardId)} intercepted the attack`, '#38bdf8', ev.cardId);
       } else if (ev.type === 'BUFF_STAT' || ev.type === 'REST_UNIT' || ev.type === 'UNIT_BOUNCE') {
         const targetSeat: Seat = ev.targetSeat ?? ev.seat;
         const at = getZoneCenter(targetSeat, ev.targetZone ?? 'unit', ev.targetSlotIndex ?? ev.slotIndex, humanSeat);
@@ -453,7 +564,8 @@ export function BattleFxLayer({
           at,
           text: popText,
           accent: popAccent,
-          expiresAt: now + Math.round(980 * scale),
+          durationMs: popMs,
+          expiresAt: now + popMs,
         });
       } else if (ev.type === 'DAMAGE_UNIT' && (ev.amount ?? 0) > 0) {
         const targetSeat: Seat = ev.targetSeat ?? ev.seat;
@@ -464,7 +576,8 @@ export function BattleFxLayer({
           at,
           text: `-${ev.amount} DMG`,
           accent: '#fb7185',
-          expiresAt: now + Math.round(880 * scale),
+          durationMs: popMs,
+          expiresAt: now + popMs,
         });
       } else if (ev.type === 'UNIT_RECOVER' && (ev.amount ?? 0) > 0) {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
@@ -474,7 +587,8 @@ export function BattleFxLayer({
           at,
           text: `+${ev.amount} HP`,
           accent: '#4ade80',
-          expiresAt: now + Math.round(880 * scale),
+          durationMs: popMs,
+          expiresAt: now + popMs,
         });
       } else if (ev.type === 'SHIELD_BREAK') {
         const at = getZoneCenter(ev.targetSeat ?? ev.seat, 'shield', undefined, humanSeat);
@@ -484,8 +598,27 @@ export function BattleFxLayer({
           kind: 'shield-shatter',
           at,
           accent: '#38bdf8',
-          expiresAt: now + Math.round(860 * scale),
+          expiresAt: now + Math.round(1100 * scale),
         });
+        pushRecap(
+          'SHIELD SHATTERED',
+          `${ev.seat === humanSeat ? 'Your' : 'Enemy'} Shield broke — revealed ${cardName(ev.cardId)}`,
+          '#f97316',
+          ev.cardId
+        );
+        if (!hasHumanPending && !aiPending && ev.cardId) {
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel: ev.seat === humanSeat ? 'YOUR SHIELD BROKEN' : 'ENEMY SHIELD BROKEN',
+              actionKind: 'SHIELD SHATTERED!',
+              outcome: ev.message,
+              accent: '#f97316',
+              targets: [{ point: at, label: ev.seat === humanSeat ? 'Your Shields' : 'Enemy Shields', cardId: ev.cardId }],
+            },
+            false
+          );
+        }
       } else if (ev.type === 'UNIT_DESTROY' || ev.type === 'BASE_DESTROY') {
         const isBase = ev.type === 'BASE_DESTROY';
         const at = getZoneCenter(ev.seat, isBase ? 'base' : 'unit', ev.slotIndex, humanSeat);
@@ -498,18 +631,49 @@ export function BattleFxLayer({
           at,
           accent: variant === 'emp' ? '#38bdf8' : variant === 'bisect' ? '#facc15' : '#ef4444',
           label: `${cardName(ev.cardId)} DESTROYED`,
-          expiresAt: now + Math.round(980 * scale),
+          expiresAt: now + Math.round(1250 * scale),
         });
+        pushRecap(
+          isBase ? 'BASE DESTROYED' : 'UNIT DESTROYED',
+          ev.message,
+          '#ef4444',
+          ev.cardId
+        );
+        // Queue a clear readable destruction spotlight unless already merged into a Command effect spotlight
+        if (
+          !hasHumanPending &&
+          !aiPending &&
+          ev.cardId &&
+          ev.detail !== 'Scrapped' &&
+          (!ev.unitUid || !destroyedBySource.has(ev.unitUid))
+        ) {
+          pushSpotlight(
+            {
+              cardId: ev.cardId,
+              actorLabel: ev.seat === humanSeat ? 'YOUR UNIT LOST' : 'ENEMY UNIT DESTROYED',
+              actionKind: isBase ? 'BASE DESTROYED!' : 'UNIT DESTROYED!',
+              outcome: ev.message,
+              accent: '#ef4444',
+              targets: [
+                {
+                  point: at,
+                  label: isBase ? (ev.seat === humanSeat ? 'Your Base' : 'Enemy Base') : cardName(ev.cardId),
+                  cardId: ev.cardId,
+                },
+              ],
+            },
+            false
+          );
+        }
       }
     }
 
-    // If a targeted Command / Ability resolved AFTER its pending target choice (e.g. Indignation -> Dra-C, Close Combat -> Demi Trainer),
-    // promote it to a full 3-second pulsating Spotlight with arrows to ALL targets!
+    // Promote targeted Command / Ability resolutions that finished after a pending choice (e.g. Indignation -> Dra-C)
     if (!hasHumanPending && !aiPending && resBySource.size > 0) {
       for (const [srcId, evs] of resBySource.entries()) {
+        if (handledSourceIds.has(srcId)) continue;
         const srcDef = CARDS[srcId];
         if (!srcDef) continue;
-        // Prefer Command/Pilot/Ability target resolution spotlight over deploy/passive
         const isCmd = srcDef.type === 'COMMAND';
         const srcSeat: Seat =
           recentCmdRef.current?.cardId === srcId
@@ -521,17 +685,23 @@ export function BattleFxLayer({
                 : 0;
         const targets = buildTargetsFromEvents(evs);
         const outcome = evs.map(e => e.detail ?? e.message).join(' • ');
-        nextSpotlight = {
-          id: nextIdRef.current++,
-          cardId: srcId,
-          actorLabel: srcSeat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY',
-          actionKind: isCmd ? 'COMMAND RESOLVED' : 'EFFECT RESOLVED',
-          outcome,
-          accent: isCmd ? '#c084fc' : '#facc15',
-          targets,
-          durationMs: spotlightDuration,
-          expiresAt: now + spotlightDuration,
-        };
+        pushSpotlight(
+          {
+            cardId: srcId,
+            actorLabel: srcSeat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY',
+            actionKind: isCmd ? 'COMMAND RESOLVED' : 'EFFECT RESOLVED',
+            outcome,
+            accent: isCmd ? '#c084fc' : '#facc15',
+            targets,
+          },
+          true
+        );
+        pushRecap(
+          isCmd ? 'COMMAND RESOLVED' : 'EFFECT RESOLVED',
+          `${srcDef.name} → ${outcome}`,
+          isCmd ? '#c084fc' : '#facc15',
+          srcId
+        );
       }
     }
 
@@ -539,12 +709,15 @@ export function BattleFxLayer({
     if (spawned.length > 0) {
       setItems(prev => [...prev.slice(-10), ...spawned]);
     }
-    if (nextSpotlight) {
-      setSpotlight(nextSpotlight);
+    if (newRecaps.length > 0) {
+      setRecapPills(prev => [...prev.slice(-2), ...newRecaps].slice(-3));
+    }
+    if (queuedSpots.length > 0) {
+      setSpotlightQueue(prev => [...prev.slice(-3), ...queuedSpots].slice(-4));
     }
   }, [log, speed, humanSeat, hasHumanPending, aiPending, onBoardShake]);
 
-  if (items.length === 0 && !spotlight) return null;
+  if (items.length === 0 && !spotlight && recapPills.length === 0) return null;
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
@@ -555,6 +728,7 @@ export function BattleFxLayer({
   const spotToken = spotlight && !spotCard ? TOKENS[spotlight.cardId] : null;
   const spotArt = spotlight ? getCardArtUrl(spotlight.cardId) : null;
   const spotPal = COLOR_PALETTE[spotCard?.color ?? 'White'];
+  const progressRatio = spotlight ? Math.max(0, Math.min(1, spotlight.remainingMs / Math.max(1, spotlight.durationMs))) : 0;
 
   return (
     <>
@@ -753,7 +927,12 @@ export function BattleFxLayer({
                 <div
                   key={fx.id}
                   className="gf-fx-pop-at"
-                  style={{ left: fx.at.x, top: fx.at.y, color: fx.accent }}
+                  style={{
+                    left: fx.at.x,
+                    top: fx.at.y,
+                    color: fx.accent,
+                    animationDuration: `${fx.durationMs}ms`,
+                  }}
                 >
                   {fx.text}
                 </div>
@@ -764,7 +943,42 @@ export function BattleFxLayer({
         </div>
       )}
 
-      {/* 3-SECOND PULSATING CENTER-SCREEN PLAYED CARD SPOTLIGHT + TARGETING ARROWS (CLICK ANYWHERE TO SKIP!) */}
+      {/* NON-BLOCKING RECENT EVENT RECAP PILLS (6.8s lingering memory rail — MTG Arena / Hearthstone pattern!) */}
+      {recapPills.length > 0 && !spotlight && (
+        <div className="gf-recap-tray" data-testid="event-recap-tray">
+          {recapPills.map(p => {
+            const art = p.cardId ? getCardArtUrl(p.cardId) : null;
+            return (
+              <div
+                key={p.id}
+                className="gf-recap-pill"
+                style={{ ['--recap-accent' as string]: p.accent }}
+                onClick={() => dismissRecap(p.id)}
+                onPointerEnter={e => {
+                  if (e.pointerType !== 'mouse' || !p.cardId) return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  showZoom({
+                    cardId: p.cardId,
+                    rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+                    pointerType: 'mouse',
+                  });
+                }}
+                onPointerLeave={e => {
+                  if (e.pointerType === 'mouse') clearZoom({ keepPinned: true });
+                }}
+              >
+                {art && <img className="gf-recap-art" src={art} alt="" draggable={false} />}
+                <div className="gf-recap-body">
+                  <span className="gf-recap-kicker">{p.kicker}</span>
+                  <span className="gf-recap-text">{p.text}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* READING-TIME SCALED PULSATING CENTER-SCREEN SPOTLIGHT + TARGETING ARROWS (HOVER PAUSES, CLICK ANYWHERE SKIPS!) */}
       {spotlight && (
         <div
           key={spotlight.id}
@@ -773,7 +987,7 @@ export function BattleFxLayer({
           onPointerDown={e => {
             e.preventDefault();
             e.stopPropagation();
-            skipSpotlight();
+            advanceSpotlight();
           }}
         >
           {/* Glowing Animated SVG Targeting Arrows from Center Card -> Target Slot(s) */}
@@ -804,7 +1018,6 @@ export function BattleFxLayer({
                 const sy = centerY + uy * startOffset;
                 const ex = t.point.x - ux * endOffset;
                 const ey = t.point.y - uy * endOffset;
-                // Gentle arc perpendicular to arrow vector
                 const curve = Math.min(48, dist * 0.16) * (idx % 2 === 0 ? -1 : 1);
                 const mx = (sx + ex) / 2 - uy * curve;
                 const my = (sy + ey) / 2 + ux * curve;
@@ -869,17 +1082,32 @@ export function BattleFxLayer({
             </div>
           ))}
 
-          {/* Pulsating Center-Screen Played Card */}
+          {/* Pulsating Center-Screen Card (Hovering pauses countdown cleanly!) */}
           <div
-            className="gf-spotlight-card"
+            className={`gf-spotlight-card ${hoverPaused ? 'is-paused' : ''}`}
             style={{
               ['--spot-accent' as string]: spotlight.accent,
               ['--card-accent' as string]: spotPal.main,
             }}
+            onPointerEnter={e => {
+              if (e.pointerType === 'mouse') {
+                hoverPausedRef.current = true;
+                setHoverPaused(true);
+              }
+            }}
+            onPointerLeave={e => {
+              if (e.pointerType === 'mouse') {
+                hoverPausedRef.current = false;
+                setHoverPaused(false);
+              }
+            }}
           >
             <div className="gf-spotlight-banner">
               <span className="gf-spotlight-actor">{spotlight.actorLabel}</span>
-              <span className="gf-spotlight-kind">{spotlight.actionKind}</span>
+              <span className="gf-spotlight-kind">
+                {spotlight.actionKind}
+                {spotlightQueue.length > 1 ? ` (1/${spotlightQueue.length})` : ''}
+              </span>
             </div>
 
             <div className="gf-spotlight-card-head">
@@ -913,12 +1141,16 @@ export function BattleFxLayer({
               <strong>RESULT:</strong> {spotlight.outcome}
             </div>
 
-            <div className="gf-spotlight-skip-bar">
+            <div className={`gf-spotlight-skip-bar ${hoverPaused ? 'is-paused' : ''}`}>
               <div
-                className="gf-spotlight-progress"
-                style={{ animationDuration: `${spotlight.durationMs}ms` }}
+                className="gf-spotlight-progress-bar"
+                style={{ transform: `scaleX(${progressRatio})` }}
               />
-              <span>Click or tap anywhere to continue</span>
+              <span>
+                {hoverPaused
+                  ? 'PAUSED WHILE READING — Click anywhere to continue'
+                  : `Hover card to pause • Click anywhere to continue (${(spotlight.remainingMs / 1000).toFixed(1)}s)`}
+              </span>
             </div>
           </div>
         </div>

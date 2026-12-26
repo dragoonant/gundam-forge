@@ -105,7 +105,7 @@ export function BattleArena({
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4500);
   }, []);
 
   const triggerBoardShake = useCallback(() => {

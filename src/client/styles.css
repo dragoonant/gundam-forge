@@ -2134,10 +2134,68 @@ button {
 }
 
 @keyframes gfPopAt {
-  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
-  20% { opacity: 1; transform: translate(-50%, -55%) scale(1.14); }
-  80% { opacity: 1; transform: translate(-50%, -95%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -125%) scale(0.94); }
+  0% { opacity: 0; transform: translate(-50%, -18%) scale(0.82); }
+  12% { opacity: 1; transform: translate(-50%, -48%) scale(1.14); }
+  78% { opacity: 1; transform: translate(-50%, -88%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -115%) scale(0.95); }
+}
+
+/* Persistent Recent-Event Recap Pills (non-blocking 6.8s memory rail) */
+.gf-recap-tray {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: min(520px, 88dvw);
+  pointer-events: none;
+}
+
+.gf-recap-pill {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  background: rgba(7, 11, 22, 0.93);
+  border: 2px solid var(--recap-accent, var(--gold));
+  box-shadow: 3px 3px 0 var(--ink), 0 4px 16px rgba(0, 0, 0, 0.65);
+  border-radius: 4px;
+  animation: gfCutinPop 0.22s ease-out;
+}
+
+.gf-recap-art {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border: 1.5px solid var(--recap-accent, var(--gold));
+  flex-shrink: 0;
+}
+
+.gf-recap-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.gf-recap-kicker {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--recap-accent, var(--gold));
+}
+
+.gf-recap-text {
+  font-size: 12px;
+  color: #f1f5f9;
+  line-height: 1.25;
 }
 
 /* ============================================================================
@@ -2289,7 +2347,11 @@ button {
   overflow: hidden;
 }
 
-.gf-spotlight-progress {
+.gf-spotlight-skip-bar.is-paused {
+  color: var(--gold);
+}
+
+.gf-spotlight-progress-bar {
   position: absolute;
   left: 0;
   top: 0;
@@ -2297,9 +2359,11 @@ button {
   width: 100%;
   background: var(--spot-accent, var(--gold));
   transform-origin: left center;
-  animation-name: gfSpotProgress;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
+  transition: transform 60ms linear;
+}
+
+.gf-spotlight-card.is-paused {
+  animation-play-state: paused;
 }
 
 @keyframes gfSpotFadeIn {

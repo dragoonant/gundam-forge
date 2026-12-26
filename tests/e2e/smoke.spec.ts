@@ -221,10 +221,13 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/?auto&d0=blue-white-unicorn&d1=red-green-neo-zeon&seed=707');
     await expect(page.getByTestId('battle-arena')).toBeVisible();
 
-    // Wait for first card play spotlight (3s pulsating center card + target arrows) & test click-anywhere-to-skip!
+    // Wait for first card play spotlight (reading-time scaled 4.5-7.2s pulsating center card + target arrows)
     const spotlight = page.getByTestId('card-play-spotlight');
     await expect(spotlight).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.gf-spotlight-arrows')).toBeVisible();
+    // Hovering spotlight card pauses countdown (MTG Arena / LoR reading pattern; force:true because card pulsates continuously!)
+    await page.locator('.gf-spotlight-card').hover({ force: true });
+    await expect(page.locator('.gf-spotlight-skip-bar')).toContainText('PAUSED WHILE READING');
     await page.screenshot({ path: 'e2e-out/battle-spotlight.png' });
     // Click anywhere on screen -> skips immediately!
     await page.mouse.click(40, 220);
