@@ -29,7 +29,18 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     // Start a duel briefly so gf-save is created (Rule 22 Continue banner active on Title!)
     await page.getByTestId('mode-duel').click();
     await expect(page.getByTestId('deck-picker')).toBeVisible();
+    await expect(page.getByTestId('player-hangar-bay')).toBeVisible();
+    await expect(page.getByTestId('opp-hangar-bay')).toBeVisible();
+    await expect(page.getByTestId('matchup-telemetry')).toBeVisible();
     await page.screenshot({ path: 'e2e-out/picker-desktop.png' });
+
+    // Verify Concept C carousel cycling & Peek 50-card visual modal
+    await page.getByRole('button', { name: 'Next player deck' }).click();
+    await page.getByTestId('peek-player-deck').click();
+    await expect(page.getByTestId('deck-peek-modal')).toBeVisible();
+    await page.getByRole('button', { name: 'CLOSE' }).click();
+    await expect(page.getByTestId('deck-peek-modal')).toHaveCount(0);
+
     await page.getByTestId('start-duel-btn').click();
     await expect(page.getByTestId('mulligan-modal')).toBeVisible();
     await page.getByTestId('mulligan-keep').click();
