@@ -195,18 +195,19 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('launch-cup-round-btn')).toBeVisible();
   });
 
-  test('Live browser ?auto&fast sweep across all 12 competitive decks (6 full pairings)', async ({ page }) => {
-    test.setTimeout(90_000);
+  test('Live browser ?auto&fast sweep across all 22 competitive decks (11 full pairings)', async ({ page }) => {
+    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
 
-    for (let i = 0; i < 6; i++) {
+    const pairings = Math.floor(DECKS.length / 2);
+    for (let i = 0; i < pairings; i++) {
       const d0 = DECKS[i * 2];
       const d1 = DECKS[i * 2 + 1];
       await page.goto(`/?auto&fast&d0=${d0.id}&d1=${d1.id}&seed=${300 + i}`);
       await expect(page.getByTestId('battle-arena')).toBeVisible();
       // Let AI play both seats for several turns or until match end, checking for zero crashes/NaN/undefined
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(1300);
       const bodyText = await page.evaluate(() => document.body.innerText);
       expect(bodyText).not.toContain('NaN');
       expect(bodyText).not.toContain('undefined');

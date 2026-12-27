@@ -60,8 +60,11 @@ export function getPilotDisplayName(cardId: string): string {
 
 export function matchesPilotName(pilotName: string, reqName: string): boolean {
   if (pilotName === reqName) return true;
-  // Official GCG naming rule: [Lockon Stratos] matches "Lockon Stratos (Neil)"
+  // Official GCG naming rules: [Lockon Stratos] matches "Lockon Stratos (Neil)",
+  // [Garrod Ran] matches "Garrod Ran & Tiffa Adill", and Vidar is also treated as [Gaelio Bauduin]
   if (pilotName.startsWith(`${reqName} (`)) return true;
+  if (pilotName.startsWith(`${reqName} & `)) return true;
+  if (pilotName === 'Vidar' && reqName === 'Gaelio Bauduin') return true;
   return false;
 }
 
@@ -78,9 +81,19 @@ export function isUnitLinked(unit: UnitInPlay): boolean {
   });
 }
 
-export function unitHasTrait(unit: UnitInPlay, trait: string): boolean {
+export function unitHasTrait(unit: UnitInPlay, trait: string, state?: GameState, seat?: Seat): boolean {
   const meta = getCardOrTokenMeta(unit.cardId);
-  return meta.traits.includes(trait);
+  if (meta.traits.includes(trait)) return true;
+  // GD04-033 Neo Zeong: 【During Link】All your Units gain (Neo Zeon).
+  if (
+    trait === 'Neo Zeon' &&
+    state &&
+    seat !== undefined &&
+    state.players[seat].units.some(u => u.cardId === 'GD04-033' && isUnitLinked(u))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function pilotHasTrait(unit: UnitInPlay, trait: string): boolean {
@@ -145,10 +158,15 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   for (const kw of unit.tempKeywordsTurn) addKw(kw);
   for (const kw of unit.tempKeywordsBattle) addKw(kw);
 
+  // GD04-033 Neo Zeong: 【During Link】All your Units gain (Neo Zeon).
+  const hasLinkedNeoZeong = p.units.some(u => u.cardId === 'GD04-033' && isUnitLinked(u));
+  const effTraits =
+    hasLinkedNeoZeong && !meta.traits.includes('Neo Zeon') ? [...meta.traits, 'Neo Zeon'] : meta.traits;
+
   // --- Static / Continuous Board Auras & Card Passives ---
 
   // GD01-001 Gundam: All your (White Base Team) Units gain <Repair 1>.
-  if (meta.traits.includes('White Base Team')) {
+  if (effTraits.includes('White Base Team')) {
     const countGd01Gundam = p.units.filter(u => u.cardId === 'GD01-001').length;
     if (countGd01Gundam > 0) repair += countGd01Gundam;
   }
@@ -165,9 +183,39 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     p.base?.cardId === 'GD02-124' &&
     countTotalResources(state, seat) >= 7 &&
     meta.color === 'Green' &&
-    meta.traits.includes('Earth Federation')
+    effTraits.includes('Earth Federation')
   ) {
     rawAp += 1;
+  }
+
+  // GD02-053 Gundam X: 【During Link】During your turn, while >=7 cards in trash, all other (Vulture) Units get AP+2.
+  if (isMyTurn && effTraits.includes('Vulture') && p.trash.length >= 7) {
+    const countGx = p.units.filter(u => u.uid !== unit.uid && u.cardId === 'GD02-053' && isUnitLinked(u)).length;
+    rawAp += countGx * 2;
+  }
+
+  // GD03-033 Providence Gundam: 【During Pair･(ZAFT) Pilot】During your turn, all your (ZAFT) Units get AP+2.
+  if (isMyTurn && effTraits.includes('ZAFT')) {
+    const countProv = p.units.filter(u => u.cardId === 'GD03-033' && pilotHasTrait(u, 'ZAFT')).length;
+    rawAp += countProv * 2;
+  }
+
+  // GD04-002 Penelope (Flight Form): During your turn, all your (Earth Federation) Units get AP+1.
+  if (isMyTurn && effTraits.includes('Earth Federation')) {
+    const countPen = p.units.filter(u => u.cardId === 'GD04-002').length;
+    rawAp += countPen;
+  }
+
+  // GD06-043 Julieta's Reginlaze: 【During Link】During your turn, all other (Gjallarhorn) Units get AP+1.
+  if (isMyTurn && effTraits.includes('Gjallarhorn')) {
+    const countJul = p.units.filter(u => u.uid !== unit.uid && u.cardId === 'GD06-043' && isUnitLinked(u)).length;
+    rawAp += countJul;
+  }
+
+  // GD06-085 Gym Ghingnham: 【During Link】All your (Ghingnham Fleet) Units get AP+1 during your opponent's turn.
+  if (!isMyTurn && effTraits.includes('Ghingnham Fleet')) {
+    const countGym = p.units.filter(u => u.pilot?.cardId === 'GD06-085' && isUnitLinked(u)).length;
+    rawAp += countGym;
   }
 
   // Unit-specific static abilities
@@ -211,6 +259,18 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     case 'ST07-007': // Gundam Kyrios Lv3: During your turn, while you have a (CB) Pilot in play, this Unit gets AP+2.
       if (isMyTurn && p.units.some(u => pilotHasTrait(u, 'CB'))) rawAp += 2;
       break;
+    case 'GD02-020': // Elmeth: 【During Link】This Unit gets AP+2.
+      if (linked) rawAp += 2;
+      break;
+    case 'GD02-023': // Gundam AGE-1 Spallow: 【During Link】While Lv.7+, gains <First Strike>.
+      if (linked && countTotalResources(state, seat) >= 7) firstStrike = true;
+      break;
+    case 'GD02-082': // Gaelio's Schwalbe Graze: While another (Gjallarhorn) Unit in play, gains <Blocker>.
+      if (hasFriendlyUnitMatching(state, seat, u => unitHasTrait(u, 'Gjallarhorn'), unit.uid)) blocker = true;
+      break;
+    case 'ST08-008': // Gustav Karl Type-00: While >=3 enemy Units in play, gains <Blocker>.
+      if (opp.units.length >= 3) blocker = true;
+      break;
     default:
       break;
   }
@@ -230,6 +290,18 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
       case 'GD01-096': // Cagalli Yula Athha: While this Unit is white, it gains <Blocker>.
         if (meta.color === 'White') blocker = true;
         break;
+      case 'GD03-088': // Asemu Asuno: 【During Link】If (AGE System) Unit, AP+1 and <Breach 1>.
+        if (linked && effTraits.includes('AGE System')) {
+          rawAp += 1;
+          breach += 1;
+        }
+        break;
+      case 'GD05-087': // Lauda Neill: While (Academy) Unit, gains <High-Maneuver>.
+        if (effTraits.includes('Academy')) highManeuver = true;
+        break;
+      case 'ST08-011': // Lane Aim: When you draw with an effect, if blue Unit, gains <High-Maneuver> this turn.
+        if (p.drewWithEffectThisTurn && meta.color === 'Blue') highManeuver = true;
+        break;
       default:
         break;
     }
@@ -242,11 +314,17 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   const ap = Math.max(0, rawAp + unit.tempApTurn + unit.tempApBattle - enemyDropTurn - enemyDropBattle); // Q94-Q95
   const currentHp = Math.max(0, maxHp - unit.damage);
 
+  // Post-AP threshold static keywords (GD01-054 Duel Gundam: while AP>=5, gains <Breach 3>)
+  if (unit.cardId === 'GD01-054' && ap >= 5) {
+    breach += 3;
+  }
+
   // Attack-restriction & active-target rules
   const cantAttackPlayer =
     unit.cantAttackPlayerThisTurn ||
     unit.cardId === 'ST01-009' || // Zowort
-    unit.cardId === 'GD05-075'; // Royal Gundam
+    unit.cardId === 'GD05-075' || // Royal Gundam
+    unit.cardId === 'T-PARTS'; // League Militaire Parts token
 
   let canAttackActiveRule: ActiveAttackRule | null = unit.canAttackActiveThisTurn;
   if (unit.cardId === 'ST02-001') {
@@ -255,13 +333,16 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   }
 
   const deployedThisTurn = unit.deployedTurn === state.turn;
-  const blastImpulseRush = unit.cardId === 'GD06-058' && deployedThisTurn && opp.units.some(u => u.rested);
+  const restedDeployRush =
+    (unit.cardId === 'GD06-058' || unit.cardId === 'GD05-030') &&
+    deployedThisTurn &&
+    opp.units.some(u => u.rested);
   const canAttackNow =
     isMyTurn &&
     state.phase === 'main' &&
     !unit.rested &&
     !unit.cantAttackThisTurn &&
-    (!deployedThisTurn || linked || unit.canAttackOnDeployTurn || blastImpulseRush);
+    (!deployedThisTurn || linked || unit.canAttackOnDeployTurn || restedDeployRush);
 
   return {
     name: meta.name,
@@ -275,7 +356,7 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     damage: unit.damage,
     isPaired,
     isLinked: linked,
-    traits: meta.traits,
+    traits: effTraits,
     keywords: {
       blocker,
       firstStrike,
@@ -301,6 +382,7 @@ function mergeActiveRule(a: ActiveAttackRule | null, b: ActiveAttackRule): Activ
     maxTargetAp: Math.max(a.maxTargetAp ?? -1, b.maxTargetAp ?? -1) >= 0
       ? Math.max(a.maxTargetAp ?? -1, b.maxTargetAp ?? -1)
       : undefined,
+    damagedOnly: a.damagedOnly || b.damagedOnly || undefined,
   };
 }
 
@@ -324,7 +406,35 @@ export function getEffectivePlayCost(
     }
   }
 
+  // ST08-001 Xi Gundam: While you have no Units Lv.6+ in play, Lv.-1 and cost -1 for each enemy Unit in play.
+  if (cardId === 'ST08-001' && fromZone === 'hand') {
+    const hasLv6 = state.players[seat].units.some(u => getCardOrTokenMeta(u.cardId).level >= 6);
+    if (!hasLv6) {
+      const oppCount = state.players[otherSeat(seat)].units.length;
+      level = Math.max(0, level - oppCount);
+      cost = Math.max(0, cost - oppCount);
+    }
+  }
+
   return { level, cost };
+}
+
+function getForcedAttackTargetUids(state: GameState, oppSeat: Seat): Set<string> {
+  const opp = state.players[oppSeat];
+  const forced = new Set<string>();
+  const hasTurnX = opp.units.some(u => u.cardId === 'GD06-019');
+  for (const eu of opp.units) {
+    if (!eu.rested) continue;
+    // GD03-019 Gundam AGE-2 Normal: 【During Pair】Enemy Units choose this rested Unit if possible.
+    if (eu.cardId === 'GD03-019' && eu.pilot !== null) {
+      forced.add(eu.uid);
+    }
+    // GD06-019 Turn X: Enemy Units choose one of your rested Unit tokens if possible.
+    if (hasTurnX && eu.isToken) {
+      forced.add(eu.uid);
+    }
+  }
+  return forced;
 }
 
 export function canAttackTarget(
@@ -341,35 +451,48 @@ export function canAttackTarget(
   if (unit.cantAttackThisTurn) return { ok: false, reason: 'This Unit cannot attack this turn.' };
 
   const deployedThisTurn = unit.deployedTurn === state.turn;
-  const blastImpulseRush = unit.cardId === 'GD06-058' && deployedThisTurn && !stats.isLinked && !unit.canAttackOnDeployTurn;
+  const restedDeployRush =
+    (unit.cardId === 'GD06-058' || unit.cardId === 'GD05-030') &&
+    deployedThisTurn &&
+    !stats.isLinked &&
+    !unit.canAttackOnDeployTurn;
 
-  if (deployedThisTurn && !stats.isLinked && !unit.canAttackOnDeployTurn && !blastImpulseRush) {
+  if (deployedThisTurn && !stats.isLinked && !unit.canAttackOnDeployTurn && !restedDeployRush) {
     return { ok: false, reason: 'Units cannot attack on the turn they are deployed unless they are a Link Unit.' };
+  }
+
+  const oppSeat = otherSeat(seat);
+  const forcedTargets = getForcedAttackTargetUids(state, oppSeat);
+  if (forcedTargets.size > 0) {
+    if (target.kind !== 'unit' || !forcedTargets.has(target.unitUid)) {
+      return { ok: false, reason: 'An enemy taunt effect requires attacking their rested Unit/Token first.' };
+    }
   }
 
   if (target.kind === 'player') {
     if (stats.cantAttackPlayer) return { ok: false, reason: 'This Unit cannot attack the enemy player.' };
-    if (blastImpulseRush) {
-      return { ok: false, reason: 'Blast Impulse Gundam may only attack a rested enemy Unit on the turn it is deployed.' };
+    if (restedDeployRush) {
+      return { ok: false, reason: 'This Unit may only attack a rested enemy Unit on the turn it is deployed.' };
     }
     return { ok: true };
   }
 
-  const opp = state.players[otherSeat(seat)];
+  const opp = state.players[oppSeat];
   const enemy = opp.units.find(u => u.uid === target.unitUid);
   if (!enemy) return { ok: false, reason: 'Target enemy Unit is no longer in play.' };
   if (enemy.rested) return { ok: true };
 
-  // Q524: Blast Impulse Gundam deploy-turn attack may ONLY target a rested enemy Unit
-  if (blastImpulseRush) {
-    return { ok: false, reason: 'Blast Impulse Gundam may only attack a rested enemy Unit on the turn it is deployed.' };
+  // Q524: Blast Impulse / Michaelis deploy-turn attack may ONLY target a rested enemy Unit
+  if (restedDeployRush) {
+    return { ok: false, reason: 'This Unit may only attack a rested enemy Unit on the turn it is deployed.' };
   }
 
   // Active enemy Unit — only allowed if attacker has an active-target rule matching this enemy
   const rule = stats.canAttackActiveRule;
   if (!rule) return { ok: false, reason: 'You can only attack rested enemy Units.' };
-  const eStats = getEffectiveStats(state, otherSeat(seat), enemy);
+  const eStats = getEffectiveStats(state, oppSeat, enemy);
   if (rule.anyActive) return { ok: true };
+  if (rule.damagedOnly && enemy.damage > 0) return { ok: true };
   if (rule.maxTargetLv !== undefined && eStats.level <= rule.maxTargetLv) return { ok: true };
   if (rule.maxTargetAp !== undefined && eStats.ap <= rule.maxTargetAp) return { ok: true };
   return { ok: false, reason: 'This Unit cannot target that active enemy Unit.' };
@@ -421,6 +544,22 @@ export function canCommandTargetExist(state: GameState, seat: Seat, cardId: stri
       return p.deck.length > 0;
     case 'ST09-009':
       return opp.units.some(u => !u.rested && getEffectiveStats(state, otherSeat(seat), u).ap <= 4);
+    case 'GD01-107': // First Contact
+      return true;
+    case 'GD01-113': // The Desert Tiger (friendly ZAFT Unit AP+3)
+      return p.units.some(u => unitHasTrait(u, 'ZAFT', state, seat));
+    case 'GD01-117': // The Witch and the Bride (bounce enemy Unit HP<=5)
+      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 5);
+    case 'GD02-103': // AGE Device
+      return p.units.some(u => unitHasTrait(u, 'AGE System', state, seat));
+    case 'GD06-109': // God of War Ghingnham (deploy Arms/Legs token)
+      return p.units.length < 6;
+    case 'GD06-110': // Familial Love (friendly Unit AP+2 this battle)
+      return p.units.length > 0;
+    case 'ST02-014': // Siege Ploy (rest enemy Unit HP<=5)
+      return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 5);
+    case 'ST08-013': // Lady Luck (deal 1 or 2 dmg to enemy Unit)
+      return opp.units.length > 0;
     default:
       return true;
   }
@@ -456,25 +595,29 @@ export function whyNotPlay(state: GameState, seat: Seat, cardUid: string): strin
     return 'Wait for your Main Phase.';
   }
 
-  // Special alt cost for GD01-002 Unicorn Gundam (Destroy Mode)
+  // Special alt cost for GD01-002 Unicorn Gundam (Destroy Mode) & GD03-085 Christina Mackenzie
   const hasUnicornAlt =
     def.id === 'GD01-002' &&
     p.units.some(u => isUnitLinked(u) && getCardOrTokenMeta(u.cardId).name.includes('Unicorn Mode') && getCardOrTokenMeta(u.cardId).level === 5);
+  const hasChristinaFree =
+    def.id === 'GD03-085' &&
+    totalRes >= level &&
+    p.units.some(u => u.pilot === null && !u.cantPairPilot && getCardOrTokenMeta(u.cardId).name.includes('Gundam NT-1'));
 
-  if (!hasUnicornAlt) {
+  if (!hasUnicornAlt && !hasChristinaFree) {
     if (totalRes < level) return `Requires Lv.${level} (you have ${totalRes} Resources).`;
     if (activeRes < cost) return `Requires ${cost} active Resources (you have ${activeRes}).`;
   }
 
   if (def.type === 'PILOT') {
-    const hasOpenUnit = p.units.some(u => u.pilot === null);
+    const hasOpenUnit = p.units.some(u => u.pilot === null && !u.cantPairPilot);
     if (!hasOpenUnit) return 'No unpaired friendly Unit available to pair this Pilot with.';
     return null;
   }
 
   if (def.type === 'COMMAND') {
     const canMain = def.timings.includes('Main') && canCommandTargetExist(state, seat, def.id);
-    const canPilot = def.commandPilotName !== null && p.units.some(u => u.pilot === null);
+    const canPilot = def.commandPilotName !== null && p.units.some(u => u.pilot === null && !u.cantPairPilot);
     if (!canMain && !canPilot) {
       if (def.timings.includes('Main') && !canCommandTargetExist(state, seat, def.id)) {
         return 'No legal target available for this Command.';

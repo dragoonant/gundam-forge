@@ -120,7 +120,7 @@ export function DeckBuilder({ customDecks, onSaveDecks, onBack }: DeckBuilderPro
     <div className="gf-screen gf-builder-screen" data-testid="deck-builder">
       <div className="gf-page-header">
         <div>
-          <span className="gf-kicker">HANGAR DECK BAY • 174 AUTHORED CARDS</span>
+          <span className="gf-kicker">HANGAR DECK BAY • {Object.keys(CARDS).length} AUTHORED CARDS</span>
           <h2>DECK BUILDER</h2>
         </div>
         <div className="gf-header-btns">

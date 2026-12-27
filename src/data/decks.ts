@@ -1,4 +1,4 @@
-// 12 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+// 22 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
 import type { CardColor } from './cards.ts';
 
 export interface DeckEntry {
@@ -395,48 +395,60 @@ export const DECKS: DeckDef[] = [
   {
     "id": "celestial-being-transam",
     "name": "Celestial Being Trans-Am",
-    "tagline": "Purple / Green • Trash recursion, active sniping & CB synergy",
+    "tagline": "Purple / Green • Trans-Am Exia & Virtue finishers, trash recursion & CB synergy",
     "colors": [
       "Purple",
       "Green"
     ],
-    "featuredCardId": "ST07-001",
+    "featuredCardId": "GD03-049",
     "entries": [
       {
+        "cardId": "GD03-049",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-054",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-019",
+        "qty": 3
+      },
+      {
         "cardId": "ST07-001",
-        "qty": 4
+        "qty": 3
       },
       {
         "cardId": "ST07-002",
-        "qty": 3
+        "qty": 2
       },
       {
         "cardId": "GD05-050",
-        "qty": 4
+        "qty": 3
       },
       {
         "cardId": "ST07-003",
-        "qty": 3
+        "qty": 2
       },
       {
         "cardId": "ST07-004",
-        "qty": 4
+        "qty": 3
       },
       {
         "cardId": "ST07-005",
-        "qty": 4
+        "qty": 3
       },
       {
         "cardId": "ST07-006",
-        "qty": 3
+        "qty": 2
       },
       {
         "cardId": "ST07-007",
-        "qty": 4
+        "qty": 3
       },
       {
         "cardId": "ST07-008",
-        "qty": 3
+        "qty": 2
       },
       {
         "cardId": "ST07-009",
@@ -452,7 +464,7 @@ export const DECKS: DeckDef[] = [
       },
       {
         "cardId": "ST07-012",
-        "qty": 2
+        "qty": 3
       },
       {
         "cardId": "ST07-014",
@@ -908,6 +920,749 @@ export const DECKS: DeckDef[] = [
       },
       {
         "cardId": "ST06-014",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "oz-epyon-tallgeese",
+    "name": "OZ Aristocracy: Epyon & Tallgeese",
+    "tagline": "Blue / Green • OZ rest-lock, resource ramp & multi-attack Epyon",
+    "colors": [
+      "Blue",
+      "Green"
+    ],
+    "featuredCardId": "GD02-002",
+    "entries": [
+      {
+        "cardId": "GD02-002",
+        "qty": 3
+      },
+      {
+        "cardId": "ST02-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-005",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-012",
+        "qty": 4
+      },
+      {
+        "cardId": "ST02-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-018",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-029",
+        "qty": 3
+      },
+      {
+        "cardId": "ST02-002",
+        "qty": 4
+      },
+      {
+        "cardId": "ST02-005",
+        "qty": 4
+      },
+      {
+        "cardId": "ST02-011",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-091",
+        "qty": 3
+      },
+      {
+        "cardId": "ST02-014",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-107",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-123",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "gundam-x-v2-satellite",
+    "name": "Satellite Cannon: Gundam X & V2",
+    "tagline": "Purple / Blue • Vulture trash artillery, Suppression & V2 untap",
+    "colors": [
+      "Purple",
+      "Blue"
+    ],
+    "featuredCardId": "GD04-049",
+    "entries": [
+      {
+        "cardId": "GD04-049",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-053",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-056",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-059",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-060",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-065",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-001",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-003",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-017",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-094",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-081",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 3
+      },
+      {
+        "cardId": "ST09-009",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-099",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-127",
+        "qty": 2
+      },
+      {
+        "cardId": "GD02-127",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "turn-a-moonlight-butterfly",
+    "name": "Moonlight Butterfly: ∀ & Turn X",
+    "tagline": "White / Green • Keyword copy ∀ Gundam, SUMO fortress & Turn X tokens",
+    "colors": [
+      "White",
+      "Green"
+    ],
+    "featuredCardId": "GD04-067",
+    "entries": [
+      {
+        "cardId": "GD04-067",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-073",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-065",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-077",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-078",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-019",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-031",
+        "qty": 4
+      },
+      {
+        "cardId": "ST02-002",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-097",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-097",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-085",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-109",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-107",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 3
+      },
+      {
+        "cardId": "ST04-013",
+        "qty": 2
+      },
+      {
+        "cardId": "ST04-015",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "wfm-calibarn-pharact",
+    "name": "Witch from Mercury: Calibarn & Pharact",
+    "tagline": "Green / White • Permet EX-Resource ramp, Breach 5 & bounce control",
+    "colors": [
+      "Green",
+      "White"
+    ],
+    "featuredCardId": "GD05-018",
+    "entries": [
+      {
+        "cardId": "GD05-018",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-018",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-022",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-024",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-030",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-067",
+        "qty": 3
+      },
+      {
+        "cardId": "ST01-006",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-075",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-086",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-008",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-085",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-087",
+        "qty": 3
+      },
+      {
+        "cardId": "ST01-011",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-117",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-124",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-016",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "hathaway-xi-penelope",
+    "name": "Hathaway's Flash: Ξ & Penelope",
+    "tagline": "Red / Blue • Minovsky aerial cost-reduction, AoE burn & Federation draw",
+    "colors": [
+      "Red",
+      "Blue"
+    ],
+    "featuredCardId": "ST08-001",
+    "entries": [
+      {
+        "cardId": "ST08-001",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-036",
+        "qty": 4
+      },
+      {
+        "cardId": "ST08-002",
+        "qty": 3
+      },
+      {
+        "cardId": "ST08-004",
+        "qty": 4
+      },
+      {
+        "cardId": "ST08-006",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-002",
+        "qty": 3
+      },
+      {
+        "cardId": "ST08-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-017",
+        "qty": 3
+      },
+      {
+        "cardId": "ST01-005",
+        "qty": 3
+      },
+      {
+        "cardId": "ST08-010",
+        "qty": 4
+      },
+      {
+        "cardId": "ST08-011",
+        "qty": 4
+      },
+      {
+        "cardId": "ST08-013",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-013",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 2
+      },
+      {
+        "cardId": "ST08-014",
+        "qty": 2
+      },
+      {
+        "cardId": "ST08-015",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "oyw-zeong-elmeth-kampfer",
+    "name": "One Year War: Zeong, Elmeth & Kämpfer",
+    "tagline": "Blue / Green • Classic UC 0079–0080 Psycommu tokens, ambush & Alex Repair",
+    "colors": [
+      "Blue",
+      "Green"
+    ],
+    "featuredCardId": "GD04-017",
+    "entries": [
+      {
+        "cardId": "GD04-017",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-020",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-023",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-017",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-030",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-006",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-001",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-005",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-089",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-090",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-085",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-011",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-099",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-125",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "double-zeta-neo-zeong",
+    "name": "Double Zeta Mega-Cannon",
+    "tagline": "Red / Green • Ramp into Lv9 ZZ Gundam board wipe & Neo Zeong barrage",
+    "colors": [
+      "Red",
+      "Green"
+    ],
+    "featuredCardId": "GD06-033",
+    "entries": [
+      {
+        "cardId": "GD06-033",
+        "qty": 3
+      },
+      {
+        "cardId": "GD04-033",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-035",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-046",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-018",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-001",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-003",
+        "qty": 3
+      },
+      {
+        "cardId": "ST02-002",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-008",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-088",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-084",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-010",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-110",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-107",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-125",
+        "qty": 2
+      },
+      {
+        "cardId": "ST03-015",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "zaft-le-creuset-red",
+    "name": "ZAFT Le Creuset: Providence & Duel",
+    "tagline": "Mono-Red • Pure ZAFT 5-AP synergy, Buster untap Support & DRAGOON burn",
+    "colors": [
+      "Red"
+    ],
+    "featuredCardId": "GD03-033",
+    "entries": [
+      {
+        "cardId": "GD03-033",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-045",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-046",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-049",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-054",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-055",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-006",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-005",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-091",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-094",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-095",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-113",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-013",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-127",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "gjallarhorn-bael-kimaris",
+    "name": "Gjallarhorn: Gundam Bael & Kimaris",
+    "tagline": "Red / White • High-Maneuver Bael recursion, Vidar sniping & Graze walls",
+    "colors": [
+      "Red",
+      "White"
+    ],
+    "featuredCardId": "GD06-034",
+    "entries": [
+      {
+        "cardId": "GD06-034",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-038",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-036",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-043",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-070",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-082",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-007",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-008",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-008",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-089",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-090",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-012",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-013",
+        "qty": 3
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-126",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "gundam-age-generations",
+    "name": "Gundam AGE Generations",
+    "tagline": "Green / Purple • Asuno EX-Resource ramp to Lv7+ & Vagan High-Maneuver",
+    "colors": [
+      "Green",
+      "Purple"
+    ],
+    "featuredCardId": "GD03-019",
+    "entries": [
+      {
+        "cardId": "GD03-019",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-021",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-021",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-023",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-027",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-054",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-059",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-004",
+        "qty": 3
+      },
+      {
+        "cardId": "ST03-007",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-088",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-088",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-094",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-103",
+        "qty": 3
+      },
+      {
+        "cardId": "ST09-009",
+        "qty": 2
+      },
+      {
+        "cardId": "GD02-124",
         "qty": 3
       }
     ]

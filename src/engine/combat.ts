@@ -195,6 +195,7 @@ export function deployUnitToken(
     tempKeywordsTurn: [],
     tempKeywordsBattle: [],
     damageReductionNextTurn: 0,
+    cantPairPilot: tokenId === 'T-WIRE-ARM',
     drawOnDestroyThisTurn: false,
   };
   p.units.push(unit);
@@ -280,6 +281,36 @@ export function dealDamageToUnit(
   let dmg = rawAmount;
   const isEnemySource = ctx.sourceSeat !== targetSeat;
 
+  // GD06-018 Elpeo Ple's Qubeley Mk-II: Redirect battle damage to chosen friendly (Neo Zeon) Unit/Base!
+  if (ctx.isBattle && u.redirectBattleDmgTo) {
+    const redir = u.redirectBattleDmgTo;
+    u.redirectBattleDmgTo = null;
+    if (redir.kind === 'unit' && p.units.some(x => x.uid === redir.uid)) {
+      return dealDamageToUnit(state, targetSeat, redir.uid, dmg, ctx);
+    }
+    if (redir.kind === 'base' && p.base) {
+      dealDamageToShieldArea(state, targetSeat, dmg, {
+        isBattle: false,
+        sourceSeat: ctx.sourceSeat,
+        sourceUnitUid: ctx.sourceUnitUid,
+        via: 'GD06-018',
+      });
+      return { dealt: 0, destroyed: false };
+    }
+  }
+
+  // GD06-033 ZZ Gundam: When your (AEUG) cards deal damage to enemy Units, increase damage dealt by 1.
+  if (isEnemySource) {
+    const srcCardId = ctx.sourceCardId ?? (ctx.via && CARDS[ctx.via] ? ctx.via : undefined);
+    const srcIsAeug =
+      (ctx.sourceTraits && ctx.sourceTraits.includes('AEUG')) ||
+      (srcCardId ? CARDS[srcCardId]?.traits.includes('AEUG') : false);
+    if (srcIsAeug) {
+      const zzCount = state.players[ctx.sourceSeat].units.filter(x => x.cardId === 'GD06-033').length;
+      dmg += zzCount;
+    }
+  }
+
   // ST07-012 Allelujah Haptism: During your turn, while you have a (CB) Link Unit in play,
   // this Unit can't receive battle damage from enemy Units with 3 or less AP.
   if (
@@ -291,6 +322,30 @@ export function dealDamageToUnit(
     p.units.some(x => unitHasTrait(x, 'CB') && isUnitLinked(x))
   ) {
     dmg = 0;
+  }
+
+  // GD01-091 Chang Wufei: During your turn, while this Unit has <Breach>, can't receive battle dmg from enemy Units AP<=3.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    state.activeSeat === targetSeat &&
+    u.pilot?.cardId === 'GD01-091' &&
+    stats.keywords.breach > 0 &&
+    (ctx.sourceAp ?? 99) <= 3
+  ) {
+    dmg = 0;
+  }
+
+  // GD05-021 Gundam AGE-2 Double Bullet: 【Once per Turn】When receiving enemy damage while (Earth Federation) Pilot in play, reduce by 2.
+  if (
+    dmg > 0 &&
+    isEnemySource &&
+    u.cardId === 'GD05-021' &&
+    !u.usedAbilitiesThisTurn.includes('GD05-021-reduce') &&
+    p.units.some(x => x.pilot && CARDS[x.pilot.cardId]?.traits.includes('Earth Federation'))
+  ) {
+    u.usedAbilitiesThisTurn.push('GD05-021-reduce');
+    dmg = Math.max(0, dmg - 2);
   }
 
   // GD04-098 Riddhe Marcenas (White): 【During Link】When this Unit receives effect damage from an enemy, reduce it by 2.
@@ -326,6 +381,13 @@ export function dealDamageToUnit(
     const red = Math.min(dmg, u.damageReductionNextTurn);
     dmg -= red;
     u.damageReductionNextTurn = 0;
+  }
+  // GD05-018 Calibarn (turn dmg reduction) & GD05-022 Schwarzette (battle dmg reduction)
+  if (dmg > 0 && isEnemySource && (u.damageReductionTurn ?? 0) > 0) {
+    dmg = Math.max(0, dmg - (u.damageReductionTurn ?? 0));
+  }
+  if (dmg > 0 && isEnemySource && (u.damageReductionBattle ?? 0) > 0) {
+    dmg = Math.max(0, dmg - (u.damageReductionBattle ?? 0));
   }
 
   const viaDef = ctx.via && CARDS[ctx.via] ? CARDS[ctx.via] : null;
@@ -370,7 +432,7 @@ export function dealDamageToUnit(
     }
   );
 
-  // GD05-050 Gundam Exia Repair: When this Unit deals battle damage to an enemy Unit Lv<=4 with no paired Pilot, destroy it.
+  // GD05-050 Gundam Exia Repair & GD04-054 Gundam Virtue (Trans-Am): battle-damage instant destroy!
   let forceDestroy = false;
   if (ctx.isBattle && isEnemySource) {
     const srcCardId =
@@ -378,6 +440,23 @@ export function dealDamageToUnit(
       (ctx.sourceUnitUid ? state.players[ctx.sourceSeat].units.find(x => x.uid === ctx.sourceUnitUid)?.cardId : undefined);
     if (srcCardId === 'GD05-050' && stats.level <= 4 && !u.pilot) {
       forceDestroy = true;
+    }
+    if (srcCardId === 'GD04-054') {
+      forceDestroy = true;
+    }
+  }
+
+  // GD04-018 Gundam Pharact: 【Once per Turn】During your turn, when another (Academy) Unit receives enemy damage, place 1 EX Resource.
+  if (isEnemySource && state.activeSeat === targetSeat && stats.traits.includes('Academy')) {
+    for (const ally of p.units) {
+      if (
+        ally.uid !== u.uid &&
+        ally.cardId === 'GD04-018' &&
+        !ally.usedAbilitiesThisTurn.includes('GD04-018-ex')
+      ) {
+        ally.usedAbilitiesThisTurn.push('GD04-018-ex');
+        pushTrigger(state, targetSeat, 'GD04_018_PLACE_EX', {});
+      }
     }
   }
 
@@ -607,6 +686,16 @@ export function dealDamageToShieldArea(
       `${bMeta.name} took ${amount} damage (${Math.max(0, bMeta.hp - target.base.damage)}/${bMeta.hp} HP left).`,
       { cardId: target.base.cardId, targetCardId: target.base.cardId, targetSeat, targetZone: 'base', amount, via: opts.via }
     );
+    // GD06-125 Argama (Red): 【Once per Turn】When this Base receives battle damage while rested (AEUG) Unit in play, deal 1 dmg to 1 enemy Unit.
+    if (
+      opts.isBattle &&
+      target.base.cardId === 'GD06-125' &&
+      !target.base.usedAbilitiesThisTurn.includes('GD06-125-retaliate') &&
+      target.units.some(u => u.rested && unitHasTrait(u, 'AEUG'))
+    ) {
+      target.base.usedAbilitiesThisTurn.push('GD06-125-retaliate');
+      pushTrigger(state, targetSeat, 'GD06_125_RETALIATE', {});
+    }
     if (target.base.damage >= bMeta.hp) {
       destroyBase(state, targetSeat, opts.isBattle ? 'battle' : 'effect');
       queueShieldCardDestroyedTriggers(state, opts.sourceSeat, sourceSnap, liveSourceUnit, opts.isBattle);
@@ -703,5 +792,18 @@ function queueShieldCardDestroyedTriggers(
         recoverUnitHp(state, sourceSeat, u.uid, 2);
       }
     }
+  }
+
+  // GD03-049 Gundam Exia (Trans-Am): When destroying enemy shield area card with battle dmg & >=10 (CB) cards in trash, destroy lowest-HP enemy Unit!
+  if (isBattle && sourceSnap.cardId === 'GD03-049') {
+    const cbCount = p.trash.filter(c => CARDS[c.cardId]?.traits.includes('CB')).length;
+    if (cbCount >= 10) {
+      pushTrigger(state, sourceSeat, 'GD03_049_SHIELD_KILL', {});
+    }
+  }
+
+  // GD06-089 McGillis Fareed (Red): 【During Link】When destroying enemy shield area card with battle dmg, 1 (Gjallarhorn) Unit may attack active Lv<=5 enemy Unit this turn!
+  if (isBattle && sourceSnap.pilotCardId === 'GD06-089' && liveSourceUnit && isUnitLinked(liveSourceUnit)) {
+    pushTrigger(state, sourceSeat, 'GD06_089_ACTIVE_UNLOCK', {});
   }
 }

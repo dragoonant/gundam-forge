@@ -42,6 +42,10 @@ export interface UnitInPlay {
   tempKeywordsTurn: KeywordSpec[];
   tempKeywordsBattle: KeywordSpec[];
   damageReductionNextTurn: number;
+  damageReductionTurn?: number;
+  damageReductionBattle?: number;
+  redirectBattleDmgTo?: { kind: 'unit'; uid: string } | { kind: 'base' } | null;
+  cantPairPilot?: boolean;
   drawOnDestroyThisTurn: boolean;
   unitModeOverride?: { ap: number; hp: number } | null;
 }
@@ -50,6 +54,7 @@ export interface ActiveAttackRule {
   maxTargetLv?: number;
   maxTargetAp?: number;
   anyActive?: boolean;
+  damagedOnly?: boolean;
 }
 
 export interface BaseInPlay {
@@ -85,6 +90,7 @@ export interface PlayerState {
   // Turn-scoped tracking
   drewWithEffectThisTurn: boolean;
   activatedSpecialMoveThisTurn: boolean;
+  penelopeRestOnKillThisTurn?: boolean;
   usedGlobalOncePerTurn: string[];
 }
 

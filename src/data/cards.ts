@@ -134,6 +134,38 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【During Link】【Destroyed】Return this Unit's paired Pilot to its owner's hand. Then, discard 1."
   },
+  "GD01-012": {
+    "id": "GD01-012",
+    "name": "Zechs' Leo",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "OZ"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "OZ"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【When Paired】Choose 1 enemy Unit with 3 or less HP. Rest it."
+  },
   "GD01-017": {
     "id": "GD01-017",
     "name": "Stark Jegan",
@@ -193,6 +225,39 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "Standard combat unit with no additional ability."
+  },
+  "GD01-023": {
+    "id": "GD01-023",
+    "name": "Char's Gelgoog",
+    "setCode": "GD01",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 4,
+    "cost": 4,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Zeon"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Char Aznable"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Activate",
+      "Main"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "【Activate･Main】Discard 1 (Zeon)/(Neo Zeon) Unit card：If a Pilot is not paired with this Unit, choose 1 (Newtype) Pilot card that is Lv.3 or lower from your trash. Pair it with this Unit."
   },
   "GD01-024": {
     "id": "GD01-024",
@@ -297,6 +362,35 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "<Breach 4> 【Attack】Choose 1 enemy Unit with <Blocker> that is Lv.3 or lower. Destroy it."
   },
+  "GD01-030": {
+    "id": "GD01-030",
+    "name": "Rick Dom",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Zeon"
+    ],
+    "linkReqs": [],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 2
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "<Breach 2>"
+  },
   "GD01-033": {
     "id": "GD01-033",
     "name": "Gundam Deathscythe",
@@ -362,6 +456,172 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【When Paired･(Cyber-Newtype)/(Newtype) Pilot】Choose 1 to 2 enemy Units. Deal 1 damage to them."
+  },
+  "GD01-045": {
+    "id": "GD01-045",
+    "name": "Duel Gundam (Assault Shroud)",
+    "setCode": "GD01",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Yzak Jule"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【When Paired】Look at the top 3 cards of your deck. You may deploy 1 (ZAFT) Unit card that is Lv.4 or lower among them. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD01-046": {
+    "id": "GD01-046",
+    "name": "Buster Gundam",
+    "setCode": "GD01",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 4,
+    "cost": 2,
+    "ap": 1,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Dearka Elthman"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Support",
+        "amount": 3
+      }
+    ],
+    "timings": [
+      "Activate",
+      "Main",
+      "During Pair",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Activate･Main】<Support 3> 【During Pair･(Coordinator) Pilot】【Once per Turn】When you use this Unit's <Support> to increase a (ZAFT) Unit's AP, set this Unit as active."
+  },
+  "GD01-049": {
+    "id": "GD01-049",
+    "name": "Blitz Gundam",
+    "setCode": "GD01",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Nicol Amarfi"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Deploy】Choose 1 of your (ZAFT) Units with 5 or more AP. It gains <First Strike> during this turn."
+  },
+  "GD01-054": {
+    "id": "GD01-054",
+    "name": "Duel Gundam",
+    "setCode": "GD01",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "ZAFT"
+      }
+    ],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "While this Unit has 5 or more AP, it gains <Breach 3>."
+  },
+  "GD01-055": {
+    "id": "GD01-055",
+    "name": "BuCUE",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 3,
+    "cost": 2,
+    "ap": 2,
+    "hp": 3,
+    "zone": [
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [],
+    "keywords": [
+      {
+        "name": "Support",
+        "amount": 2
+      }
+    ],
+    "timings": [
+      "Activate",
+      "Main"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Activate･Main】<Support 2>"
   },
   "GD01-065": {
     "id": "GD01-065",
@@ -466,6 +726,67 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
     "summary": "【When Paired】Choose 1 Command card that is Lv.5 or lower from your trash. Add it to your hand."
   },
+  "GD01-075": {
+    "id": "GD01-075",
+    "name": "Darilbalde",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "White",
+    "level": 3,
+    "cost": 2,
+    "ap": 4,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Academy"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Deploy】Choose 1 enemy Unit with 1 HP. Return it to its owner's hand."
+  },
+  "GD01-086": {
+    "id": "GD01-086",
+    "name": "Gundam Lfrith",
+    "setCode": "GD01",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "White",
+    "level": 3,
+    "cost": 2,
+    "ap": 2,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vanadis Institute"
+    ],
+    "linkReqs": [],
+    "keywords": [
+      {
+        "name": "Blocker"
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "<Blocker>"
+  },
   "GD01-088": {
     "id": "GD01-088",
     "name": "Banagher Links",
@@ -547,6 +868,32 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "【Burst】Add this card to your hand. 【During Link】This Unit's AP can't be reduced by enemy effects."
   },
+  "GD01-091": {
+    "id": "GD01-091",
+    "name": "Chang Wufei",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Operation Meteor"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【Burst】Add this card to your hand. During your turn, while this Unit has <Breach>, it can't receive battle damage from enemy Units with 3 or less AP."
+  },
   "GD01-093": {
     "id": "GD01-093",
     "name": "Marida Cruz",
@@ -575,6 +922,62 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【Burst】Add this card to your hand. 【During Link】【Attack】Choose 1 enemy Unit whose Lv. is equal to or lower than this Unit. Deal 1 damage to it."
+  },
+  "GD01-094": {
+    "id": "GD01-094",
+    "name": "Yzak Jule",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "ZAFT",
+      "Coordinator"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Burst】Add this card to your hand. 【Once per Turn】 When an enemy Link Unit is destroyed with damage while this Unit is attacking, draw 1."
+  },
+  "GD01-095": {
+    "id": "GD01-095",
+    "name": "Dearka Elthman",
+    "setCode": "GD01",
+    "rarity": "C",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "ZAFT",
+      "Coordinator"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Burst】Add this card to your hand. 【When Linked】Discard 1. If you do, draw 1."
   },
   "GD01-096": {
     "id": "GD01-096",
@@ -652,6 +1055,85 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【Main】Draw 2."
   },
+  "GD01-107": {
+    "id": "GD01-107",
+    "name": "First Contact",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "COMMAND",
+    "color": "Green",
+    "level": 3,
+    "cost": 3,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Main"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【Burst】Place 1 EX Resource. 【Main】Place 1 rested Resource."
+  },
+  "GD01-113": {
+    "id": "GD01-113",
+    "name": "The Desert Tiger",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "COMMAND",
+    "color": "Red",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "ZAFT",
+      "Coordinator"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Main",
+      "Action"
+    ],
+    "commandPilotName": "Andrew Waldfeld",
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Main】/【Action】Choose 1 friendly (ZAFT) Unit. It gets AP+3 during this turn. 【Pilot】[Andrew Waldfeld]"
+  },
+  "GD01-117": {
+    "id": "GD01-117",
+    "name": "The Witch and the Bride",
+    "setCode": "GD01",
+    "rarity": "R",
+    "type": "COMMAND",
+    "color": "White",
+    "level": 5,
+    "cost": 2,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Main",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Burst】Activate this card's 【Main】. 【Main】/【Action】Choose 1 enemy Unit with 5 or less HP. Return it to its owner's hand."
+  },
   "GD01-123": {
     "id": "GD01-123",
     "name": "Nahel Argama",
@@ -681,6 +1163,35 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, choose 1 enemy Unit with 3 or less HP. Rest it."
   },
+  "GD01-125": {
+    "id": "GD01-125",
+    "name": "Zanzibar",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "BASE",
+    "color": "Green",
+    "level": 4,
+    "cost": 2,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Zeon",
+      "Warship"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, if it is your turn, you may deploy 1 (Zeon) Unit card that is Lv.4 or lower from your hand."
+  },
   "GD01-126": {
     "id": "GD01-126",
     "name": "Underground Desert Base",
@@ -708,6 +1219,36 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand."
+  },
+  "GD01-127": {
+    "id": "GD01-127",
+    "name": "Gamow",
+    "setCode": "GD01",
+    "rarity": "U",
+    "type": "BASE",
+    "color": "Red",
+    "level": 2,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "ZAFT",
+      "Warship"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy",
+      "Activate",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. 【Activate･Action】Rest this Base：Choose 1 friendly (ZAFT) Unit with 5 or more AP. It gains <Breach 3> during this battle."
   },
   "GD01-129": {
     "id": "GD01-129",
@@ -774,6 +1315,72 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "<Breach 3> 【During Pair･(Cyber-Newtype) Pilot】When one of your (Titans) Units destroys an enemy shield area card with damage, this Unit recovers 2 HP."
   },
+  "GD02-002": {
+    "id": "GD02-002",
+    "name": "Gundam Epyon",
+    "setCode": "GD02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 8,
+    "cost": 7,
+    "ap": 6,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "White Fang"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Zechs Merquise"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Link",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【During Link】【Once per Turn】During your turn, when one of your Units destroys an enemy Unit with battle damage, set this Unit as active."
+  },
+  "GD02-005": {
+    "id": "GD02-005",
+    "name": "Tallgeese",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "OZ"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "OZ"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Link",
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【During Link】【Attack】Choose 1 enemy Unit with 2 or less HP. Rest it."
+  },
   "GD02-007": {
     "id": "GD02-007",
     "name": "Psycho Gundam (MA Mode)",
@@ -808,6 +1415,140 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "<Repair 2>"
+  },
+  "GD02-020": {
+    "id": "GD02-020",
+    "name": "Elmeth",
+    "setCode": "GD02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 5,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Zeon"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Lalah Sune"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy",
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "【Deploy】Look at the top 5 cards of your deck. You may reveal 1 green (Zeon) Pilot card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck. 【During Link】 This Unit gets AP+2."
+  },
+  "GD02-021": {
+    "id": "GD02-021",
+    "name": "Gundam AGE-1 Normal",
+    "setCode": "GD02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 3,
+    "cost": 2,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Asuno Family"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Deploy】You may discard 1 green (Earth Federation) Unit card. If you do, place 1 EX Resource. Then, if you are Lv.7 or higher, draw 1."
+  },
+  "GD02-023": {
+    "id": "GD02-023",
+    "name": "Gundam AGE-1 Spallow",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Flit Asuno"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【During Link】While you are Lv.7 or higher, this Unit gains <First Strike>."
+  },
+  "GD02-027": {
+    "id": "GD02-027",
+    "name": "Gundam AGE-1 Titus",
+    "setCode": "GD02",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 7,
+    "cost": 4,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Flit Asuno"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 3
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "<Breach 3>"
   },
   "GD02-036": {
     "id": "GD02-036",
@@ -907,6 +1648,42 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "【When Paired】Choose 1 enemy Unit that is Lv.3 or lower. Deal 1 damage to it."
   },
+  "GD02-053": {
+    "id": "GD02-053",
+    "name": "Gundam X",
+    "setCode": "GD02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 7,
+    "cost": 5,
+    "ap": 6,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Garrod Ran"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Suppression"
+      }
+    ],
+    "timings": [
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "[Suppression] 【During Link】During your turn, while there are 7 or more cards in your trash, all your other (Vulture) Units get AP+2."
+  },
   "GD02-054": {
     "id": "GD02-054",
     "name": "Gundam Barbatos 1st Form",
@@ -977,6 +1754,192 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
     "summary": "<Blocker> 【Deploy】Choose 1 of your Units and 1 enemy Unit. Deal 1 damage to them."
   },
+  "GD02-056": {
+    "id": "GD02-056",
+    "name": "Gundam X",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Garrod Ran"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Pair",
+      "Destroyed"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "【During Pair･(Vulture) Pilot】【Destroyed】Choose 1 (Vulture) Unit card that is Lv.5 or higher from your trash. Add it to your hand."
+  },
+  "GD02-059": {
+    "id": "GD02-059",
+    "name": "Gundam Airmaster",
+    "setCode": "GD02",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 4,
+    "cost": 3,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Vulture"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Blocker"
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "<Blocker>"
+  },
+  "GD02-060": {
+    "id": "GD02-060",
+    "name": "Gundam Leopard",
+    "setCode": "GD02",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Roybea Loy"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "【Deploy】If there are 7 or more cards in your trash, choose 1 enemy Unit that is Lv.4 or lower. Rest it."
+  },
+  "GD02-065": {
+    "id": "GD02-065",
+    "name": "Jenice Custom",
+    "setCode": "GD02",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 1,
+    "cost": 1,
+    "ap": 1,
+    "hp": 2,
+    "zone": [
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "Standard combat unit with no additional ability."
+  },
+  "GD02-070": {
+    "id": "GD02-070",
+    "name": "Gundam Kimaris",
+    "setCode": "GD02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "White",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Gundam Frame"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Gaelio Bauduin"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "【Deploy】If there are 4 or more (Gjallarhorn) cards in your trash, draw 2. If you do, discard 2."
+  },
+  "GD02-082": {
+    "id": "GD02-082",
+    "name": "Gaelio's Schwalbe Graze",
+    "setCode": "GD02",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "White",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Gaelio Bauduin"
+      }
+    ],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "While you have another (Gjallarhorn) Unit in play, this Unit gains <Blocker>."
+  },
   "GD02-085": {
     "id": "GD02-085",
     "name": "Four Murasame",
@@ -1006,6 +1969,63 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "【Burst】Add this card to your hand. 【During Link】【Once per Turn】During your turn, when this Unit recovers HP, if you have 4 or less cards in your hand, draw 1."
   },
+  "GD02-088": {
+    "id": "GD02-088",
+    "name": "Flit Asuno",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Earth Federation",
+      "Asuno Family",
+      "X-Rounder"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Burst】Add this card to your hand. 【When Linked】Look at the top 3 cards of your deck. You may reveal 1 green (Earth Federation) Unit card/1 card with \"AGE Device\" in its card name among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD02-089": {
+    "id": "GD02-089",
+    "name": "Lalah Sune",
+    "setCode": "GD02",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Zeon",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】Choose 1 of your other (Zeon) Link Units. It gains <Breach 1> during this turn."
+  },
   "GD02-091": {
     "id": "GD02-091",
     "name": "Haman Karn",
@@ -1033,6 +2053,59 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "【Burst】Add this card to your hand. 【When Paired】If this Unit is red, choose 1 enemy Unit whose Lv. is equal to or lower than this Unit. Deal 1 damage to it."
+  },
+  "GD02-094": {
+    "id": "GD02-094",
+    "name": "Garrod Ran & Tiffa Adill",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Purple",
+    "level": 4,
+    "cost": 1,
+    "ap": 1,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Vulture",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】You may discard 1. If you do, look at the top 3 cards of your deck. You may reveal 1 (Vulture) Unit card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD02-103": {
+    "id": "GD02-103",
+    "name": "AGE Device",
+    "setCode": "GD02",
+    "rarity": "R",
+    "type": "COMMAND",
+    "color": "Green",
+    "level": 4,
+    "cost": 2,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Main"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Burst】Choose 1 (Asuno Family) Pilot card from your trash. Add it to your hand. 【Main】If you have an (AGE System) Unit in play, place 1 EX Resource."
   },
   "GD02-122": {
     "id": "GD02-122",
@@ -1119,6 +2192,47 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "After War Gundam X",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. 【Destroyed】Place the top 2 cards of your deck into your trash."
+  },
+  "GD03-001": {
+    "id": "GD03-001",
+    "name": "Gundam NT-1",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Christina Mackenzie"
+      },
+      {
+        "kind": "name",
+        "value": "Amuro Ray"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Repair",
+        "amount": 2
+      }
+    ],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 0080: War in the Pocket",
+    "summary": "<Repair 2> 【When Paired】Choose 1 rested enemy Unit. Deal 1 damage to it. When this effect destroys an enemy Unit, draw 1."
   },
   "GD03-002": {
     "id": "GD03-002",
@@ -1230,6 +2344,144 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "<Repair 3>"
   },
+  "GD03-017": {
+    "id": "GD03-017",
+    "name": "Kämpfer",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 4,
+    "cost": 3,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Zeon",
+      "Cyclops Team"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Mikhail Kaminsky"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 0080: War in the Pocket",
+    "summary": "【Burst】Choose 1 (Cyclops Team) Pilot card from your trash. Add it to your hand. 【When Paired･(Cyclops Team) Pilot】All your (Cyclops Team) Units may choose an active enemy Unit with 5 or less AP as their attack target during this turn."
+  },
+  "GD03-018": {
+    "id": "GD03-018",
+    "name": "Altron Gundam",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 8,
+    "cost": 6,
+    "ap": 5,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "G Team"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Chang Wufei"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 5
+      }
+    ],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "<Breach 5> 【Attack】Choose 1 enemy Unit with <Blocker>. Deal 5 damage to it."
+  },
+  "GD03-019": {
+    "id": "GD03-019",
+    "name": "Gundam AGE-2 Normal",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Asemu Asuno"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Pair",
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【During Pair】Enemy Units choose this rested Unit as their attack target if possible when attacking. 【When Linked】Place 1 EX Resource."
+  },
+  "GD03-033": {
+    "id": "GD03-033",
+    "name": "Providence Gundam",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 7,
+    "cost": 5,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Rau Le Creuset"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Pair",
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【During Pair･(ZAFT) Pilot】During your turn, all your (ZAFT) Units get AP+2. 【Attack】Choose 1 enemy Unit. Deal 1 damage to it for each 4 AP this Unit has."
+  },
   "GD03-034": {
     "id": "GD03-034",
     "name": "GQuuuuuuX (Omega Psycommu)",
@@ -1270,6 +2522,73 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam GQuuuuuuX",
     "summary": "<Suppression> 【Deploy】Choose 1 enemy Unit. Deal 3 damage to it."
   },
+  "GD03-036": {
+    "id": "GD03-036",
+    "name": "Ξ Gundam (Flight Form)",
+    "setCode": "GD03",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Mafty"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Hathaway Noa"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【When Linked】Deal 1 damage to all enemy Units."
+  },
+  "GD03-049": {
+    "id": "GD03-049",
+    "name": "Gundam Exia (Trans-Am)",
+    "setCode": "GD03",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 7,
+    "cost": 6,
+    "ap": 6,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Setsuna F. Seiei"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Suppression"
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 00",
+    "summary": "<Suppression> When this Unit destroys an enemy shield area card with battle damage, if there are 10 or more (CB) cards in your trash, choose 1 enemy Unit with the lowest HP. Destroy it."
+  },
   "GD03-050": {
     "id": "GD03-050",
     "name": "Gundam Barbatos Lupus",
@@ -1304,6 +2623,74 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
     "summary": "【Activate･Main】Choose 3 (Tekkadan)/(Teiwaz) Unit cards from your trash. Exile them from the game. If you do, choose 1 enemy Unit. Deal 2 damage to it."
   },
+  "GD03-054": {
+    "id": "GD03-054",
+    "name": "Zeydra",
+    "setCode": "GD03",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 6,
+    "cost": 5,
+    "ap": 4,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vagan"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Zeheart Galette"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "High-Maneuver"
+      }
+    ],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "<High-Maneuver> 【When Paired･(X-Rounder) Pilot】You may choose 4 (Vagan) cards from your trash. Exile them from the game. If you do, choose 1 enemy Unit that is Lv.4 or lower. Destroy it."
+  },
+  "GD03-059": {
+    "id": "GD03-059",
+    "name": "Zedas R",
+    "setCode": "GD03",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 4,
+    "cost": 3,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vagan"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "X-Rounder"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Attack】You may choose 1 (Vagan) card from your trash. Exile it from the game. If you do, choose 1 of your (Vagan) Units. It gets AP+2 during this turn."
+  },
   "GD03-084": {
     "id": "GD03-084",
     "name": "Paptimus Scirocco",
@@ -1333,6 +2720,143 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "【Burst】Add this card to your hand. 【When Linked】Choose 1 of your other Units. It gains <Repair 2> during this turn. Then, if it is a (Jupitris) Unit, draw 1."
   },
+  "GD03-085": {
+    "id": "GD03-085",
+    "name": "Christina Mackenzie",
+    "setCode": "GD03",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Blue",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 0080: War in the Pocket",
+    "summary": "【Burst】Add this card to your hand. When playing this card from your hand and pairing it with a Unit with \"Gundam NT-1\" in its card name, play this card as if it has 0 cost."
+  },
+  "GD03-088": {
+    "id": "GD03-088",
+    "name": "Asemu Asuno",
+    "setCode": "GD03",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Earth Federation",
+      "Asuno Family"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Burst】Add this card to your hand. 【During Link】If this is an (AGE System) Unit, it gets AP+1 and <Breach 1>."
+  },
+  "GD03-090": {
+    "id": "GD03-090",
+    "name": "Mikhail Kaminsky",
+    "setCode": "GD03",
+    "rarity": "C",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Zeon",
+      "Cyclops Team"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 0080: War in the Pocket",
+    "summary": "【Burst】Add this card to your hand. 【Attack】Choose 1 of your (Cyclops Team) Units. It gains <Breach 1> during this turn."
+  },
+  "GD03-091": {
+    "id": "GD03-091",
+    "name": "Rau Le Creuset",
+    "setCode": "GD03",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "ZAFT"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam SEED",
+    "summary": "【Burst】Add this card to your hand. 【When Linked】Choose 1 (ZAFT) Base card from your trash. Add it to your hand."
+  },
+  "GD03-094": {
+    "id": "GD03-094",
+    "name": "Zeheart Galette",
+    "setCode": "GD03",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Purple",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Vagan",
+      "X-Rounder"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】Place the top 2 cards of your deck into your trash. If you placed a (Vagan) card with this effect, choose 1 enemy Unit. It gets AP-2 during this turn."
+  },
   "GD03-123": {
     "id": "GD03-123",
     "name": "Jupitris",
@@ -1361,6 +2885,278 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Z Gundam",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, if a friendly (Jupitris) Unit is in play, choose 1 enemy Unit that is Lv.3 or lower. Rest it."
+  },
+  "GD04-002": {
+    "id": "GD04-002",
+    "name": "Penelope (Flight Form)",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 6,
+    "cost": 5,
+    "ap": 3,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Lane Aim"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway\"s Flash",
+    "summary": "During your turn, all your (Earth Federation) Units get AP+1. 【Deploy】During this turn, when one of your (Earth Federation) Units destroys an enemy Unit with battle damage, choose 1 enemy Unit with 5 or less HP. Rest it."
+  },
+  "GD04-003": {
+    "id": "GD04-003",
+    "name": "Victory Gundam",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "League Militaire",
+      "Victory Type"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "League Militaire"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit V Gundam",
+    "summary": "【Attack】If you have 3 or more (League Militaire) Units in play, draw 1."
+  },
+  "GD04-017": {
+    "id": "GD04-017",
+    "name": "Zeong",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 5,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Zeon"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Char Aznable"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Paired",
+      "Destroyed"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam",
+    "summary": "【When Paired･(Newtype) Pilot】Deploy 2 [Wire-Guided Arm]((Zeon)･AP2･HP1・This Unit can't be paired with a Pilot) Unit tokens. 【Destroyed】Deploy 1 rested [Zeong (Head)]((Zeon)･AP3･HP1) Unit token."
+  },
+  "GD04-018": {
+    "id": "GD04-018",
+    "name": "Gundam Pharact",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 4,
+    "ap": 5,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Elan Ceres"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 5
+      }
+    ],
+    "timings": [
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "<Breach 5> 【Once per Turn】During your turn, when one of your other (Academy) Units receives damage from an enemy, place 1 EX Resource."
+  },
+  "GD04-019": {
+    "id": "GD04-019",
+    "name": "GN Armor Type-D (Trans-Am)",
+    "setCode": "GD04",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 5,
+    "ap": 4,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Lockon Stratos"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 3
+      }
+    ],
+    "timings": [
+      "Destroyed"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 00",
+    "summary": "<Breach 3> 【Destroyed】Look at the top 3 cards of your deck. You may reveal 1 (CB) Unit card that is Lv.5 or lower among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD04-024": {
+    "id": "GD04-024",
+    "name": "Gundam Aerial Rebuild",
+    "setCode": "GD04",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 7,
+    "cost": 5,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Suletta Mercury"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Deploy】Look at the top 3 cards of your deck. You may reveal 1 (Academy) Unit card/Command card among them and add it to your hand. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD04-033": {
+    "id": "GD04-033",
+    "name": "Neo Zeong",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 9,
+    "cost": 8,
+    "ap": 6,
+    "hp": 7,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Neo Zeon"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Full Frontal"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Unicorn",
+    "summary": "When this Unit or one of your (Neo Zeon) Units is deployed, choose 1 enemy Unit. Deal 3 damage to it. 【During Link】All your Units gain (Neo Zeon)."
+  },
+  "GD04-049": {
+    "id": "GD04-049",
+    "name": "Gundam DX",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 8,
+    "cost": 7,
+    "ap": 6,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Vulture"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Garrod Ran"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Suppression"
+      }
+    ],
+    "timings": [
+      "During Pair",
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "<Suppression> 【During Pair】【Attack】If you are attacking the enemy player, you may choose 7 (Vulture) cards from your trash. Exile them from the game. If you do, choose 1 enemy Unit/Base that is Lv.8 or lower. Destroy it."
   },
   "GD04-050": {
     "id": "GD04-050",
@@ -1399,6 +3195,37 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam SEED DESTINY",
     "summary": "<High-Maneuver> 【During Pair】【Attack】You may choose 1 (Minerva Squad) Unit card from your trash. Pay its cost to deploy it."
+  },
+  "GD04-054": {
+    "id": "GD04-054",
+    "name": "Gundam Virtue (Trans-Am)",
+    "setCode": "GD04",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Purple",
+    "level": 7,
+    "cost": 5,
+    "ap": 2,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "CB",
+      "GN Drive"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Tieria Erde"
+      }
+    ],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam 00",
+    "summary": "When this Unit deals battle damage to an enemy Unit, destroy that enemy Unit."
   },
   "GD04-056": {
     "id": "GD04-056",
@@ -1509,6 +3336,40 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "<Suppression> When you activate a Command's 【Main】/【Action】 effect, choose 1 enemy Unit. It gets AP-2 during this turn."
   },
+  "GD04-067": {
+    "id": "GD04-067",
+    "name": "∀ Gundam",
+    "setCode": "GD04",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "White",
+    "level": 5,
+    "cost": 3,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Militia"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Loran Cehack"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Activate･Main】【Once per Turn】①：Choose 1 Unit card with <Repair>/<Breach>/<First Strike>/<Support>/<High-Maneuver>/<Suppression>/<Blocker> from any player's trash. During this turn, this Unit gets AP+1 and all <Repair>/<Breach>/<First Strike>/<Support>/<High-Maneuver>/<Suppression>/<Blocker> on that Unit card."
+  },
   "GD04-072": {
     "id": "GD04-072",
     "name": "Unicorn Gundam 02 Banshee Norn (Unicorn Mode)",
@@ -1541,6 +3402,154 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【When Linked】Choose 1 enemy Unit with 3 or less HP. Return it to its owner's hand."
   },
+  "GD04-073": {
+    "id": "GD04-073",
+    "name": "∀ Gundam",
+    "setCode": "GD04",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "White",
+    "level": 4,
+    "cost": 2,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Militia"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Militia"
+      },
+      {
+        "kind": "trait",
+        "value": "Moonrace"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Activate･Main】【Once per Turn】①：This Unit gets AP+2 during this turn."
+  },
+  "GD04-077": {
+    "id": "GD04-077",
+    "name": "Flat (Militia)",
+    "setCode": "GD04",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "White",
+    "level": 3,
+    "cost": 2,
+    "ap": 2,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Militia"
+    ],
+    "linkReqs": [],
+    "keywords": [
+      {
+        "name": "Blocker"
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "<Blocker>"
+  },
+  "GD04-078": {
+    "id": "GD04-078",
+    "name": "Borjarnon",
+    "setCode": "GD04",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "White",
+    "level": 2,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Militia"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "Standard combat unit with no additional ability."
+  },
+  "GD04-081": {
+    "id": "GD04-081",
+    "name": "Üso Ewin",
+    "setCode": "GD04",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Blue",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "League Militaire",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit V Gundam",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】If this is a (League Militaire) Unit, deploy 1 [Parts]((League Militaire)･AP1･HP1･This Unit can't choose the enemy player as its attack target) Unit token."
+  },
+  "GD04-085": {
+    "id": "GD04-085",
+    "name": "Suletta Mercury",
+    "setCode": "GD04",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Burst】Add this card to your hand. 【During Link】【Once per Turn】When you play and activate an (Academy) Command card using an EX Resource, if you have no remaining EX Resources, place 1 rested EX Resource."
+  },
   "GD04-093": {
     "id": "GD04-093",
     "name": "Rey Za Burrel",
@@ -1569,6 +3578,34 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam SEED DESTINY",
     "summary": "【Burst】Add this card to your hand. 【When Linked】Choose 1 of your (ZAFT) Link Units. During this turn, reduce the next damage it receives by 2."
   },
+  "GD04-097": {
+    "id": "GD04-097",
+    "name": "Loran Cehack",
+    "setCode": "GD04",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "White",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Militia",
+      "Moonrace"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Burst】Add this card to your hand. 【When Linked】Choose 1 enemy Unit with 3 or less HP. Return it to its owner's hand."
+  },
   "GD04-098": {
     "id": "GD04-098",
     "name": "Riddhe Marcenas",
@@ -1596,6 +3633,102 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam Unicorn",
     "summary": "【Burst】Add this card to your hand. 【During Link】When this Unit receives effect damage from an enemy, reduce it by 2."
+  },
+  "GD04-124": {
+    "id": "GD04-124",
+    "name": "9th Tactical Testing Sector",
+    "setCode": "GD04",
+    "rarity": "C",
+    "type": "BASE",
+    "color": "Green",
+    "level": 3,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Academy",
+      "Stronghold"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. When you place an EX Resource, choose 1 friendly (Academy) Unit. It gets AP+2 during this turn."
+  },
+  "GD04-127": {
+    "id": "GD04-127",
+    "name": "Freeden Ⅱ",
+    "setCode": "GD04",
+    "rarity": "U",
+    "type": "BASE",
+    "color": "Purple",
+    "level": 4,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Vulture",
+      "Warship"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "After War Gundam X",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, if there are 7 or more (Vulture) cards in your trash, choose 1 enemy Unit with 2 or less AP. Destroy it."
+  },
+  "GD05-001": {
+    "id": "GD05-001",
+    "name": "V2 Gundam",
+    "setCode": "GD05",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 6,
+    "cost": 4,
+    "ap": 4,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "League Militaire",
+      "Victory Type"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Üso Ewin"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Repair",
+        "amount": 2
+      }
+    ],
+    "timings": [
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit V Gundam",
+    "summary": "<Repair 2> 【Activate･Main】【Once per Turn】Rest 2 of your Units：Set this Unit as active."
   },
   "GD05-002": {
     "id": "GD05-002",
@@ -1703,6 +3836,38 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam: Char's Counterattack",
     "summary": "<Breach 5> 【When Paired】You may choose 3 (Londo Bell) cards from your trash. Exile them from the game. If you do, choose 1 enemy Unit. Begin a battle between this Unit and it and only perform the damage step."
   },
+  "GD05-018": {
+    "id": "GD05-018",
+    "name": "Gundam Calibarn",
+    "setCode": "GD05",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 8,
+    "cost": 7,
+    "ap": 7,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Suletta Mercury"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "When one of your EX Resources is exiled from the game, you may choose 1 of your Units. During this turn, when it receives enemy damage, reduce it by 3. 【Deploy】Place 3 EX Resources."
+  },
   "GD05-019": {
     "id": "GD05-019",
     "name": "Re-GZ",
@@ -1774,6 +3939,79 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam: Char's Counterattack",
     "summary": "【During Pair】This Unit gains <Breach 3>. 【Deploy】If there are 2 or more (Londo Bell) cards in your trash, place 1 EX Resource."
   },
+  "GD05-021": {
+    "id": "GD05-021",
+    "name": "Gundam AGE-2 Double Bullet",
+    "setCode": "GD05",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 5,
+    "ap": 4,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "AGE System"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Asemu Asuno"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Activate",
+      "Action",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam AGE",
+    "summary": "【Activate･Action】【Once per Turn】①：This Unit gets AP+4 during this battle. 【Once per Turn】When this Unit receives enemy damage, if you have an (Earth Federation) Pilot in play, reduce it by 2."
+  },
+  "GD05-022": {
+    "id": "GD05-022",
+    "name": "Gundam Schwarzette",
+    "setCode": "GD05",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 6,
+    "cost": 5,
+    "ap": 5,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Academy"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 3
+      }
+    ],
+    "timings": [
+      "Activate",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "<Breach 3> 【Activate･Action】Exile 2 Command cards in your trash from the game：During this battle, when this Unit receives enemy damage, reduce it by 2."
+  },
   "GD05-023": {
     "id": "GD05-023",
     "name": "Re-GZ BWS",
@@ -1836,6 +4074,36 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam: Char's Counterattack",
     "summary": "Standard combat unit with no additional ability."
+  },
+  "GD05-030": {
+    "id": "GD05-030",
+    "name": "Michaelis",
+    "setCode": "GD05",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 4,
+    "cost": 3,
+    "ap": 3,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Shaddiq Zenelli"
+      }
+    ],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "On the turn this Unit is deployed, it may choose a rested enemy Unit as its attack target and attack it."
   },
   "GD05-033": {
     "id": "GD05-033",
@@ -2433,6 +4701,32 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam: Char's Counterattack",
     "summary": "【Burst】Add this card to your hand. During your turn, when this Unit destroys an enemy Unit with battle damage, this Unit recovers 2 HP."
   },
+  "GD05-087": {
+    "id": "GD05-087",
+    "name": "Lauda Neill",
+    "setCode": "GD05",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 3,
+    "cost": 1,
+    "ap": 1,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Academy"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam the Witch from Mercury",
+    "summary": "【Burst】Add this card to your hand. While this Unit is (Academy), it gains <High-Maneuver>."
+  },
   "GD05-089": {
     "id": "GD05-089",
     "name": "Master Asia",
@@ -2640,6 +4934,342 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam SEED DESTINY",
     "summary": "【Once per Turn】During your turn, when this Unit destroys an enemy card with battle damage, choose 1 of your (Orb) Units. It recovers 3 HP. 【Deploy】You may choose 3 Unit cards from your trash. Exile them from the game. If you do, choose 1 active enemy Unit. Return it to its owner's hand."
+  },
+  "GD06-018": {
+    "id": "GD06-018",
+    "name": "Elpeo Ple's Qubeley Mk-Ⅱ",
+    "setCode": "GD06",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 3,
+    "cost": 2,
+    "ap": 3,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Neo Zeon"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Elpeo Ple"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 1
+      }
+    ],
+    "timings": [
+      "During Pair",
+      "Activate",
+      "Action",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "<Breach 1> 【During Pair】【Activate･Action】【Once per Turn】Choose 1 of your (Neo Zeon)/(Long-Range Weapon) Units or 1 of your (Neo Zeon) Bases. During this battle, battle damage this Unit would receive is dealt to that Unit/Base instead."
+  },
+  "GD06-019": {
+    "id": "GD06-019",
+    "name": "Turn X",
+    "setCode": "GD06",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 8,
+    "cost": 7,
+    "ap": 5,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Ghingnham Fleet"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Gym Ghingnham"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "Enemy Units choose one of your rested Unit tokens as their attack target if possible when attacking. 【Attack】If you have no (Ghingnham Fleet) Unit tokens in play, deploy 1 rested [Turn X (Arms)]((Ghingnham Fleet) (Long-Range Weapon)･AP2･HP3) Unit token and 1 rested [Turn X (Legs)]((Ghingnham Fleet) (Long-Range Weapon)･AP3･HP2) Unit token."
+  },
+  "GD06-031": {
+    "id": "GD06-031",
+    "name": "Zssan",
+    "setCode": "GD06",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Green",
+    "level": 2,
+    "cost": 2,
+    "ap": 3,
+    "hp": 2,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Ghingnham Fleet"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "Standard combat unit with no additional ability."
+  },
+  "GD06-033": {
+    "id": "GD06-033",
+    "name": "ZZ Gundam",
+    "setCode": "GD06",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 9,
+    "cost": 8,
+    "ap": 7,
+    "hp": 7,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "AEUG",
+      "Gundam Team"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Judau Ashta"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "When your (AEUG) cards deal damage to enemy Units, increase the damage dealt by 1. 【Deploy】Deal 2 damage to all enemy Units."
+  },
+  "GD06-034": {
+    "id": "GD06-034",
+    "name": "Gundam Bael",
+    "setCode": "GD06",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 7,
+    "cost": 6,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Gundam Frame"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "McGillis Fareed"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "High-Maneuver"
+      }
+    ],
+    "timings": [
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "<High-Maneuver> 【Deploy】If there are 4 or more (Gjallarhorn) cards in your trash, look at the top 4 cards of your deck. You may deploy 1 (Gjallarhorn)/(Tekkadan) Unit card that is Lv.6 or lower among them. Return the remaining cards randomly to the bottom of your deck."
+  },
+  "GD06-035": {
+    "id": "GD06-035",
+    "name": "Zeta Gundam",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "AEUG",
+      "Gundam Team"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "AEUG"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Once per Turn】During your turn, when this Unit destroys an enemy Unit with battle damage, choose 1 enemy Unit with 3 or less AP. Deal 2 damage to it."
+  },
+  "GD06-036": {
+    "id": "GD06-036",
+    "name": "Gundam Vidar",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 4,
+    "cost": 2,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Gundam Frame"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Gaelio Bauduin"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Linked"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "【When Linked】Choose 1 enemy Unit. Deal 1 damage to it."
+  },
+  "GD06-038": {
+    "id": "GD06-038",
+    "name": "Gundam Kimaris Vidar",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 7,
+    "cost": 6,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Gundam Frame"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Gaelio Bauduin"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Breach",
+        "amount": 3
+      }
+    ],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "<Breach 3> 【When Paired】Choose 1 enemy Unit with the highest Lv. Deal 3 damage to it."
+  },
+  "GD06-043": {
+    "id": "GD06-043",
+    "name": "Julieta's Reginlaze",
+    "setCode": "GD06",
+    "rarity": "U",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 4,
+    "cost": 3,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Gjallarhorn"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Gjallarhorn"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "【During Link】During your turn, all other (Gjallarhorn) Units get AP+1."
+  },
+  "GD06-046": {
+    "id": "GD06-046",
+    "name": "Hyaku-Shiki",
+    "setCode": "GD06",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 4,
+    "cost": 3,
+    "ap": 4,
+    "hp": 3,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "AEUG",
+      "Gundam Team"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Gundam Team"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Attack】Choose 1 of your other (Gundam Team) Units. It gets AP+2 during this turn."
   },
   "GD06-049": {
     "id": "GD06-049",
@@ -2931,6 +5561,44 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Wing: Endless Waltz",
     "summary": "<Blocker> While an enemy Unit that is Lv.5 or higher is in play, this Unit gets AP+3."
   },
+  "GD06-065": {
+    "id": "GD06-065",
+    "name": "SUMO Gold Type",
+    "setCode": "GD06",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "White",
+    "level": 6,
+    "cost": 4,
+    "ap": 4,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Dianna Counter"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Harry Ord"
+      }
+    ],
+    "keywords": [
+      {
+        "name": "Blocker"
+      }
+    ],
+    "timings": [
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "<Blocker> 【Activate･Main】【Once per Turn】④：Set all your (Dianna Counter)/(Militia) Units with<Blocker> as active. They can't attack during this turn."
+  },
   "GD06-082": {
     "id": "GD06-082",
     "name": "Athrun Zala",
@@ -2959,6 +5627,148 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam SEED DESTINY",
     "summary": "【Burst】Add this card to your hand. 【When Paired】Choose 1 rested enemy Unit. Deal 1 damage to it."
   },
+  "GD06-084": {
+    "id": "GD06-084",
+    "name": "Elpeo Ple",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 3,
+    "cost": 1,
+    "ap": 2,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Neo Zeon",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】During this turn, this Unit gains the same number of<Breach 1> as the number of (Neo Zeon)/(Long-Range Weapon) Units you have in play."
+  },
+  "GD06-085": {
+    "id": "GD06-085",
+    "name": "Gym Ghingnham",
+    "setCode": "GD06",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Green",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Ghingnham Fleet",
+      "Moonrace"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Burst】Add this card to your hand. 【During Link】All your (Ghingnham Fleet) Units get AP+1 during your opponent's turn."
+  },
+  "GD06-088": {
+    "id": "GD06-088",
+    "name": "Judau Ashta",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "AEUG",
+      "Gundam Team",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link",
+      "Destroyed"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Burst】Add this card to your hand. 【During Link】【Destroyed】Choose 1 (Gundam Team) Unit card that is Lv.2 or lower from your trash. Add it to your hand."
+  },
+  "GD06-089": {
+    "id": "GD06-089",
+    "name": "McGillis Fareed",
+    "setCode": "GD06",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 4,
+    "cost": 1,
+    "ap": 1,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Alaya-Vijnana"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "【Burst】Add this card to your hand. 【During Link】When this Unit destroys an enemy shield area card with battle damage, choose 1 of your (Gjallarhorn) Units. During this turn, it may choose an active enemy Unit that is Lv.5 or lower as its attack target."
+  },
+  "GD06-090": {
+    "id": "GD06-090",
+    "name": "Vidar",
+    "setCode": "GD06",
+    "rarity": "U",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Alaya-Vijnana"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "This card's name is also treated as [Gaelio Bauduin]. 【Burst】Add this card to your hand. 【Attack】If you have 2 or more (Gjallarhorn) Units in play, choose 1 enemy Unit with 5 or less AP. Deal 1 damage to it."
+  },
   "GD06-093": {
     "id": "GD06-093",
     "name": "Anavel Gato",
@@ -2986,6 +5796,143 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam 0083",
     "summary": "【Burst】Add this card to your hand. 【Attack】During this battle, when this Unit receives battle damage from an enemy Unit whose Lv. is equal to or lower than it, reduce it by 2."
+  },
+  "GD06-097": {
+    "id": "GD06-097",
+    "name": "Harry Ord",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "PILOT",
+    "color": "White",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 2,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Dianna Counter",
+      "Moonrace"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Burst】Add this card to your hand. 【Once per Turn】When this Unit activates<Blocker>, set it as active."
+  },
+  "GD06-109": {
+    "id": "GD06-109",
+    "name": "God of War Ghingnham",
+    "setCode": "GD06",
+    "rarity": "C",
+    "type": "COMMAND",
+    "color": "Green",
+    "level": 4,
+    "cost": 1,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Ghingnham Fleet"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Main"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "∀ Gundam",
+    "summary": "【Main】Deploy 1 rested [Turn X (Arms)]((Ghingnham Fleet) (Long-Range Weapon)･AP2･HP3) Unit token or 1 rested [Turn X (Legs)]((Ghingnham Fleet) (Long-Range Weapon)･AP3･HP2) Unit token."
+  },
+  "GD06-110": {
+    "id": "GD06-110",
+    "name": "Familial Love",
+    "setCode": "GD06",
+    "rarity": "R",
+    "type": "COMMAND",
+    "color": "Red",
+    "level": 2,
+    "cost": 1,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Burst】Add this card to your hand. 【Action】Choose 1 of your Units. It gets AP+2 during this battle. Then, if you have 3 or less cards in your hand, draw 1."
+  },
+  "GD06-125": {
+    "id": "GD06-125",
+    "name": "Argama",
+    "setCode": "GD06",
+    "rarity": "U",
+    "type": "BASE",
+    "color": "Red",
+    "level": 5,
+    "cost": 1,
+    "ap": 0,
+    "hp": 6,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "AEUG",
+      "Warship"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam ZZ",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. 【Once per Turn】When this Base receives battle damage while you have a rested (AEUG) Unit in play, choose 1 enemy Unit. Deal 1 damage to it."
+  },
+  "GD06-126": {
+    "id": "GD06-126",
+    "name": "Skipjack-class Warship",
+    "setCode": "GD06",
+    "rarity": "C",
+    "type": "BASE",
+    "color": "Red",
+    "level": 3,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Space"
+    ],
+    "traits": [
+      "Gjallarhorn",
+      "Warship"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam IRON-BLOODED ORPHANS",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, if a friendly (Gjallarhorn) Unit is in play, choose 1 damaged enemy Unit. Deal 1 damage to it."
   },
   "ST01-001": {
     "id": "ST01-001",
@@ -3470,6 +6417,68 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "Standard combat unit with no additional ability."
   },
+  "ST02-006": {
+    "id": "ST02-006",
+    "name": "Tallgeese",
+    "setCode": "ST02",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 5,
+    "cost": 4,
+    "ap": 4,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "OZ"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Zechs Merquise"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【Activate･Main】【Once per Turn】④：Set this Unit as active."
+  },
+  "ST02-008": {
+    "id": "ST02-008",
+    "name": "Aries",
+    "setCode": "ST02",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 2,
+    "cost": 2,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "Earth"
+    ],
+    "traits": [
+      "OZ"
+    ],
+    "linkReqs": [],
+    "keywords": [
+      {
+        "name": "Blocker"
+      }
+    ],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "<Blocker>"
+  },
   "ST02-010": {
     "id": "ST02-010",
     "name": "Heero Yuy",
@@ -3497,6 +6506,33 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "【Burst】Add this card to your hand. 【During Link】This Unit gets AP+1 and HP+1."
   },
+  "ST02-011": {
+    "id": "ST02-011",
+    "name": "Zechs Merquise",
+    "setCode": "ST02",
+    "rarity": "C",
+    "type": "PILOT",
+    "color": "Blue",
+    "level": 5,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "OZ"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "During Link"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【Burst】Add this card to your hand. 【During Link】During your turn, when this Unit destroys an enemy Unit with battle damage, draw 1."
+  },
   "ST02-012": {
     "id": "ST02-012",
     "name": "Simultaneous Fire",
@@ -3522,6 +6558,32 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": "Trowa Barton",
     "sourceTitle": "Mobile Suit Gundam Wing",
     "summary": "【Main】Choose 1 of your Units. It gains <Breach 3> during this turn. 【Pilot】[Trowa Barton]"
+  },
+  "ST02-014": {
+    "id": "ST02-014",
+    "name": "Siege Ploy",
+    "setCode": "ST02",
+    "rarity": "C",
+    "type": "COMMAND",
+    "color": "Blue",
+    "level": 3,
+    "cost": 1,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Main",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam Wing",
+    "summary": "【Burst】Activate this card's 【Main】. 【Main】/【Action】Choose 1 enemy Unit with 5 or less HP. Rest it."
   },
   "ST03-001": {
     "id": "ST03-001",
@@ -5067,6 +8129,38 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam 00",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. While a rested friendly (CB) Unit is in play, this Base can't receive damage from enemy Units that are Lv.3 or lower, other than Unit tokens."
   },
+  "ST08-001": {
+    "id": "ST08-001",
+    "name": "Ξ Gundam",
+    "setCode": "ST08",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 9,
+    "cost": 8,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Mafty"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Hathaway Noa"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "While you have no Units that are Lv.6 or higher in play, this card in your hand gets Lv. -1 and cost -1 for each enemy Unit in play. 【When Paired】Choose 1 enemy Unit with the highest Lv. Deal 3 damage to it."
+  },
   "ST08-002": {
     "id": "ST08-002",
     "name": "Ξ Gundam",
@@ -5099,6 +8193,176 @@ export const CARDS: Record<string, CardDef> = {
     "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
     "summary": "【Deploy】Choose 1 enemy Unit. Deal 1 damage to it."
   },
+  "ST08-004": {
+    "id": "ST08-004",
+    "name": "Messer Type-F01",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Red",
+    "level": 2,
+    "cost": 2,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Mafty"
+    ],
+    "linkReqs": [
+      {
+        "kind": "trait",
+        "value": "Mafty"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "Attack"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【Attack】If this Unit is attacking an enemy Unit, choose 1 enemy Unit. Deal 1 damage to it."
+  },
+  "ST08-006": {
+    "id": "ST08-006",
+    "name": "Penelope",
+    "setCode": "ST08",
+    "rarity": "LR",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 7,
+    "cost": 6,
+    "ap": 5,
+    "hp": 5,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [
+      {
+        "kind": "name",
+        "value": "Lane Aim"
+      }
+    ],
+    "keywords": [],
+    "timings": [
+      "During Pair",
+      "Attack",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【During Pair】【Attack】【Once per Turn】If this Unit is attacking the enemy player, reveal 1 (Earth Federation) Unit card from your hand. Return it to the bottom of your deck. If you do, draw 2."
+  },
+  "ST08-008": {
+    "id": "ST08-008",
+    "name": "Gustav Karl Type-00",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "UNIT",
+    "color": "Blue",
+    "level": 3,
+    "cost": 3,
+    "ap": 3,
+    "hp": 4,
+    "zone": [
+      "Space",
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "While 3 or more enemy Units are in play, this Unit gains <Blocker>."
+  },
+  "ST08-010": {
+    "id": "ST08-010",
+    "name": "Hathaway Noa",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "PILOT",
+    "color": "Red",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Mafty",
+      "Newtype"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "When Paired"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【Burst】Add this card to your hand. 【When Paired】If this is a (Mafty) Unit, choose 1 of your (Mafty) Units. During this turn, it may choose a damaged active enemy Unit as its attack target."
+  },
+  "ST08-011": {
+    "id": "ST08-011",
+    "name": "Lane Aim",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "PILOT",
+    "color": "Blue",
+    "level": 4,
+    "cost": 1,
+    "ap": 2,
+    "hp": 1,
+    "zone": [
+      "-"
+    ],
+    "traits": [
+      "Earth Federation"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【Burst】Add this card to your hand. When you draw with an effect, if this is a blue Unit, it gains <High-Maneuver> during this turn."
+  },
+  "ST08-013": {
+    "id": "ST08-013",
+    "name": "Lady Luck",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "COMMAND",
+    "color": "Red",
+    "level": 5,
+    "cost": 1,
+    "ap": 0,
+    "hp": 0,
+    "zone": [
+      "-"
+    ],
+    "traits": [],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Main",
+      "Action"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【Main】/【Action】Choose 1 enemy Unit. Deal 1 damage to it. If a friendly (Mafty) Link Unit is in play, deal 2 damage instead."
+  },
   "ST08-014": {
     "id": "ST08-014",
     "name": "Valiant",
@@ -5126,6 +8390,37 @@ export const CARDS: Record<string, CardDef> = {
     "commandPilotName": null,
     "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
     "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. Then, choose 1 of your Units. It gets AP+2 during this turn."
+  },
+  "ST08-015": {
+    "id": "ST08-015",
+    "name": "Davao",
+    "setCode": "ST08",
+    "rarity": "C",
+    "type": "BASE",
+    "color": "Blue",
+    "level": 3,
+    "cost": 1,
+    "ap": 0,
+    "hp": 5,
+    "zone": [
+      "Earth"
+    ],
+    "traits": [
+      "Earth Federation",
+      "Stronghold"
+    ],
+    "linkReqs": [],
+    "keywords": [],
+    "timings": [
+      "Burst",
+      "Deploy",
+      "Activate",
+      "Main",
+      "Once per Turn"
+    ],
+    "commandPilotName": null,
+    "sourceTitle": "Mobile Suit Gundam: Hathaway's Flash",
+    "summary": "【Burst】Deploy this card. 【Deploy】Add 1 of your Shields to your hand. 【Activate･Main】【Once per Turn】②：Choose 1 of your Units. It recovers 2 HP."
   },
   "ST09-001": {
     "id": "ST09-001",

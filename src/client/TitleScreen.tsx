@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { CardColor } from '../data/cards.ts';
+import { CARDS, type CardColor } from '../data/cards.ts';
+import { DECKS } from '../data/decks.ts';
 import { CardFace } from './CardFace.tsx';
 import { ColorIcon } from './ColorIcon.tsx';
 import type { SavedMatchEnvelope } from './storage.ts';
@@ -160,7 +161,7 @@ export function TitleScreen({
           <button className="gf-mode-card gf-mode-blue" data-testid="mode-duel" onClick={onOpenDuel}>
             <span className="gf-mode-code">SORTIE 01</span>
             <strong>Quick Duel vs AI</strong>
-            <span>12 live 2026 meta decks across all 5 colors • Easy / Normal / Hard</span>
+            <span>{DECKS.length} live 2026 meta decks across all 5 colors • Easy / Normal / Hard</span>
           </button>
 
           <button className="gf-mode-card gf-mode-red" data-testid="mode-cup" onClick={onOpenCup}>
@@ -172,7 +173,7 @@ export function TitleScreen({
           <button className="gf-mode-card gf-mode-purple" data-testid="mode-builder" onClick={onOpenBuilder}>
             <span className="gf-mode-code">SORTIE 03</span>
             <strong>Deck Builder</strong>
-            <span>Build legal 50-card / 2-color decks from all 174 authored cards</span>
+            <span>Build legal 50-card / 2-color decks from all {Object.keys(CARDS).length} authored cards</span>
           </button>
 
           <button className="gf-mode-card gf-mode-green" data-testid="mode-rules" onClick={onOpenHelp}>

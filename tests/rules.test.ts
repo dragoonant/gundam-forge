@@ -553,4 +553,187 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
     expect(st.isLinked).toBe(true);
     expect(st.ap).toBe(5 + 1 + 2); // 8 AP (friendly +2 preserved, enemy -3 ignored!)
   });
+
+  it('Expansion: GD02-002 Gundam Epyon untaps after any friendly battle KO & Pilot aliases link cleanly', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    const makeU = (uid: string, cardId: string, owner: 0 | 1, slotIndex: number, rested = false) => ({
+      uid,
+      cardId,
+      isToken: false,
+      owner,
+      rested,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex,
+      pilot: null as { uid: string; cardId: string; owner: 0 | 1 } | null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [] as string[],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      tempKeywordsBattle: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    const epyon = makeU('epyon', 'GD02-002', 0, 0, false);
+    epyon.pilot = { uid: 'p-z', cardId: 'ST02-011', owner: 0 }; // Zechs Merquise -> links Epyon!
+    const victim = makeU('vic', 'ST01-005', 1, 0, true); // 2/2 GM rested
+    s.players[0].units.push(epyon);
+    s.players[1].units.push(victim);
+
+    const after = apply(s, { type: 'DECLARE_ATTACK', attackerUid: 'epyon', target: { kind: 'unit', unitUid: 'vic' } });
+    // Epyon destroyed victim with battle dmg -> Epyon set itself ACTIVE again!
+    expect(after.players[1].units.length).toBe(0);
+    expect(after.players[0].units[0].rested).toBe(false);
+
+    // Pilot alias rule check: Vidar (GD06-090) links as Gaelio Bauduin on Gundam Kimaris Vidar (GD06-038),
+    // and Garrod Ran & Tiffa Adill (GD02-094) links as Garrod Ran on Gundam DX (GD04-049)
+    const dx = makeU('dx', 'GD04-049', 0, 1);
+    dx.pilot = { uid: 'p-gt', cardId: 'GD02-094', owner: 0 };
+    const kv = makeU('kv', 'GD06-038', 0, 2);
+    kv.pilot = { uid: 'p-vid', cardId: 'GD06-090', owner: 0 };
+    expect(getEffectiveStats(after, 0, dx).isLinked).toBe(true);
+    expect(getEffectiveStats(after, 0, kv).isLinked).toBe(true);
+  });
+
+  it('Expansion: GD01-046 Buster Gundam untaps once per turn when Supporting a ZAFT Unit while paired with Coordinator', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    const buster = {
+      uid: 'buster',
+      cardId: 'GD01-046',
+      isToken: false,
+      owner: 0 as const,
+      rested: false,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: { uid: 'p-dearka', cardId: 'GD01-095', owner: 0 as const }, // Coordinator
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    };
+    const zaftAlly = {
+      ...buster,
+      uid: 'duel',
+      cardId: 'GD01-045', // ZAFT Unit
+      slotIndex: 1,
+      pilot: null,
+    };
+    s.players[0].units.push(buster, zaftAlly);
+
+    const s1 = apply(s, { type: 'ACTIVATE_ABILITY', sourceUid: 'buster', abilityKey: 'SUPPORT' });
+    expect(s1.pending?.kind).toBe('SELECT_TARGET');
+    const s2 = apply(s1, { type: 'ANSWER_CHOICE', choiceIds: ['duel'] });
+    expect(s2.players[0].units[1].tempApTurn).toBe(3); // <Support 3>
+    expect(s2.players[0].units[0].rested).toBe(false); // Buster Gundam untapped!
+  });
+
+  it('Expansion: GD03-019 AGE-2 Normal taunt forces enemy attacks onto itself & GD04-017 Zeong spawns Head token on KO', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    const makeU = (uid: string, cardId: string, owner: 0 | 1, slotIndex: number, rested = false) => ({
+      uid,
+      cardId,
+      isToken: false,
+      owner,
+      rested,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex,
+      pilot: null as { uid: string; cardId: string; owner: 0 | 1 } | null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [] as string[],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      tempKeywordsBattle: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    const att = makeU('att', 'ST01-001', 0, 0, false); // 3/4 Gundam
+    const age2 = makeU('age2', 'GD03-019', 1, 0, true); // Rested AGE-2 Normal paired with Asemu (Lv4+)
+    age2.pilot = { uid: 'p-asemu', cardId: 'GD03-086', owner: 1 };
+    const zeong = makeU('zeong', 'GD04-017', 1, 1, true);
+    s.players[0].units.push(att);
+    s.players[1].units.push(age2, zeong);
+
+    // AGE-2 Normal active taunt: opponent MUST attack AGE-2 Normal (cannot attack Player or Zeong)!
+    const atkActions = legalActions(s).filter(a => a.type === 'DECLARE_ATTACK');
+    expect(atkActions.length).toBe(1);
+    expect(atkActions[0].type === 'DECLARE_ATTACK' && atkActions[0].target.kind === 'unit' && atkActions[0].target.unitUid).toBe('age2');
+
+    // Destroy Zeong by damage -> deploys T-ZEONG-HEAD (3/1) rested token!
+    dealDamageToUnit(s, 1, 'zeong', 10, { isBattle: false, sourceSeat: 0 });
+    // Drain trigger queue via END_MAIN_PHASE or direct check via apply
+    const afterEnd = apply(s, { type: 'END_MAIN_PHASE' });
+    expect(afterEnd.players[1].units.some(u => u.cardId === 'T-ZEONG-HEAD')).toBe(true);
+  });
+
+  it('Expansion: GD05-018 Gundam Calibarn grants -3 damage shield to a friendly Unit when spending an EX Resource', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    s.players[0].units.push({
+      uid: 'calibarn',
+      cardId: 'GD05-018',
+      isToken: false,
+      owner: 0,
+      rested: false,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex: 0,
+      pilot: null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [],
+      tempKeywordsBattle: [],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+    // Give P1 1 rested regular + 1 active EX Resource, and a 1-cost GM (Lv.2) in hand
+    s.players[0].resources = [
+      { uid: 'r1', isEx: false, rested: true },
+      { uid: 'rex1', isEx: true, rested: false },
+    ];
+    s.players[0].hand = [{ uid: 'h-gm', cardId: 'ST01-005', owner: 0 }];
+    const s1 = apply(s, { type: 'DEPLOY_UNIT', cardUid: 'h-gm' });
+    expect(s1.pending?.sourceCardId).toBe('GD05-018');
+    const s2 = apply(s1, { type: 'ANSWER_CHOICE', choiceIds: ['calibarn'] });
+    expect(s2.players[0].units[0].damageReductionTurn).toBe(3);
+    // Enemy deals 4 damage -> reduced by 3 to only 1 damage!
+    dealDamageToUnit(s2, 0, 'calibarn', 4, { isBattle: false, sourceSeat: 1 });
+    expect(s2.players[0].units[0].damage).toBe(1);
+  });
 });

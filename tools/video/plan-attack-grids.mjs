@@ -27,19 +27,22 @@ const SHEET_01_SLUGS = [
   'gundam-barbatos-lupus-rex-purple-unit',
 ];
 
-// Parse canonical display names from artManifest + cards.ts where available
+// Parse existing plan (if present) so sheets 01..24 remain 100% locked & untouched!
+const planPath = path.join(OUT_DIR, 'plan.json');
+const existingPlan = fs.existsSync(planPath) ? JSON.parse(fs.readFileSync(planPath, 'utf8')) : null;
+const lockedSlugs = existingPlan
+  ? existingPlan.sheets.flatMap((s) => s.panels.map((p) => p.slug))
+  : [...SHEET_01_SLUGS];
+
 const artFiles = fs
   .readdirSync(ART_DIR)
-  .filter((f) => f.endsWith('-unit.webp'))
+  .filter((f) => f.endsWith('-unit.webp') || f === 'token-t-fatum-00.webp')
   .map((f) => f.replace(/\.webp$/, ''))
   .sort();
 
-if (artFiles.length !== 96) {
-  console.warn(`Expected 96 unit artworks, found ${artFiles.length}`);
-}
-
-const remaining = artFiles.filter((s) => !SHEET_01_SLUGS.includes(s));
-const orderedSlugs = [...SHEET_01_SLUGS, ...remaining];
+const lockedSet = new Set(lockedSlugs);
+const newSlugs = artFiles.filter((s) => !lockedSet.has(s));
+const orderedSlugs = [...lockedSlugs, ...newSlugs];
 
 function humanName(slug) {
   const clean = slug
@@ -143,6 +146,84 @@ function signatureAction(slug) {
     return 'braces its treads and fires twin roaring shoulder artillery cannons and arm autocannons in bright fiery recoil blasts';
   if (slug.includes('jagd-doga') || slug.includes('geara') || slug.includes('gaza') || slug.includes('dra-c'))
     return 'boosts aggressively through battle smoke firing bright yellow-pink beam rifle blasts and slashing with a glowing beam saber';
+  if (slug.includes('epyon'))
+    return 'spreads its crimson dragon wings wide and slashes a towering glowing emerald beam sword arc while whipping its flaming segmented heat rod';
+  if (slug.includes('tallgeese'))
+    return 'ignites roaring Vernier backpack boosters in blazing white plumes and fires a blinding heavy Dober Gun cannon blast';
+  if (slug.includes('gundam-dx'))
+    return 'spreads its golden honeycomb reflector wings wide in blinding lunar radiance and unleashes a cataclysmic Twin Satellite Cannon beam';
+  if (slug.includes('gundam-x'))
+    return 'charges glowing cyan lunar energy across its X-shaped reflector wings and fires a devastating shoulder Satellite Cannon beam';
+  if (slug.includes('v2-gundam'))
+    return 'ignites dazzling colossal golden-cyan V-shaped Wings of Light sweeping across space while firing rapid plasma beam bursts';
+  if (slug.includes('victory-gundam'))
+    return 'surges forward behind a glowing hexagonal pink beam shield while sweeping a radiant beam saber slash';
+  if (slug.includes('turn-a'))
+    return 'unleashes a breathtaking swirling iridescent rainbow Moonlight Butterfly nanomachines wave while firing its beam rifle';
+  if (slug.includes('turn-x'))
+    return 'separates its glowing mint-green armor limbs into floating laser funnels and unleashes a blinding Shining Finger energy blast';
+  if (slug.includes('calibarn'))
+    return 'blazes with shimmering rainbow Permet Score Eight circuits while streaking forward on its broomstick Variable Rod Rifle firing a dazzling white-gold beam';
+  if (slug.includes('pharact'))
+    return 'deploys glowing cyan stun-bit drones around the frame and fires a razor-sharp long-range Corvus sniper beam';
+  if (slug.includes('schwarzette'))
+    return 'flares glowing purple Permet panels and swings its massive Guardian greatsword-sheath downward in a blazing violet plasma slash';
+  if (slug.includes('michaelis'))
+    return 'launches its golden wire-guided Beam Bracer claw forward blasting crackling yellow beam rays across the frame';
+  if (slug.includes('darilbalde'))
+    return 'flares its crimson drone shields forward and thrusts its blazing emerald double-ended beam javelin in swirling flame arcs';
+  if (slug.includes('lfrith'))
+    return 'ignites glowing pink Permet chest circuits and launches hovering shield-bit staves firing converging pink laser beams';
+  if (slug.includes('penelope'))
+    return 'streaks forward in supersonic golden-white Minovsky flight shockwaves unleashing a storm of glowing funnel missiles and heavy beam blasts';
+  if (slug.includes('zeong') && !slug.includes('neo-zeong'))
+    return 'detaches both wire-guided five-finger hands flying forward while unleashing a blinding barrage of ten yellow mega-particle beams';
+  if (slug.includes('neo-zeong'))
+    return 'flares a colossal glowing golden Psycho Shard halo ring behind its six towering crimson arms and fires an overwhelming storm of mega-particle beams';
+  if (slug.includes('elmeth'))
+    return 'glides gracefully surrounded by swirling golden psychic light trails as orbiting remote bit pods fire converging emerald laser beams';
+  if (slug.includes('kampfer'))
+    return 'rockets low at blinding speed firing twin heavy bazookas and swinging a glowing orange chain-mine explosion';
+  if (slug.includes('nt-1'))
+    return 'flips open its forearm armor panel unleashing a blazing stream of white-hot gatling rounds and slashing with a pink beam saber';
+  if (slug.includes('zz-gundam'))
+    return 'charges its golden forehead High Mega Cannon into a blinding golden-cyan supernova beam while sweeping a colossal hyper beam saber';
+  if (slug.includes('zeta-gundam'))
+    return 'surges forward with crimson-white aero wings flared, firing a piercing Hyper Mega Launcher beam and slashing with its pink beam saber';
+  if (slug.includes('hyaku-shiki'))
+    return 'gleams in blinding metallic-gold speed lines firing rapid golden-pink beam rifle blasts and slashing cleanly with a glowing yellow beam saber';
+  if (slug.includes('providence'))
+    return 'launches a swirling swarm of glowing DRAGOON pods across space firing dozens of converging cyan-gold laser beams simultaneously';
+  if (slug.includes('buster-gundam'))
+    return 'locks its massive combined artillery sniper cannon forward and fires a roaring fiery-orange hyper-velocity plasma blast with heavy recoil sparks';
+  if (slug.includes('blitz-gundam'))
+    return 'materializes out of shimmering Mirage Colloid stealth launching its Gleipnir grappling claw and slashing with a blazing Trikeros beam saber';
+  if (slug.includes('duel-gundam'))
+    return 'boosts aggressively forward firing shoulder railgun blasts and rapid pink beam rifle salvos in crisp battle smoke';
+  if (slug.includes('bucue'))
+    return 'pounces forward like a mechanical wolf firing dual dorsal missile salvos and snapping blazing pink jaw beam fangs';
+  if (slug.includes('bael'))
+    return 'flares its angelic pure-white wings in golden light and lunges forward crossing twin gleaming gold-hilted Bael Swords in a blinding X-slash';
+  if (slug.includes('kimaris'))
+    return 'boosts forward at blistering speed thrusting its gigantic armored drill-lance straight ahead in crackling purple lightning';
+  if (slug.includes('vidar'))
+    return 'dashes forward with aristocratic precision drawing twin glowing burst sabers and striking in twin blazing cyan-blue slashes';
+  if (slug.includes('trans-am'))
+    return 'blazes in blinding crimson-pink Trans-Am afterimages tearing across the frame in overwhelming neon-red particle waves and mega beam fire';
+  if (slug.includes('age-2-double-bullet'))
+    return 'spreads its crimson twin-cannon wing binders forward and fires twin synchronized hyper beam cannons in blinding blue-gold blasts';
+  if (slug.includes('age-1-titus'))
+    return 'flares blazing pink plasma beam spikes on its shoulders and fists and smashes forward with a devastating energy punch shockwave';
+  if (slug.includes('age-1-spallow'))
+    return 'blurs forward in razor-fast ninja afterimages slicing cleanly with its gleaming Shigal Blade in bright blue slash arcs';
+  if (slug.includes('age-1') || slug.includes('age-2'))
+    return 'surges forward with glowing emerald chest light firing a spiraling high-energy DODS rifle plasma beam';
+  if (slug.includes('sumo'))
+    return 'gleams in blinding metallic gold unleashing an explosive golden-yellow IF Bunker beam fist punch';
+  if (slug.includes('token-t-fatum-00'))
+    return 'rockets forward at supersonic speed on twin crimson thruster plumes firing synchronized twin forward plasma beam cannons';
+  if (slug.includes('gelgoog'))
+    return 'twirls its glowing twin-blade yellow beam naginata in a dazzling golden plasma wheel while charging forward';
   if (slug.includes('graze') || slug.includes('maganac') || slug.includes('demi-trainer') || slug.includes('zowort') || slug.includes('cgs') || slug.includes('moebius'))
     return 'charges forward with bright thruster exhaust firing rapid glowing rifle bursts and swinging its melee weapon in sharp anime sparks';
 
@@ -166,43 +247,45 @@ for (let i = 0; i < orderedSlugs.length; i += 4) {
   }));
 
   const sheetPng = path.join(SHEETS_DIR, `${id}.png`);
-  const filter = [
-    '[0:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p0]',
-    '[1:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p1]',
-    '[2:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p2]',
-    '[3:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p3]',
-    'color=c=black:s=1920x1080[bg]',
-    '[bg][p0]overlay=0:0[b1]',
-    '[b1][p1]overlay=972:0[b2]',
-    '[b2][p2]overlay=0:552[b3]',
-    '[b3][p3]overlay=972:552[out]',
-  ].join(';');
+  if (!fs.existsSync(sheetPng)) {
+    const filter = [
+      '[0:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p0]',
+      '[1:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p1]',
+      '[2:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p2]',
+      '[3:v]scale=948:528:force_original_aspect_ratio=increase,crop=948:528,setsar=1[p3]',
+      'color=c=black:s=1920x1080[bg]',
+      '[bg][p0]overlay=0:0[b1]',
+      '[b1][p1]overlay=972:0[b2]',
+      '[b2][p2]overlay=0:552[b3]',
+      '[b3][p3]overlay=972:552[out]',
+    ].join(';');
 
-  execFileSync(
-    'ffmpeg',
-    [
-      '-y',
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-i',
-      panels[0].artPath,
-      '-i',
-      panels[1].artPath,
-      '-i',
-      panels[2].artPath,
-      '-i',
-      panels[3].artPath,
-      '-filter_complex',
-      filter,
-      '-map',
-      '[out]',
-      '-frames:v',
-      '1',
-      sheetPng,
-    ],
-    { stdio: 'inherit' }
-  );
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        panels[0].artPath,
+        '-i',
+        panels[1].artPath,
+        '-i',
+        panels[2].artPath,
+        '-i',
+        panels[3].artPath,
+        '-filter_complex',
+        filter,
+        '-map',
+        '[out]',
+        '-frames:v',
+        '1',
+        sheetPng,
+      ],
+      { stdio: 'inherit' }
+    );
+  }
 
   const prompt = [
     'Use this 2x2 split-screen image as the exact starting frame.',
@@ -229,6 +312,5 @@ if (fs.existsSync(pocRaw) && !fs.existsSync(sheets[0].rawMp4)) {
   console.log(`Reused verified POC video for sheet-01: ${sheets[0].rawMp4}`);
 }
 
-const planPath = path.join(OUT_DIR, 'plan.json');
 fs.writeFileSync(planPath, JSON.stringify({ totalUnits: orderedSlugs.length, totalSheets: sheets.length, sheets }, null, 2));
-console.log(`Built ${sheets.length} sheets covering ${orderedSlugs.length} unique units -> ${planPath}`);
+console.log(`Built ${sheets.length} sheets covering ${orderedSlugs.length} unique units (${newSlugs.length} new) -> ${planPath}`);

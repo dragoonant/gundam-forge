@@ -148,23 +148,26 @@ const DECK_SPECS = [
   {
     id: 'celestial-being-transam',
     name: 'Celestial Being Trans-Am',
-    tagline: 'Purple / Green • Trash recursion, active sniping & CB synergy',
+    tagline: 'Purple / Green • Trans-Am Exia & Virtue finishers, trash recursion & CB synergy',
     colors: ['Purple', 'Green'],
-    featuredCardId: 'ST07-001',
+    featuredCardId: 'GD03-049',
     cards: [
-      ['ST07-001', 4], // Gundam Exia
-      ['ST07-002', 3], // Gundam Exia (Lv4)
-      ['GD05-050', 4], // Gundam Exia Repair
-      ['ST07-003', 3], // Gundam Virtue
-      ['ST07-004', 4], // Gundam Virtue (Conditional Blocker)
-      ['ST07-005', 4], // Gundam Dynames
-      ['ST07-006', 3], // Gundam Dynames (Lv3)
-      ['ST07-007', 4], // Gundam Kyrios
-      ['ST07-008', 3], // Gundam Kyrios (Flight Mode)
+      ['GD03-049', 3], // Gundam Exia (Trans-Am)
+      ['GD04-054', 2], // Gundam Virtue (Trans-Am)
+      ['GD04-019', 3], // GN Armor Type-D (Trans-Am)
+      ['ST07-001', 3], // Gundam Exia
+      ['ST07-002', 2], // Gundam Exia (Lv4)
+      ['GD05-050', 3], // Gundam Exia Repair
+      ['ST07-003', 2], // Gundam Virtue
+      ['ST07-004', 3], // Gundam Virtue (Conditional Blocker)
+      ['ST07-005', 3], // Gundam Dynames
+      ['ST07-006', 2], // Gundam Dynames (Lv3)
+      ['ST07-007', 3], // Gundam Kyrios
+      ['ST07-008', 2], // Gundam Kyrios (Flight Mode)
       ['ST07-009', 4], // Setsuna F. Seiei
       ['ST07-010', 2], // Tieria Erde
       ['ST07-011', 3], // Lockon Stratos (Neil)
-      ['ST07-012', 2], // Allelujah Haptism
+      ['ST07-012', 3], // Allelujah Haptism
       ['ST07-014', 4], // Tactical Visionary
       ['ST07-015', 3], // Ptolemaios
     ],
@@ -317,6 +320,252 @@ const DECK_SPECS = [
       ['ST06-014', 3], // Clan Battle
     ],
   },
+  {
+    id: 'oz-epyon-tallgeese',
+    name: 'OZ Aristocracy: Epyon & Tallgeese',
+    tagline: 'Blue / Green • OZ rest-lock, resource ramp & multi-attack Epyon',
+    colors: ['Blue', 'Green'],
+    featuredCardId: 'GD02-002',
+    cards: [
+      ['GD02-002', 3], // Gundam Epyon (Blue Lv8 untap on kill)
+      ['ST02-006', 4], // Tallgeese (Blue Lv5 untap)
+      ['GD02-005', 3], // Tallgeese (OZ rest lock)
+      ['GD01-012', 4], // Zechs' Leo
+      ['ST02-008', 4], // Aries (Blocker)
+      ['GD03-018', 3], // Altron Gundam (Breach 5 + anti-Blocker)
+      ['GD01-029', 3], // Shenlong Gundam
+      ['ST02-002', 4], // Wing Gundam (Bird Mode)
+      ['ST02-005', 4], // Maganac
+      ['ST02-011', 4], // Zechs Merquise
+      ['GD01-091', 3], // Chang Wufei
+      ['ST02-014', 3], // Siege Ploy
+      ['GD01-107', 3], // First Contact
+      ['GD01-100', 2], // A Show of Resolve
+      ['GD01-123', 3], // Nahel Argama
+    ],
+  },
+  {
+    id: 'gundam-x-v2-satellite',
+    name: 'Satellite Cannon: Gundam X & V2',
+    tagline: 'Purple / Blue • Vulture trash artillery, Suppression & V2 untap',
+    colors: ['Purple', 'Blue'],
+    featuredCardId: 'GD04-049',
+    cards: [
+      ['GD04-049', 3], // Gundam DX (Suppression + Satellite Cannon)
+      ['GD02-053', 3], // Gundam X (Suppression + Vulture buff)
+      ['GD02-056', 4], // Gundam X (Lv4 recursion)
+      ['GD02-059', 4], // Gundam Airmaster (Blocker)
+      ['GD02-060', 3], // Gundam Leopard
+      ['GD02-065', 4], // Jenice Custom
+      ['GD05-001', 3], // V2 Gundam (Repair 2 + untap)
+      ['GD04-003', 4], // Victory Gundam (draw engine)
+      ['GD01-017', 3], // Stark Jegan
+      ['GD02-094', 4], // Garrod Ran & Tiffa Adill
+      ['GD04-081', 4], // Uso Ewin
+      ['GD01-100', 3], // A Show of Resolve
+      ['ST09-009', 2], // Giant Killing
+      ['GD01-099', 2], // Intercept Orders
+      ['GD04-127', 2], // Freeden II
+      ['GD02-127', 2], // Freeden
+    ],
+  },
+  {
+    id: 'turn-a-moonlight-butterfly',
+    name: 'Moonlight Butterfly: ∀ & Turn X',
+    tagline: 'White / Green • Keyword copy ∀ Gundam, SUMO fortress & Turn X tokens',
+    colors: ['White', 'Green'],
+    featuredCardId: 'GD04-067',
+    cards: [
+      ['GD04-067', 4], // Turn A Gundam (keyword copy)
+      ['GD04-073', 4], // Turn A Gundam (Lv4 AP boost)
+      ['GD06-065', 3], // SUMO Gold Type (mass Blocker untap)
+      ['GD04-077', 4], // Flat (Militia) (Blocker)
+      ['GD04-078', 4], // Borjarnon
+      ['GD06-019', 3], // Turn X (Arms/Legs tokens + taunt)
+      ['GD06-031', 4], // Zssan
+      ['ST02-002', 3], // Wing Gundam (Bird Mode)
+      ['GD04-097', 4], // Loran Cehack
+      ['GD06-097', 3], // Harry Ord (Blocker untap)
+      ['GD06-085', 3], // Gym Ghingnham
+      ['GD06-109', 2], // God of War Ghingnham
+      ['GD01-107', 2], // First Contact
+      ['ST01-014', 3], // Unforeseen Incident
+      ['ST04-013', 2], // Hawk of Endymion
+      ['ST04-015', 2], // Archangel
+    ],
+  },
+  {
+    id: 'wfm-calibarn-pharact',
+    name: 'Witch from Mercury: Calibarn & Pharact',
+    tagline: 'Green / White • Permet EX-Resource ramp, Breach 5 & bounce control',
+    colors: ['Green', 'White'],
+    featuredCardId: 'GD05-018',
+    cards: [
+      ['GD05-018', 3], // Gundam Calibarn (3 EX Resources + dmg shield)
+      ['GD04-018', 4], // Gundam Pharact (Breach 5 + EX Resource)
+      ['GD05-022', 3], // Gundam Schwarzette (Breach 3)
+      ['GD04-024', 3], // Gundam Aerial Rebuild (Green search)
+      ['GD05-030', 3], // Michaelis (deploy rush vs rested)
+      ['GD01-067', 3], // Gundam Aerial Rebuild (White)
+      ['ST01-006', 3], // Gundam Aerial (Permet Score Six)
+      ['GD01-075', 3], // Darilbalde
+      ['GD01-086', 4], // Gundam Lfrith (Blocker)
+      ['ST01-008', 3], // Demi Trainer (Blocker)
+      ['GD04-085', 4], // Suletta Mercury (Green)
+      ['GD05-087', 3], // Lauda Neill (High-Maneuver)
+      ['ST01-011', 3], // Suletta Mercury (White)
+      ['GD01-117', 2], // The Witch and the Bride
+      ['ST01-014', 2], // Unforeseen Incident
+      ['GD04-124', 2], // 9th Tactical Testing Sector
+      ['ST01-016', 2], // Asticassia School
+    ],
+  },
+  {
+    id: 'hathaway-xi-penelope',
+    name: "Hathaway's Flash: Ξ & Penelope",
+    tagline: 'Red / Blue • Minovsky aerial cost-reduction, AoE burn & Federation draw',
+    colors: ['Red', 'Blue'],
+    featuredCardId: 'ST08-001',
+    cards: [
+      ['ST08-001', 3], // Xi Gundam (Lv9 cost reduction + 3 dmg snipe)
+      ['GD03-036', 4], // Xi Gundam (Flight Form, AoE 1 dmg)
+      ['ST08-002', 3], // Xi Gundam (Lv5 ping)
+      ['ST08-004', 4], // Messer Type-F01
+      ['ST08-006', 3], // Penelope (Lv7 draw 2 engine)
+      ['GD04-002', 3], // Penelope (Flight Form, EF buff + rest)
+      ['ST08-008', 4], // Gustav Karl Type-00 (Conditional Blocker)
+      ['GD01-017', 3], // Stark Jegan
+      ['ST01-005', 3], // GM
+      ['ST08-010', 4], // Hathaway Noa
+      ['ST08-011', 4], // Lane Aim
+      ['ST08-013', 3], // Lady Luck
+      ['ST03-013', 3], // Close Combat
+      ['GD01-100', 2], // A Show of Resolve
+      ['ST08-014', 2], // Valiant
+      ['ST08-015', 2], // Davao
+    ],
+  },
+  {
+    id: 'oyw-zeong-elmeth-kampfer',
+    name: 'One Year War: Zeong, Elmeth & Kämpfer',
+    tagline: 'Blue / Green • Classic UC 0079–0080 Psycommu tokens, ambush & Alex Repair',
+    colors: ['Blue', 'Green'],
+    featuredCardId: 'GD04-017',
+    cards: [
+      ['GD04-017', 3], // Zeong (Wire-Guided Arm + Head tokens)
+      ['GD02-020', 3], // Elmeth (Pilot search + Link AP+2)
+      ['GD01-023', 3], // Char's Gelgoog (trash Newtype pair)
+      ['GD03-017', 4], // Kampfer (active unit raid)
+      ['GD01-030', 4], // Rick Dom (Breach 2)
+      ['ST03-006', 4], // Char's Zaku II
+      ['ST03-008', 4], // Zaku II
+      ['GD03-001', 4], // Gundam NT-1 (Alex, Repair 2 + snipe draw)
+      ['ST01-005', 3], // GM
+      ['GD02-089', 3], // Lalah Sune
+      ['GD03-090', 3], // Mikhail Kaminsky
+      ['GD03-085', 3], // Christina Mackenzie
+      ['ST03-011', 3], // Char Aznable
+      ['GD01-100', 2], // A Show of Resolve
+      ['GD01-099', 2], // Intercept Orders
+      ['GD01-125', 2], // Zanzibar
+    ],
+  },
+  {
+    id: 'double-zeta-neo-zeong',
+    name: 'Double Zeta Mega-Cannon',
+    tagline: 'Red / Green • Ramp into Lv9 ZZ Gundam board wipe & Neo Zeong barrage',
+    colors: ['Red', 'Green'],
+    featuredCardId: 'GD06-033',
+    cards: [
+      ['GD06-033', 3], // ZZ Gundam (Lv9 7/7 AoE 2 dmg + AEUG dmg+1)
+      ['GD04-033', 3], // Neo Zeong (Lv9 6/7 3 dmg on Neo Zeon deploy)
+      ['GD06-035', 4], // Zeta Gundam (Red battle kill burn)
+      ['GD06-046', 4], // Hyaku-Shiki (Gundam Team buff)
+      ['GD06-018', 4], // Elpeo Ple's Qubeley Mk-II (Breach 1)
+      ['ST03-001', 3], // Sinanju
+      ['ST03-003', 3], // Geara Zulu
+      ['ST02-002', 4], // Wing Gundam (Bird Mode)
+      ['ST03-008', 3], // Zaku II
+      ['GD06-088', 4], // Judau Ashta
+      ['GD06-084', 3], // Elpeo Ple
+      ['ST03-010', 2], // Full Frontal
+      ['GD06-110', 3], // Familial Love
+      ['GD01-107', 3], // First Contact
+      ['GD06-125', 2], // Argama (Red)
+      ['ST03-015', 2], // Rewloola
+    ],
+  },
+  {
+    id: 'zaft-le-creuset-red',
+    name: 'ZAFT Le Creuset: Providence & Duel',
+    tagline: 'Mono-Red • Pure ZAFT 5-AP synergy, Buster untap Support & DRAGOON burn',
+    colors: ['Red'],
+    featuredCardId: 'GD03-033',
+    cards: [
+      ['GD03-033', 4], // Providence Gundam (ZAFT AP+2 + attack burn)
+      ['GD01-045', 4], // Duel Gundam (Assault Shroud, top-3 deploy)
+      ['GD01-046', 4], // Buster Gundam (Support 3 + untap)
+      ['GD01-049', 4], // Blitz Gundam (First Strike buff)
+      ['GD01-054', 4], // Duel Gundam (5+ AP Breach 3)
+      ['GD01-055', 4], // BuCUE (Support 2)
+      ['ST04-006', 4], // Aegis Gundam
+      ['ST03-005', 4], // Dra-C (Sleeves)
+      ['GD03-091', 4], // Rau Le Creuset
+      ['GD01-094', 3], // Yzak Jule
+      ['GD01-095', 3], // Dearka Elthman
+      ['GD01-113', 3], // The Desert Tiger
+      ['ST03-013', 2], // Close Combat
+      ['GD01-127', 3], // Gamow
+    ],
+  },
+  {
+    id: 'gjallarhorn-bael-kimaris',
+    name: 'Gjallarhorn: Gundam Bael & Kimaris',
+    tagline: 'Red / White • High-Maneuver Bael recursion, Vidar sniping & Graze walls',
+    colors: ['Red', 'White'],
+    featuredCardId: 'GD06-034',
+    cards: [
+      ['GD06-034', 3], // Gundam Bael (High-Maneuver + top-4 deploy)
+      ['GD06-038', 3], // Gundam Kimaris Vidar (Breach 3 + 3 dmg snipe)
+      ['GD06-036', 4], // Gundam Vidar (Link ping)
+      ['GD06-043', 4], // Julieta's Reginlaze (Gjallarhorn buff)
+      ['GD02-070', 3], // Gundam Kimaris (trash loot)
+      ['GD02-082', 4], // Gaelio's Schwalbe Graze (Conditional Blocker)
+      ['ST05-007', 4], // McGillis' Schwalbe Graze
+      ['ST05-008', 4], // Graze Commander Type
+      ['ST01-008', 3], // Demi Trainer
+      ['GD06-089', 3], // McGillis Fareed (Red)
+      ['GD06-090', 4], // Vidar (treated as Gaelio Bauduin)
+      ['ST05-012', 3], // McGillis Fareed (White)
+      ['ST03-013', 3], // Close Combat
+      ['ST01-014', 2], // Unforeseen Incident
+      ['GD06-126', 3], // Skipjack-class Warship
+    ],
+  },
+  {
+    id: 'gundam-age-generations',
+    name: 'Gundam AGE Generations',
+    tagline: 'Green / Purple • Asuno EX-Resource ramp to Lv7+ & Vagan High-Maneuver',
+    colors: ['Green', 'Purple'],
+    featuredCardId: 'GD03-019',
+    cards: [
+      ['GD03-019', 4], // Gundam AGE-2 Normal (taunt + EX Resource)
+      ['GD02-021', 4], // Gundam AGE-1 Normal (EX Resource ramp)
+      ['GD05-021', 3], // Gundam AGE-2 Double Bullet (AP+4 + dmg reduce)
+      ['GD02-023', 4], // Gundam AGE-1 Spallow (Lv7+ First Strike)
+      ['GD02-027', 3], // Gundam AGE-1 Titus (Breach 3)
+      ['GD03-054', 3], // Zeydra (High-Maneuver + Vagan destroy)
+      ['GD03-059', 4], // Zedas R (Vagan exile buff)
+      ['ST05-004', 3], // Graze Custom
+      ['ST03-007', 3], // Zaku I
+      ['GD02-088', 4], // Flit Asuno
+      ['GD03-088', 4], // Asemu Asuno
+      ['GD03-094', 3], // Zeheart Galette
+      ['GD02-103', 3], // AGE Device
+      ['ST09-009', 2], // Giant Killing
+      ['GD02-124', 3], // Diva
+    ],
+  },
 ];
 
 // Validate deck specs & collect unique card IDs
@@ -355,7 +604,7 @@ function extractKeywords(raw) {
     if (/^<Blocker>/.test(line)) kws.push({ name: 'Blocker' });
     if (/^<First Strike>/.test(line)) kws.push({ name: 'First Strike' });
     if (/^<High-Maneuver>/.test(line)) kws.push({ name: 'High-Maneuver' });
-    if (/^<Suppression>/.test(line)) kws.push({ name: 'Suppression' });
+    if (/^[<\[]Suppression[>\]]/.test(line)) kws.push({ name: 'Suppression' });
     const mRep = line.match(/^<Repair\s+(\d+)>/);
     if (mRep) kws.push({ name: 'Repair', amount: Number(mRep[1]) });
     const mBre = line.match(/^<Breach\s+(\d+)>/);
@@ -577,10 +826,55 @@ export const TOKENS: Record<string, TokenDef> = {
     traits: ['Gundam Fighter'],
     keywords: [],
   },
+  'T-PARTS': {
+    id: 'T-PARTS',
+    name: 'Parts',
+    kind: 'UNIT_TOKEN',
+    ap: 1,
+    hp: 1,
+    traits: ['League Militaire'],
+    keywords: [],
+  },
+  'T-TURN-X-ARMS': {
+    id: 'T-TURN-X-ARMS',
+    name: 'Turn X (Arms)',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 3,
+    traits: ['Ghingnham Fleet', 'Long-Range Weapon'],
+    keywords: [],
+  },
+  'T-TURN-X-LEGS': {
+    id: 'T-TURN-X-LEGS',
+    name: 'Turn X (Legs)',
+    kind: 'UNIT_TOKEN',
+    ap: 3,
+    hp: 2,
+    traits: ['Ghingnham Fleet', 'Long-Range Weapon'],
+    keywords: [],
+  },
+  'T-WIRE-ARM': {
+    id: 'T-WIRE-ARM',
+    name: 'Wire-Guided Arm',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 1,
+    traits: ['Zeon'],
+    keywords: [],
+  },
+  'T-ZEONG-HEAD': {
+    id: 'T-ZEONG-HEAD',
+    name: 'Zeong (Head)',
+    kind: 'UNIT_TOKEN',
+    ap: 3,
+    hp: 1,
+    traits: ['Zeon'],
+    keywords: [],
+  },
 };
 `;
 
-const decksTs = `// 12 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+const decksTs = `// 22 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
 import type { CardColor } from './cards.ts';
 
 export interface DeckEntry {

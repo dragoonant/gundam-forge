@@ -24,36 +24,60 @@ const HIGH_PRIORITY_THREAT_IDS = new Set<string>([
   'GD01-024', // Wing Gundam Zero (board wipe)
   'GD01-029', // Shenlong (destroys blocker on attack)
   'GD02-001', // Psycho Gundam
+  'GD02-002', // Gundam Epyon (untaps after battle KO!)
   'GD02-036', // Qubeley (pings on attack)
+  'GD02-053', // Gundam X (Satellite Cannon suppression)
+  'GD03-018', // Altron Gundam (5 dmg to Blocker on attack)
+  'GD03-019', // Gundam AGE-2 Normal (taunt + pressure)
+  'GD03-033', // Providence Gundam (DRAGOON suppression)
+  'GD03-049', // Gundam Exia (Trans-Am) (shield KO trigger)
+  'GD04-017', // Zeong (spawns tokens + Head on KO)
+  'GD04-018', // Gundam Pharact (places EX Resource + sniper)
+  'GD04-033', // Neo Zeong (Neo Zeon aura + massive stats)
+  'GD04-049', // Gundam DX (Twin Satellite Cannon nuke)
   'GD04-050', // Destiny Gundam (recurs Minerva Squad from trash)
+  'GD04-054', // Gundam Virtue (Trans-Am) (instant destroy)
   'GD04-065', // Banshee Norn (all enemies AP-1 + unrest)
   'GD04-066', // Unicorn Awakened (debuffs on every Command)
+  'GD04-067', // Turn A Gundam (copies keywords from trash)
+  'GD05-001', // V2 Gundam (Wings of Light multi-threat)
   'GD05-002', // Strike Freedom (bounces enemy units + draw)
   'GD05-017', // Nu Gundam (damage-only battle)
+  'GD05-018', // Gundam Calibarn (EX Resource dmg shields)
   'GD05-033', // Master Gundam (5 dmg to shields)
   'GD05-049', // Sazabi
   'GD05-051', // Barbatos Lupus Rex (untaps every turn)
   'GD05-067', // Wing Gundam Zero (EW) (rests on attack)
   'GD05-068', // Shining Gundam Super Mode (Suppression)
   'GD06-002', // Infinite Justice (heals + bounces)
+  'GD06-019', // Turn X (taunt + limb tokens)
+  'GD06-033', // ZZ Gundam (AEUG +1 dmg aura + High Mega Cannon)
+  'GD06-034', // Gundam Bael (Bael rush closer)
   'GD06-050', // Legend Gundam
   'ST03-001', // Sinanju (pings on shield break)
+  'ST08-001', // Xi Gundam (cost-reduced atmospheric boss)
+  'ST08-006', // Penelope (flight closer)
 ]);
 
 // Commands that shine as defensive combat counters during the opponent's attack
 const DEFENSIVE_COUNTER_IDS = new Set<string>([
   'ST01-014', // Unforeseen Incident (AP-3 during battle)
+  'ST02-014', // Siege Ploy (rest enemy Unit HP<=5)
   'ST04-013', // Hawk of Endymion (bounce HP<=3 attacker)
+  'GD01-117', // The Witch and the Bride (bounce enemy Unit Lv<=5)
   'GD05-110', // Darkness Finger (2 dmg to attacker)
   'ST03-013', // Close Combat (2 dmg to attacker)
   'GD01-099', // Intercept Orders (rest 1-2 enemy units)
   'ST09-009', // Giant Killing (destroy active enemy unit AP<=4)
+  'GD06-110', // Familial Love (defensive counter)
 ]);
 
 // Combat-trick AP buff Commands (also strong when defending with an active Blocker)
 const COMBAT_TRICK_BUFF_IDS = new Set<string>([
   'ST03-012', // Indignation (+2 AP this turn)
   'ST05-013', // With Iron and Blood (+3 AP, 1 self dmg)
+  'GD01-113', // The Desert Tiger (+3 AP ZAFT trick)
+  'ST08-013', // Lady Luck (combat boost)
 ]);
 
 function countReadyDefensiveCounters(state: GameState, seat: Seat): {

@@ -32,6 +32,21 @@ import {
 import { canPayCost, payResourceCost, placeExResource, placeResourceFromDeck, setResourcesActive } from './resources.ts';
 import { shuffleDeterministic } from './rng.ts';
 import type { ChoiceOption, GameState, PendingChoice, Seat, UnitInPlay } from './types.ts';
+import {
+  executeExpansionActivate,
+  getExpansionActivates,
+  handleExpansionBurst,
+  handleExpansionTrigger,
+  onExpansionAttack,
+  onExpansionAttackerDestroyedEnemyUnit,
+  onExpansionBaseDeployed,
+  onExpansionUnitDeployed,
+  onExpansionUnitDestroyed,
+  onExpansionUnitPaired,
+  resolveExpansionCommand,
+  resolveExpansionPendingChoice,
+  type ExpansionHelpers,
+} from './effectsExpansion.ts';
 
 export interface ActivateOption {
   sourceUid: string;
@@ -182,6 +197,9 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
   const p = state.players[seat];
   const opp = state.players[otherSeat(seat)];
   const isMain = state.phase === 'main' && state.activeSeat === seat;
+
+  // Expansion activated abilities (supports both Main and Battle Action windows)
+  out.push(...getExpansionActivates(state, seat));
   if (!isMain) return out;
 
   // Units
@@ -350,6 +368,7 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
 }
 
 export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: string, abilityKey: string): void {
+  if (executeExpansionActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
 
@@ -373,7 +392,7 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
           min: 1,
           max: 1,
           options: opts,
-          continuation: { handler: 'BUFF_FRIENDLY_AP', data: { amount: stats.keywords.support, scope: 'turn', via: u.cardId } },
+          continuation: { handler: 'BUFF_FRIENDLY_AP', data: { amount: stats.keywords.support, scope: 'turn', via: u.cardId, sourceUid: u.uid } },
         });
       }
       return;
@@ -770,6 +789,7 @@ export function resolveCommandEffect(state: GameState, seat: Seat, cardId: strin
       return;
     }
     default:
+      resolveExpansionCommand(state, seat, cardId, viaBurst, EXP_HELPERS);
       return;
   }
 }
@@ -1013,6 +1033,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onExpansionBaseDeployed(state, seat, cardId, EXP_HELPERS);
           return;
       }
     }
@@ -1332,6 +1353,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onExpansionUnitDeployed(state, seat, u, EXP_HELPERS);
           return;
       }
     }
@@ -1583,6 +1605,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onExpansionUnitPaired(state, seat, u, pilotCardId, EXP_HELPERS);
           return;
       }
     }
@@ -1802,6 +1825,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           }
           return;
         default:
+          handleExpansionTrigger(state, seat, 'EXP_PILOT_PAIR_TRIGGER', { unitUid, pilotCardId, linked }, EXP_HELPERS);
           return;
       }
     }
@@ -2050,6 +2074,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onExpansionAttack(state, seat, u, EXP_HELPERS);
           return;
       }
     }
@@ -2157,6 +2182,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           }
           return;
         default:
+          handleExpansionTrigger(state, seat, 'EXP_PILOT_ATTACK_TRIGGER', { unitUid: attackerUid, pilotCardId }, EXP_HELPERS);
           return;
       }
     }
@@ -2276,6 +2302,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onExpansionUnitDestroyed(state, seat, data, EXP_HELPERS);
           return;
       }
     }
@@ -2424,6 +2451,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
     }
 
     default:
+      handleExpansionTrigger(state, seat, handler, data, EXP_HELPERS);
       return;
   }
 }
@@ -2453,6 +2481,7 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
         return;
       }
       logEvent(state, 'BURST_TRIGGER', seat, `Player ${seat + 1} activated 【Burst】 on ${def.name}!`, { cardId });
+      if (handleExpansionBurst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
       if (def.type === 'PILOT') {
         // GD05-089 Master Asia: If >=3 MF cards in trash, may deploy as 3/3 Unit instead
         if (
@@ -2667,6 +2696,23 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
               via: viaId,
             }
           );
+          // GD01-046 Buster Gundam: 【During Pair (Coordinator)】【Once per Turn】When giving AP via <Support> to a (ZAFT) Unit, set Buster Gundam active!
+          if (viaId === 'GD01-046' && typeof data.sourceUid === 'string') {
+            const src = p.units.find(x => x.uid === data.sourceUid);
+            if (
+              src &&
+              pilotHasTrait(src, 'Coordinator') &&
+              !src.usedAbilitiesThisTurn.includes('GD01-046-unrest') &&
+              unitHasTrait(fu, 'ZAFT', state, seat)
+            ) {
+              src.usedAbilitiesThisTurn.push('GD01-046-unrest');
+              src.rested = false;
+              logEvent(state, 'ACTIVE_UNIT', seat, 'Buster Gundam set itself active after supporting a (ZAFT) Unit!', {
+                cardId: src.cardId,
+                unitUid: src.uid,
+              });
+            }
+          }
         }
       }
       return;
@@ -3305,6 +3351,7 @@ export function resolvePendingChoice(state: GameState, choiceIds: string[]): voi
     }
 
     default:
+      resolveExpansionPendingChoice(state, seat, handler, data, choiceIds, EXP_HELPERS);
       return;
   }
 }
@@ -3357,6 +3404,9 @@ export function onAttackerDestroyedEnemyUnit(
   if (attacker.pilot?.cardId === 'ST05-011' && isUnitLinked(attacker)) {
     pushTrigger(state, attackerSeat, 'AKIHIRO_TRASH_RECOVER', {});
   }
+
+  // Expansion on-battle-KO triggers (Epyon untap, Zechs draw, Yzak draw, Zeta Red burn, Penelope Flight rest)
+  onExpansionAttackerDestroyedEnemyUnit(state, attackerSeat, attacker, isBattle);
 }
 
 export function triggerEndStepEffects(state: GameState, seat: Seat): void {
@@ -3389,5 +3439,16 @@ export function triggerEndStepEffects(state: GameState, seat: Seat): void {
   }
 }
 
-// Explicit registry proving 100% of all 174 authored cards are implemented (verified by tools/audit-cards.ts)
+const EXP_HELPERS: ExpansionHelpers = {
+  setPending,
+  deployUnitInstance,
+  unitOptions,
+  trashOptions,
+  handOptions,
+  startLookAndPick: (state, seat, count, sourceCardId, prompt, filter, restDestination = 'bottom') => {
+    startLookTopDeck(state, seat, count, sourceCardId, prompt, filter, restDestination === 'trash' ? 'trash' : 'bottom_random');
+  },
+};
+
+// Explicit registry proving 100% of all authored cards are implemented (verified by tools/audit-cards.ts)
 export const IMPLEMENTED_CARD_IDS: Set<string> = new Set(Object.keys(CARDS));

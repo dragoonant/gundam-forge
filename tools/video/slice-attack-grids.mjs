@@ -178,8 +178,13 @@ const TOKEN_SLUG_MAP = {
   'T-GUNTANK': 'guntank-blue-unit',
   'T-ZAKU-II': 'zaku-ii-green-unit',
   'T-CHARS-ZAKU-II': 'char-s-zaku-ii-green-unit',
-  'T-FATUM-00': 'justice-gundam-white-unit',
+  'T-FATUM-00': 'token-t-fatum-00',
   'T-MASTER-ASIA': 'master-gundam-red-unit',
+  'T-PARTS': 'victory-gundam-blue-unit',
+  'T-TURN-X-ARMS': 'turn-x-green-unit',
+  'T-TURN-X-LEGS': 'turn-x-green-unit',
+  'T-WIRE-ARM': 'zeong-green-unit',
+  'T-ZEONG-HEAD': 'zeong-green-unit',
 };
 for (const [tokenId, slug] of Object.entries(TOKEN_SLUG_MAP)) {
   if (slugHashes[slug]) {

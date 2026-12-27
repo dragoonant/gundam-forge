@@ -30,7 +30,14 @@ import {
   isUnitLinked,
   otherSeat,
 } from './query.ts';
-import { canPayCost, payResourceCost, placeExResource, placeResourceFromDeck } from './resources.ts';
+import {
+  canPayCost,
+  countExResources,
+  payResourceCost,
+  payResourceCostDetailed,
+  placeExResource,
+  placeResourceFromDeck,
+} from './resources.ts';
 import { shuffleDeterministic } from './rng.ts';
 import type {
   Action,
@@ -212,6 +219,9 @@ function hasPlayableActionCommand(state: GameState, seat: Seat): boolean {
     if (canPayCost(state, seat, level, cost) && canCommandTargetExist(state, seat, def.id)) {
       return true;
     }
+  }
+  if (state.phase === 'battle_action' && getLegalActivates(state, seat).length > 0) {
+    return true;
   }
   return false;
 }
@@ -449,6 +459,8 @@ function finishBattleEndStep(state: GameState): void {
       u.tempApBattle = 0;
       u.tempApEnemyDebuffBattle = 0;
       u.tempKeywordsBattle = [];
+      u.damageReductionBattle = 0;
+      u.redirectBattleDmgTo = null;
     }
   }
   state.battle = null;
@@ -511,6 +523,7 @@ function checkHandLimitAndAdvanceTurn(state: GameState): void {
 
   // Cleanup Step: expire "during this turn" effects & reset Once per Turn flags for BOTH players (audit #5!)
   for (const s of [0, 1] as Seat[]) {
+    state.players[s].penelopeRestOnKillThisTurn = false;
     if (state.players[s].base) {
       state.players[s].base!.usedAbilitiesThisTurn = [];
     }
@@ -526,6 +539,9 @@ function checkHandLimitAndAdvanceTurn(state: GameState): void {
       u.cantAttackPlayerThisTurn = false;
       u.canAttackActiveThisTurn = null;
       u.damageReductionNextTurn = 0;
+      u.damageReductionTurn = 0;
+      u.damageReductionBattle = 0;
+      u.redirectBattleDmgTo = null;
       u.drawOnDestroyThisTurn = false;
     }
   }
@@ -620,6 +636,11 @@ export function legalActions(state: GameState): Action[] {
         actions.push({ type: 'PLAY_COMMAND', cardUid: c.uid });
       }
     }
+    if (state.phase === 'battle_action') {
+      for (const act of getLegalActivates(state, prio)) {
+        actions.push({ type: 'ACTIVATE_ABILITY', sourceUid: act.sourceUid, abilityKey: act.abilityKey });
+      }
+    }
     return actions;
   }
 
@@ -660,11 +681,11 @@ export function legalActions(state: GameState): Action[] {
         actions.push({ type: 'DEPLOY_BASE', cardUid: c.uid });
       }
     } else if (def.type === 'PILOT') {
-      if (affordable) {
-        for (const u of p.units) {
-          if (u.pilot === null) {
-            actions.push({ type: 'PAIR_PILOT', cardUid: c.uid, targetUnitUid: u.uid });
-          }
+      for (const u of p.units) {
+        if (u.pilot !== null || u.cantPairPilot) continue;
+        const freeChristina = def.id === 'GD03-085' && getCardOrTokenMeta(u.cardId).name.includes('Gundam NT-1');
+        if (affordable || (freeChristina && canPayCost(state, seat, level, 0))) {
+          actions.push({ type: 'PAIR_PILOT', cardUid: c.uid, targetUnitUid: u.uid });
         }
       }
     } else if (def.type === 'COMMAND') {
@@ -675,7 +696,7 @@ export function legalActions(state: GameState): Action[] {
         // Q23: Command with 【Pilot】 can be paired onto an unpaired Unit during Main Phase
         if (def.commandPilotName) {
           for (const u of p.units) {
-            if (u.pilot === null) {
+            if (u.pilot === null && !u.cantPairPilot) {
               actions.push({ type: 'PLAY_COMMAND', cardUid: c.uid, asPilotTargetUid: u.uid });
             }
           }
@@ -815,6 +836,15 @@ export function apply(prevState: GameState, action: Action): GameState {
           detail: 'Intercepted attack with <Blocker>',
         }
       );
+      // GD06-097 Harry Ord: 【Once per Turn】When this Unit activates <Blocker>, set it as active.
+      if (blocker.pilot?.cardId === 'GD06-097' && !blocker.usedAbilitiesThisTurn.includes('GD06-097-unrest')) {
+        blocker.usedAbilitiesThisTurn.push('GD06-097-unrest');
+        blocker.rested = false;
+        logEvent(state, 'ACTIVE_UNIT', defSeat, `Harry Ord set ${getCardOrTokenMeta(blocker.cardId).name} back to active!`, {
+          cardId: blocker.cardId,
+          unitUid: blocker.uid,
+        });
+      }
     }
     enterBattleActionStep(state);
     return state;
@@ -898,9 +928,20 @@ export function apply(prevState: GameState, action: Action): GameState {
     }
     if (!canCommandTargetExist(state, seat, def.id)) throw new Error('No legal target for Command.');
 
-    payResourceCost(state, seat, cost);
+    const { exSpent } = payResourceCostDetailed(state, seat, cost);
     p.hand.splice(idx, 1);
     p.trash.push(card);
+    // GD04-085 Suletta Mercury (Green): 【During Link】【Once per Turn】When playing (Academy) Command using an EX Resource and 0 EX left, place 1 rested EX Resource.
+    if (exSpent > 0 && def.traits.includes('Academy') && countExResources(state, seat) === 0) {
+      for (const u of p.units) {
+        if (u.pilot?.cardId === 'GD04-085' && isUnitLinked(u) && !u.usedAbilitiesThisTurn.includes('GD04-085-ex')) {
+          u.usedAbilitiesThisTurn.push('GD04-085-ex');
+          placeExResource(state, seat, true);
+          logEvent(state, 'RESOURCE_ADD', seat, 'Suletta Mercury placed 1 rested EX Resource!', { cardId: 'GD04-085' });
+          break;
+        }
+      }
+    }
     logEvent(state, 'COMMAND_PLAY', seat, `Player ${seat + 1} played Command ${def.name}.`, {
       cardId: def.id,
       sourceCardId: def.id,
@@ -922,6 +963,23 @@ export function apply(prevState: GameState, action: Action): GameState {
         state.endActionConsecutivePasses = 0;
         state.endActionPrioritySeat = otherSeat(seat);
         if (state.pending === null) tryAutoPassEndAction(state);
+      }
+    }
+    return state;
+  }
+
+  // Allow 【Activate･Action】 abilities during battle_action step too!
+  if (action.type === 'ACTIVATE_ABILITY' && state.phase === 'battle_action' && state.battle) {
+    const prio = state.battle.actionPrioritySeat;
+    executeActivateAbility(state, prio, action.sourceUid, action.abilityKey);
+    processTriggerQueue(state);
+    if (state.winner === null && state.battle) {
+      if (state.pending === null && isBattleParticipantGone(state)) {
+        finishBattleEndStep(state);
+      } else {
+        state.battle.consecutivePasses = 0;
+        state.battle.actionPrioritySeat = otherSeat(prio);
+        if (state.pending === null) tryAutoPassBattleAction(state);
       }
     }
     return state;
@@ -992,10 +1050,12 @@ export function apply(prevState: GameState, action: Action): GameState {
     const def = CARDS[card.cardId];
     if (!def || def.type !== 'PILOT') throw new Error('Not a Pilot.');
     const targetU = p.units.find(u => u.uid === action.targetUnitUid);
-    if (!targetU || targetU.pilot !== null) throw new Error('Invalid Pilot target Unit.');
+    if (!targetU || targetU.pilot !== null || targetU.cantPairPilot) throw new Error('Invalid Pilot target Unit.');
     const { level, cost } = getEffectivePlayCost(state, seat, def.id, 'hand');
-    if (!canPayCost(state, seat, level, cost)) throw new Error('Cannot pay Pilot cost.');
-    payResourceCost(state, seat, cost);
+    const effCost =
+      def.id === 'GD03-085' && getCardOrTokenMeta(targetU.cardId).name.includes('Gundam NT-1') ? 0 : cost;
+    if (!canPayCost(state, seat, level, effCost)) throw new Error('Cannot pay Pilot cost.');
+    payResourceCost(state, seat, effCost);
     p.hand.splice(idx, 1);
     targetU.pilot = card;
     const linked = isUnitLinked(targetU);
