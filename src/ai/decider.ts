@@ -8,6 +8,7 @@ import {
   legalActions,
   nextRand,
   otherSeat,
+  whyNotAttack,
   type Action,
   type AiDifficulty,
   type GameState,
@@ -95,6 +96,33 @@ function countReadyDefensiveCounters(state: GameState, seat: Seat): {
   return { count, bestValue, minCostNeeded };
 }
 
+function canUnitAttackNow(state: GameState, seat: Seat, u: UnitInPlay): boolean {
+  return state.phase === 'main' && state.activeSeat === seat && whyNotAttack(state, seat, u.uid) === null;
+}
+
+function splitUnitAp(
+  state: GameState,
+  ownerSeat: Seat,
+  u: UnitInPlay
+): { effectiveAp: number; persistentAp: number; usableTempAp: number } {
+  const s = getEffectiveStats(state, ownerSeat, u);
+  const tempBuff = Math.max(0, u.tempApTurn + u.tempApBattle);
+  const persistentAp = Math.max(
+    0,
+    s.ap + (u.tempApEnemyDebuffTurn ?? 0) + (u.tempApEnemyDebuffBattle ?? 0) - tempBuff
+  );
+
+  // Temporary AP expires at Cleanup Step! It only has value if this unit is currently in battle
+  // OR can still legally declare an attack during this Main Phase (never on rested/summoning-sick units!).
+  const inBattleNow =
+    state.battle !== null &&
+    (state.battle.attackerUid === u.uid ||
+      (state.battle.target.kind === 'unit' && state.battle.target.unitUid === u.uid));
+  const usableTempAp = inBattleNow || canUnitAttackNow(state, ownerSeat, u) ? tempBuff : 0;
+
+  return { effectiveAp: s.ap, persistentAp, usableTempAp };
+}
+
 function unitThreatScore(
   state: GameState,
   ownerSeat: Seat,
@@ -103,7 +131,10 @@ function unitThreatScore(
   defenderHasBase: boolean
 ): number {
   const s = getEffectiveStats(state, ownerSeat, u);
-  let val = s.ap * 42 + s.currentHp * 26 + 48;
+  const { persistentAp, usableTempAp } = splitUnitAp(state, ownerSeat, u);
+  // Persistent AP drives board control (a 5/2 threatens Bases & trades up every turn!).
+  // Temporary turn AP is valued modestly and ONLY when the unit can actually attack this turn.
+  let val = persistentAp * 52 + usableTempAp * 14 + s.currentHp * 22 + 44;
 
   // Paired/Linked units represent 2-for-1 card advantage & Link tempo
   if (s.isLinked) val += 58;
@@ -126,9 +157,10 @@ function unitThreatScore(
     val += 24;
   }
 
-  // High-AP attacker threatening to one-shot Base or Shields
-  if (s.ap >= 4 && (!defenderHasBase || defenderShields <= 3)) {
-    val += (s.ap - 3) * 18;
+  // High-AP board dominance (4+ AP units smash Bases & dominate trades on every turn)
+  if (persistentAp >= 4) {
+    const lowDefMult = !defenderHasBase || defenderShields <= 3 ? 1.2 : 1.0;
+    val += Math.round((persistentAp - 3) * 26 * lowDefMult);
   }
 
   if (!u.rested) val += 10;
@@ -211,11 +243,11 @@ function assessIncomingLethalThreat(state: GameState, defenderSeat: Seat): {
 }
 
 function shieldCurveValue(shields: number): number {
-  // Progressive shield value: early shields (3-6) are lower priority than board control,
-  // while the last 0-2 shields represent immediate lethal pressure!
+  // Progressive shield value: early shields (4-6) allow profitable board-control value trades,
+  // while keeping strong tempo pressure and making the last 1-2 shields top priority!
   let total = 0;
   for (let i = 1; i <= shields; i++) {
-    total += i === 1 ? 420 : i === 2 ? 340 : 255;
+    total += i === 1 ? 440 : i === 2 ? 330 : i === 3 ? 245 : 205;
   }
   return total;
 }
@@ -234,7 +266,7 @@ export function evaluateState(state: GameState, seat: Seat, tacticalHard = false
   if (tacticalHard) {
     score += shieldCurveValue(me.shields.length) - shieldCurveValue(opp.shields.length);
   } else {
-    score += me.shields.length * 360 - opp.shields.length * 380;
+    score += me.shields.length * 240 - opp.shields.length * 245;
   }
   if (me.base) {
     const bHp = Math.max(0, getCardOrTokenMeta(me.base.cardId).hp - me.base.damage);
@@ -254,13 +286,41 @@ export function evaluateState(state: GameState, seat: Seat, tacticalHard = false
       score += unitThreatScore(state, seat, u, opp.shields.length, Boolean(opp.base));
     }
     for (const u of opp.units) {
-      // Slightly higher weight on removing opponent's high-value threats than equal own stats
-      score -= Math.round(unitThreatScore(state, oppSeat, u, me.shields.length, Boolean(me.base)) * 1.08);
+      // Board-control emphasis: removing opponent's high-AP/high-value threats beats equal stats
+      score -= Math.round(unitThreatScore(state, oppSeat, u, me.shields.length, Boolean(me.base)) * 1.1);
+    }
+    // Board presence advantage: owning more bodies compounds value trades and lethal pressure!
+    score += (me.units.length - opp.units.length) * 32;
+
+    // Rested-unit vulnerability: during our Main Phase, recognize if resting a unit exposes it
+    // to a clean free kill on opponent's upcoming turn (encourages clean trades over reckless pokes!)
+    if (state.activeSeat === seat && state.phase === 'main' && !state.battle && opp.units.length > 0) {
+      const oppAttackers = opp.units
+        .filter(eu => !(eu.rested && eu.cantUnrestNextStart))
+        .map(eu => {
+          const es = getEffectiveStats(state, oppSeat, eu);
+          const { persistentAp } = splitUnitAp(state, oppSeat, eu);
+          return { ap: persistentAp, hp: es.currentHp, fs: es.keywords.firstStrike };
+        });
+      let vulnerableCount = 0;
+      for (const myU of me.units) {
+        if (!myU.rested) continue;
+        const ms = getEffectiveStats(state, seat, myU);
+        const { persistentAp: myAp } = splitUnitAp(state, seat, myU);
+        const getsCleanKilled = oppAttackers.some(
+          ea => ea.ap >= ms.currentHp && (ea.fs || myAp < ea.hp)
+        );
+        if (getsCleanKilled) vulnerableCount++;
+      }
+      if (vulnerableCount > 0) {
+        score -= Math.min(vulnerableCount, oppAttackers.length) * 26;
+      }
     }
   } else {
     for (const u of me.units) {
       const s = getEffectiveStats(state, seat, u);
-      let val = s.ap * 38 + s.currentHp * 26 + 45;
+      const { persistentAp, usableTempAp } = splitUnitAp(state, seat, u);
+      let val = persistentAp * 42 + usableTempAp * 14 + s.currentHp * 24 + 45;
       if (s.isLinked) val += 38;
       else if (s.isPaired) val += 20;
       if (s.keywords.blocker) val += 30 + (!u.rested ? 18 : 0);
@@ -268,13 +328,15 @@ export function evaluateState(state: GameState, seat: Seat, tacticalHard = false
       if (s.keywords.suppression) val += 44;
       if (s.keywords.firstStrike) val += 26;
       val += s.keywords.breach * 14 + s.keywords.repair * 12 + s.keywords.support * 10;
-      if (!u.rested) val += 12;
+      if (!u.rested) val += 10;
       score += val;
     }
 
     for (const u of opp.units) {
       const s = getEffectiveStats(state, oppSeat, u);
-      let val = s.ap * 40 + s.currentHp * 27 + 48;
+      const { persistentAp, usableTempAp } = splitUnitAp(state, oppSeat, u);
+      let val = persistentAp * 50 + usableTempAp * 14 + s.currentHp * 24 + 48;
+      if (persistentAp >= 4) val += (persistentAp - 3) * 28;
       if (s.isLinked) val += 40;
       else if (s.isPaired) val += 20;
       if (s.keywords.blocker) val += 32 + (!u.rested ? 18 : 0);
@@ -408,23 +470,112 @@ function actionPrior(state: GameState, seat: Seat, act: Action, tacticalHard = f
       if (me.base && !me.base.isToken && me.base.damage === 0) return -60;
       if (tacticalHard && me.shields.length <= 2) return 55;
       return 12;
+    case 'ACTIVATE_ABILITY': {
+      // Prevent mutual <Support> / CGS Mobile Worker rest-locks that strand all attackers!
+      if (act.abilityKey === 'SUPPORT' || act.abilityKey === 'ST05-003-PING') {
+        const src = me.units.find(u => u.uid === act.sourceUid);
+        if (!src) return -100;
+        const srcStats = getEffectiveStats(state, seat, src);
+        const buffAmt = act.abilityKey === 'SUPPORT' ? srcStats.keywords.support : 1;
+
+        // Only consider resting to buff if ANOTHER friendly unit can actually attack THIS turn!
+        const attackReadyAllies = me.units.filter(
+          u => u.uid !== src.uid && canUnitAttackNow(state, seat, u)
+        );
+        if (attackReadyAllies.length === 0) {
+          return -600;
+        }
+
+        const srcCanAttack = canUnitAttackNow(state, seat, src);
+        // If supporter is summoning-sick (cannot attack this turn anyway), tapping it for <Support> is FREE value!
+        if (!srcCanAttack) {
+          return 28;
+        }
+
+        // If supporter CAN attack, only support when +buffAmt crosses a real kill or base-break threshold!
+        const oppSeat = otherSeat(seat);
+        const oppBaseHp = opp.base ? Math.max(0, getCardOrTokenMeta(opp.base.cardId).hp - opp.base.damage) : 0;
+        let unlocksThreshold = false;
+        for (const ally of attackReadyAllies) {
+          const aStats = getEffectiveStats(state, seat, ally);
+          for (const eu of opp.units) {
+            if (!eu.rested) continue;
+            const eStats = getEffectiveStats(state, oppSeat, eu);
+            if (aStats.ap < eStats.currentHp && aStats.ap + buffAmt >= eStats.currentHp) {
+              unlocksThreshold = true;
+              break;
+            }
+          }
+          if (unlocksThreshold) break;
+          // Breaking Base in one swing is useful when we have Breach/High-Maneuver or extra attackers to follow up
+          if (
+            oppBaseHp > 0 &&
+            aStats.ap < oppBaseHp &&
+            aStats.ap + buffAmt >= oppBaseHp &&
+            (attackReadyAllies.length >= 2 || aStats.keywords.breach > 0 || aStats.keywords.highManeuver)
+          ) {
+            unlocksThreshold = true;
+            break;
+          }
+        }
+        return unlocksThreshold ? 6 : -95;
+      }
+      return 8;
+    }
     case 'DECLARE_ATTACK': {
+      const attacker = me.units.find(u => u.uid === act.attackerUid);
+      const aStats = attacker ? getEffectiveStats(state, seat, attacker) : null;
+      const oppSeat = otherSeat(seat);
+
+      // Immediate lethal on empty shields & no base always takes top priority!
+      if (act.target.kind === 'player' && !opp.base && opp.shields.length === 0) {
+        return 220;
+      }
+
       if (tacticalHard) {
-        const attacker = me.units.find(u => u.uid === act.attackerUid);
-        const aStats = attacker ? getEffectiveStats(state, seat, attacker) : null;
         // Do NOT give a blind attack bonus to an upright Blocker when we are defending low shields!
         if (aStats?.keywords.blocker && opp.units.length > 0 && me.shields.length <= 2) {
           return -35;
         }
-        // Encourage surgically attacking high-value rested enemy Units when opponent threatens us
-        if (act.target.kind === 'unit') {
-          const targetUnitUid = act.target.unitUid;
-          const targetU = opp.units.find(u => u.uid === targetUnitUid);
+        if (act.target.kind === 'unit' && attacker && aStats) {
+          const targetUid = act.target.unitUid;
+          const targetU = opp.units.find(u => u.uid === targetUid);
           if (targetU) {
-            const tThreat = unitThreatScore(state, otherSeat(seat), targetU, me.shields.length, Boolean(me.base));
-            if (tThreat >= 280) return 38;
+            const tStats = getEffectiveStats(state, oppSeat, targetU);
+            const killsTarget = aStats.ap >= tStats.currentHp;
+            const attackerSurvives =
+              (aStats.keywords.firstStrike && killsTarget) || tStats.ap < aStats.currentHp;
+            const myVal = unitThreatScore(state, seat, attacker, opp.shields.length, Boolean(opp.base));
+            const targetVal = unitThreatScore(state, oppSeat, targetU, me.shields.length, Boolean(me.base));
+
+            if (killsTarget && attackerSurvives) {
+              // Clean 2-for-1 kill: eliminate enemy threat while keeping our unit alive!
+              return 36;
+            }
+            if (killsTarget && targetVal > myVal * 1.25) {
+              // Value trade-up (e.g. 2/1 destroying a rested 5/2 or boss unit!)
+              return 38;
+            }
+            if (killsTarget) {
+              return 18;
+            }
+            if (!attackerSurvives) {
+              // Avoid chump-suiciding without killing unless 2-ply follow-up finishes a huge boss
+              return -22;
+            }
+            return 10;
           }
-          return 24;
+        }
+      } else if (act.target.kind === 'unit' && attacker && aStats) {
+        const targetUid = act.target.unitUid;
+        const targetU = opp.units.find(u => u.uid === targetUid);
+        if (targetU) {
+          const tStats = getEffectiveStats(state, oppSeat, targetU);
+          const killsTarget = aStats.ap >= tStats.currentHp;
+          const survives = (aStats.keywords.firstStrike && killsTarget) || tStats.ap < aStats.currentHp;
+          if (killsTarget && (survives || tStats.ap >= aStats.ap + 2)) {
+            return 44;
+          }
         }
       }
       // Encourage attacking over staring at a full board (KB gotcha: annals-of-scrivenearth idle-board fix)
@@ -606,11 +757,14 @@ export function chooseAiAction(
 
   // Normal AI: clean 1-ply exact state-delta simulation scored against do-nothing baseline
   if (difficulty === 'normal') {
-    const candidates = sampleEvenStride(acts, 28);
+    const candidates = sampleEvenStride(acts, 32);
     let bestAct = candidates[0];
     let bestScore = -Infinity;
     for (const act of candidates) {
-      const next = apply(state, act);
+      let next = apply(state, act);
+      if (act.type === 'DECLARE_ATTACK' && next.phase === 'battle_action') {
+        next = previewPostBattleState(next);
+      }
       let val = evaluateState(next, seat, false) + actionPrior(state, seat, act, false);
       if (next.pending && next.pending.seat === seat) {
         val = onePlyBestScore(next, seat, 10, false) + actionPrior(state, seat, act, false);
@@ -624,8 +778,8 @@ export function chooseAiAction(
   }
 
   // Hard AI: tactical 2-ply rollout with crack-back lethal defense, blocker preservation,
-  // high-value target removal, defensive Action counter holding, and post-Damage-Step combat preview!
-  const candidates = sampleEvenStride(acts, 36);
+  // board-control value trading, Support discipline, defensive Action counter holding, and post-Damage-Step combat preview!
+  const candidates = sampleEvenStride(acts, 48);
   const scored1: { act: Action; next: GameState; score1: number }[] = [];
   for (const act of candidates) {
     const { next, score } = scoreHardImmediate(state, seat, act);
@@ -635,7 +789,7 @@ export function chooseAiAction(
   scored1.sort((a, b) => b.score1 - a.score1);
 
   // Always keep END_MAIN_PHASE / PASS_ACTION_STEP in the top lines so holding blockers/counters is never pruned!
-  const topLines = scored1.slice(0, 12);
+  const topLines = scored1.slice(0, 14);
   const holdAction = scored1.find(x => x.act.type === 'END_MAIN_PHASE' || x.act.type === 'PASS_ACTION_STEP');
   if (holdAction && !topLines.includes(holdAction)) {
     topLines.push(holdAction);
@@ -650,7 +804,7 @@ export function chooseAiAction(
       const sameSeat = getActingSeat(item.next) === seat;
       if (sameSeat && item.next.phase === 'main') {
         // Explore own combo follow-up (Deploy + Pair Link + Attack, or Remove Threat + Hold Blocker!)
-        const ply2 = onePlyBestScore(item.next, seat, 14, true);
+        const ply2 = onePlyBestScore(item.next, seat, 22, true);
         val = Math.max(item.score1, item.score1 * 0.25 + ply2 * 0.75);
       } else if (item.next.phase === 'battle_block' || item.next.phase === 'battle_action') {
         // Evaluate defender's sharpest Block / Action counter response!

@@ -197,4 +197,169 @@ describe('Hard AI Tactical Defense, Threat Targeting & Counter Holding', () => {
     expect(resolved.winner).toBeNull();
     expect(resolved.players[0].units.length).toBe(0);
   });
+
+  it('never mutual-supports two Gaza D (Sleeves) into zero attackers (Hard & Normal)', () => {
+    for (const diff of ['normal', 'hard'] as const) {
+      const st = makeBaseMatch(106);
+      st.turn = 4;
+      st.activeSeat = 1;
+      st.phase = 'main';
+      const ai = st.players[1];
+      const human = st.players[0];
+
+      ai.hand = [];
+      // Two ready Gaza D (Sleeves) (2/1 <Support 2>), human has empty board & no base
+      ai.units = [
+        makeUnit('ai-gaza-1', 'ST03-004', 1, 0, false),
+        makeUnit('ai-gaza-2', 'ST03-004', 1, 1, false),
+      ];
+      human.base = null;
+      human.units = [];
+
+      // Play out the entire Main Phase and confirm at least 1 attack happened (no mutual rest lock!)
+      let cur = st;
+      let attacks = 0;
+      let guard = 0;
+      while (cur.activeSeat === 1 && cur.phase === 'main' && cur.winner === null && guard < 12) {
+        const act = chooseAiAction(cur, diff);
+        if (act.type === 'DECLARE_ATTACK') attacks++;
+        cur = apply(cur, act);
+        while (cur.winner === null && (cur.phase === 'battle_block' || cur.phase === 'battle_action')) {
+          cur = apply(
+            cur,
+            cur.phase === 'battle_block'
+              ? { type: 'DECLARE_BLOCK', blockerUid: null }
+              : { type: 'PASS_ACTION_STEP' }
+          );
+        }
+        guard++;
+      }
+      expect(attacks, `${diff} AI must attack with Gaza Ds instead of stranding them`).toBe(2);
+    }
+  });
+
+  it('never uses <Support> from the only ready Gaza D targeting an already-rested Gaza D', () => {
+    for (const diff of ['normal', 'hard'] as const) {
+      const st = makeBaseMatch(107);
+      st.turn = 4;
+      st.activeSeat = 1;
+      st.phase = 'main';
+      const ai = st.players[1];
+      const human = st.players[0];
+
+      ai.hand = [];
+      // Gaza D #1 already rested, Gaza D #2 ready with +2 AP buff!
+      const g1 = makeUnit('ai-gaza-1', 'ST03-004', 1, 0, true);
+      const g2 = makeUnit('ai-gaza-2', 'ST03-004', 1, 1, false);
+      g2.tempApTurn = 2;
+      ai.units = [g1, g2];
+      human.units = [];
+
+      const act = chooseAiAction(st, diff);
+      expect(act.type, `${diff} AI must attack with buffed Gaza D instead of supporting rested ally`).toBe(
+        'DECLARE_ATTACK'
+      );
+    }
+  });
+
+  it('uses summoning-sick Gaza D <Support 2> for free to buff ready attacker into killing a 4-HP enemy', () => {
+    const st = makeBaseMatch(108);
+    st.turn = 5;
+    st.activeSeat = 1;
+    st.phase = 'main';
+    const ai = st.players[1];
+    const human = st.players[0];
+
+    ai.hand = [];
+    // Gaza D #1 ready (deployed earlier, 2/1), Gaza D #2 JUST deployed this turn (summoning-sick, 2/1 <Support 2>)
+    const readyGaza = makeUnit('ai-gaza-ready', 'ST03-004', 1, 0, false);
+    const sickGaza = makeUnit('ai-gaza-sick', 'ST03-004', 1, 1, false);
+    sickGaza.deployedTurn = 5;
+    ai.units = [readyGaza, sickGaza];
+
+    // Human has a rested 5/4 Sinanju (needs 4 AP to kill!)
+    human.units = [makeUnit('hu-sinanju', 'ST03-001', 0, 0, true)];
+
+    const act1 = chooseAiAction(st, 'hard');
+    expect(act1).toEqual({ type: 'ACTIVATE_ABILITY', sourceUid: 'ai-gaza-sick', abilityKey: 'SUPPORT' });
+    const afterSupport = apply(st, act1);
+    const pickTarget = chooseAiAction(afterSupport, 'hard');
+    expect(pickTarget).toEqual({ type: 'ANSWER_CHOICE', choiceIds: ['ai-gaza-ready'] });
+    const afterBuff = apply(afterSupport, pickTarget);
+    const attackAct = chooseAiAction(afterBuff, 'hard');
+    expect(attackAct).toEqual({
+      type: 'DECLARE_ATTACK',
+      attackerUid: 'ai-gaza-ready',
+      target: { kind: 'unit', unitUid: 'hu-sinanju' },
+    });
+  });
+
+  it('value-trades a 2/1 unit into a rested 5/2 enemy threat instead of attacking shields or base (Hard & Normal)', () => {
+    for (const hasBase of [false, true]) {
+      for (const diff of ['normal', 'hard'] as const) {
+        const st = makeBaseMatch(109);
+        st.turn = 5;
+        st.activeSeat = 1;
+        st.phase = 'main';
+        const ai = st.players[1];
+        const human = st.players[0];
+
+        ai.hand = [];
+        // AI has a 2/1 Gaza D (Sleeves)
+        ai.units = [makeUnit('ai-2-1', 'ST03-004', 1, 0, false)];
+
+        // Human has 5 shields, optional EX Base, and a rested 5/2 Sinanju (5/4 with 2 damage)
+        if (!hasBase) human.base = null;
+        const bigRested = makeUnit('hu-5-2', 'ST03-001', 0, 0, true);
+        bigRested.damage = 2;
+        human.units = [bigRested];
+
+        const act = chooseAiAction(st, diff);
+        expect(act, `${diff} AI (hasBase=${hasBase}) must value-trade 2/1 into rested 5/2`).toEqual({
+          type: 'DECLARE_ATTACK',
+          attackerUid: 'ai-2-1',
+          target: { kind: 'unit', unitUid: 'hu-5-2' },
+        });
+      }
+    }
+  });
+
+  it('takes clean 2-for-1 free kills on rested enemies over poking early shields, but still takes lethal when available', () => {
+    // 1. Clean kill: AI's 3/4 Gundam vs rested 2/2 GM while human has 5 shields
+    const stKill = makeBaseMatch(110);
+    stKill.turn = 5;
+    stKill.activeSeat = 1;
+    stKill.phase = 'main';
+    stKill.players[1].hand = [];
+    stKill.players[1].units = [makeUnit('ai-gundam', 'ST01-001', 1, 0, false)]; // 3/4
+    stKill.players[0].base = null;
+    stKill.players[0].units = [makeUnit('hu-gm', 'ST01-005', 0, 0, true)]; // 2/2 rested
+
+    const actKill = chooseAiAction(stKill, 'hard');
+    expect(actKill).toEqual({
+      type: 'DECLARE_ATTACK',
+      attackerUid: 'ai-gundam',
+      target: { kind: 'unit', unitUid: 'hu-gm' },
+    });
+
+    // 2. Lethal check: Human at 0 shields & no base -> AI attacks player to win immediately!
+    const stLethal = makeBaseMatch(111);
+    stLethal.turn = 7;
+    stLethal.activeSeat = 1;
+    stLethal.phase = 'main';
+    stLethal.players[1].hand = [];
+    stLethal.players[1].units = [makeUnit('ai-2-1', 'ST03-004', 1, 0, false)];
+    stLethal.players[0].shields = [];
+    stLethal.players[0].base = null;
+    const bigRested = makeUnit('hu-5-2', 'ST03-001', 0, 0, true);
+    bigRested.damage = 2;
+    stLethal.players[0].units = [bigRested];
+
+    const actLethal = chooseAiAction(stLethal, 'hard');
+    expect(actLethal).toEqual({
+      type: 'DECLARE_ATTACK',
+      attackerUid: 'ai-2-1',
+      target: { kind: 'player' },
+    });
+  });
 });
