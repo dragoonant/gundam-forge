@@ -311,4 +311,43 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
       await page.screenshot({ path: 'e2e-out/battle-hover-keywords.png' });
     }
   });
+
+  test('Arena background attack cut-in video plays behind board on Unit attack declaration', async ({ page }) => {
+    test.setTimeout(45_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?auto&d0=red-green-neo-zeon&d1=blue-white-unicorn&seed=42');
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Switch to Quick speed so turns advance rapidly while keeping attack videos active
+    await page.getByRole('button', { name: /SPD:/ }).click();
+
+    const cutIn = page.getByTestId('attack-cutin-bg');
+    const spotlight = page.getByTestId('card-play-spotlight');
+    let sawCutIn = false;
+    for (let step = 0; step < 36; step++) {
+      if ((await cutIn.count()) > 0) {
+        sawCutIn = true;
+        break;
+      }
+      if ((await spotlight.count()) > 0) {
+        await page.mouse.click(40, 220);
+      }
+      await page.waitForTimeout(350);
+    }
+
+    expect(sawCutIn, 'Expected attack cut-in background video to trigger on Unit attack').toBe(true);
+    const videoSrc = await cutIn.locator('video').getAttribute('src');
+    expect(videoSrc).toMatch(/^\.\/video\/attacks\/.+\.mp4\?v=[a-f0-9]{8}$/);
+    const styleCheck = await cutIn.evaluate(el => {
+      const s = getComputedStyle(el);
+      return { zIndex: s.zIndex, pointerEvents: s.pointerEvents };
+    });
+    expect(styleCheck.zIndex).toBe('0');
+    expect(styleCheck.pointerEvents).toBe('none');
+    await page.screenshot({ path: 'e2e-out/battle-attack-cutin.png' });
+    expect(errors).toEqual([]);
+  });
 });

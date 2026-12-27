@@ -21,6 +21,7 @@ import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
 import { LogMessage } from './LogMessage.tsx';
 import { getPlaymatArtUrl } from './artManifest.ts';
+import { getAttackVideoUrl } from './attackVideos.ts';
 
 interface BattleArenaProps {
   state: GameState;
@@ -93,6 +94,13 @@ export function BattleArena({
   const [boardShaking, setBoardShaking] = useState(false);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
+  const [attackCutIn, setAttackCutIn] = useState<{
+    id: number;
+    url: string;
+    cardId: string;
+    name: string;
+    isFriendly: boolean;
+  } | null>(null);
   const [handTrayWidth, setHandTrayWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   );
@@ -100,6 +108,8 @@ export function BattleArena({
   const handTrayRef = useRef<HTMLElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const lastAnimSeqRef = useRef(0);
+  const cutInIdRef = useRef(1);
+  const cutInTimerRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -143,12 +153,32 @@ export function BattleArena({
 
     const deployed: string[] = [];
     const attacked: string[] = [];
+    let latestAttackCutIn: { cardId: string; seat: Seat } | null = null;
     for (const ev of fresh) {
       if ((ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') && ev.unitUid) {
         deployed.push(ev.unitUid);
       }
-      if (ev.type === 'ATTACK_DECLARE' && ev.unitUid) {
-        attacked.push(ev.unitUid);
+      if (ev.type === 'ATTACK_DECLARE') {
+        if (ev.unitUid) attacked.push(ev.unitUid);
+        if (ev.cardId) latestAttackCutIn = { cardId: ev.cardId, seat: ev.seat };
+      }
+    }
+    if (latestAttackCutIn) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const videoUrl = !reducedMotion ? getAttackVideoUrl(latestAttackCutIn.cardId) : null;
+      if (videoUrl) {
+        const cutInId = cutInIdRef.current++;
+        const name = getCardOrTokenMeta(latestAttackCutIn.cardId).name;
+        const isFriendly = latestAttackCutIn.seat === humanSeat;
+        setAttackCutIn({ id: cutInId, url: videoUrl, cardId: latestAttackCutIn.cardId, name, isFriendly });
+        if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
+        cutInTimerRef.current = window.setTimeout(
+          () => setAttackCutIn(prev => (prev?.id === cutInId ? null : prev)),
+          speed === 'quick' ? 2100 : 3200
+        );
       }
     }
     if (deployed.length > 0) {
@@ -188,8 +218,47 @@ export function BattleArena({
       dragCleanupRef.current = null;
       if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
     };
   }, []);
+
+  // Lazily prefetch attack videos ONLY for unique units present in this match's two decks
+  const matchUnitVideoUrls = useMemo(() => {
+    const urls = new Set<string>();
+    const addCards = (cards: Array<{ cardId: string }>) => {
+      for (const c of cards) {
+        const u = getAttackVideoUrl(c.cardId);
+        if (u) urls.add(u);
+      }
+    };
+    addCards(me.deck);
+    addCards(me.hand);
+    addCards(me.units);
+    addCards(opp.deck);
+    addCards(opp.hand);
+    addCards(opp.units);
+    return [...urls].sort().join('|');
+  }, [me.deck, me.hand, me.units, opp.deck, opp.hand, opp.units]);
+
+  useEffect(() => {
+    if (speed === 'instant' || !matchUnitVideoUrls || typeof document === 'undefined') return;
+    const links: HTMLLinkElement[] = [];
+    const timer = window.setTimeout(() => {
+      for (const href of matchUnitVideoUrls.split('|')) {
+        if (!href) continue;
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'video';
+        link.href = href;
+        document.head.appendChild(link);
+        links.push(link);
+      }
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      for (const l of links) l.remove();
+    };
+  }, [matchUnitVideoUrls, speed]);
 
   // Auto-clear transient zoom, drag ghost, selections, and hidden-prompt state whenever state/log advances (Rule 32 & Safari stuck-card guard!)
   const pendingId = state.pending?.id ?? null;
@@ -554,6 +623,35 @@ export function BattleArena({
           : undefined
       }
     >
+      {/* ARENA BACKGROUND ATTACK CUT-IN VIDEO (Plays behind the battlefield when a Unit attacks) */}
+      {attackCutIn && speed !== 'instant' && (
+        <div
+          key={attackCutIn.id}
+          className={`gf-attack-bg-stage ${attackCutIn.isFriendly ? 'is-friendly' : 'is-enemy'} ${
+            speed === 'quick' ? 'is-quick' : ''
+          }`}
+          data-testid="attack-cutin-bg"
+          data-card-id={attackCutIn.cardId}
+          aria-hidden="true"
+        >
+          <video
+            className="gf-attack-bg-video"
+            src={attackCutIn.url}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            onEnded={() => setAttackCutIn(prev => (prev?.id === attackCutIn.id ? null : prev))}
+            onError={() => setAttackCutIn(prev => (prev?.id === attackCutIn.id ? null : prev))}
+          />
+          <div className="gf-attack-bg-vignette" />
+          <div className="gf-attack-bg-caption">
+            <span className="gf-attack-bg-kicker">{attackCutIn.isFriendly ? 'SORTIE ATTACK' : 'ENEMY STRIKE'}</span>
+            <span className="gf-attack-bg-unit">{attackCutIn.name}</span>
+          </div>
+        </div>
+      )}
+
       {/* TOP BAR: Opponent Telemetry, Card Backs & Controls */}
       <header className="gf-topbar">
         <div className="gf-topbar-left">

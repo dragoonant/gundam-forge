@@ -1147,6 +1147,103 @@ button {
   animation: gfBoardShake 0.22s ease-out;
 }
 
+/* Arena Background Attack Cut-In Video (z-index: 0 behind board & HUD) */
+.gf-attack-bg-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  animation: gfAttackBgEnvelope 3.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gf-attack-bg-stage.is-quick {
+  animation-duration: 2.05s;
+}
+
+.gf-attack-bg-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.16) contrast(1.06);
+  transform: scale(1.03);
+  animation: gfAttackBgZoom 3.15s ease-out forwards;
+}
+
+.gf-attack-bg-stage.is-quick .gf-attack-bg-video {
+  animation-duration: 2.05s;
+}
+
+.gf-attack-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(7, 11, 22, 0.14) 0%, rgba(7, 11, 22, 0.58) 72%, rgba(5, 8, 17, 0.86) 100%),
+    linear-gradient(180deg, rgba(5, 8, 17, 0.65) 0%, rgba(5, 8, 17, 0.12) 22%, rgba(5, 8, 17, 0.12) 76%, rgba(5, 8, 17, 0.78) 100%);
+}
+
+.gf-attack-bg-stage.is-friendly .gf-attack-bg-vignette {
+  box-shadow: inset 0 0 90px rgba(56, 189, 248, 0.34);
+}
+
+.gf-attack-bg-stage.is-enemy .gf-attack-bg-vignette {
+  box-shadow: inset 0 0 90px rgba(244, 63, 94, 0.36);
+}
+
+.gf-attack-bg-caption {
+  position: absolute;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px;
+  background: rgba(7, 11, 22, 0.76);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-left: 4px solid var(--cyan);
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.gf-attack-bg-stage.is-enemy .gf-attack-bg-caption {
+  border-left-color: #fb7185;
+}
+
+.gf-attack-bg-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.gf-attack-bg-unit {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+@keyframes gfAttackBgEnvelope {
+  0% { opacity: 0; }
+  10% { opacity: 0.78; }
+  82% { opacity: 0.74; }
+  100% { opacity: 0; }
+}
+
+@keyframes gfAttackBgZoom {
+  0% { transform: scale(1.06); }
+  100% { transform: scale(1.0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-attack-bg-stage {
+    display: none;
+  }
+}
+
 @keyframes gfBoardShake {
   0% { transform: translate(0, 0); }
   22% { transform: translate(-4px, 3px); }
@@ -1239,6 +1336,7 @@ button {
   gap: 8px;
   padding: 6px 10px;
   position: relative;
+  z-index: 2;
 }
 
 .gf-board-grid.is-cmd-drop-ready {

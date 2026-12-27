@@ -59,3 +59,44 @@ if (errors.length > 0) {
 }
 
 console.log(`check-art OK: ${matches.length} manifest entries (${checked.size} unique WebP files) verified.`);
+
+// Also verify attack cut-in MP4 manifest (if present)
+const attackVideoManifestPath = 'src/client/attackVideos.ts';
+if (fs.existsSync(attackVideoManifestPath)) {
+  const avSrc = fs.readFileSync(attackVideoManifestPath, 'utf8');
+  const avMatches = [...avSrc.matchAll(/"([^"]+)":\s*"\.\/(video\/attacks\/[^"?]+)(?:\?v=[a-f0-9]+)?"/g)];
+  const avErrors = [];
+  const avChecked = new Set();
+  for (const [, key, relPath] of avMatches) {
+    const fullPath = path.resolve('public', relPath);
+    if (avChecked.has(fullPath)) continue;
+    avChecked.add(fullPath);
+    if (!fs.existsSync(fullPath)) {
+      avErrors.push(`${key}: missing attack video public/${relPath}`);
+      continue;
+    }
+    const dirEntries = fs.readdirSync(path.dirname(fullPath));
+    if (!dirEntries.includes(path.basename(fullPath))) {
+      avErrors.push(`${key}: filename case mismatch for public/${relPath}`);
+      continue;
+    }
+    const stat = fs.statSync(fullPath);
+    if (stat.size < 4096) {
+      avErrors.push(`${key}: suspiciously small MP4 (${stat.size} bytes)`);
+      continue;
+    }
+    const head = Buffer.alloc(12);
+    const fd = fs.openSync(fullPath, 'r');
+    fs.readSync(fd, head, 0, 12, 0);
+    fs.closeSync(fd);
+    if (head.subarray(4, 8).toString('ascii') !== 'ftyp') {
+      avErrors.push(`${key}: invalid MP4 ftyp header in public/${relPath}`);
+    }
+  }
+  if (avErrors.length > 0) {
+    console.error(`check-art FAILED on attack videos (${avErrors.length} errors):`);
+    for (const e of avErrors) console.error('  -', e);
+    process.exit(1);
+  }
+  console.log(`check-art OK: ${avMatches.length} attack video mappings (${avChecked.size} unique MP4 files) verified.`);
+}
