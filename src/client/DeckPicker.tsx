@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CARDS, type CardColor } from '../data/cards.ts';
 import { DECKS, expandDeck } from '../data/decks.ts';
 import type { AiDifficulty } from '../engine/index.ts';
 import { CardFace } from './CardFace.tsx';
 import { ColorIcon } from './ColorIcon.tsx';
 import { getCardArtUrl } from './artManifest.ts';
+import { getAttackVideoUrl } from './attackVideos.ts';
 import type { CustomDeck } from './storage.ts';
 
 interface DeckPickerProps {
@@ -181,6 +182,74 @@ const DIFFICULTY_INFO: Record<AiDifficulty, string> = {
   hard: 'Tactical 2-ply AI — guards Base, holds Blockers, saves Action counters & hunts bosses.',
 };
 
+function HangarHeroMedia({
+  cardId,
+  deckName,
+  side,
+}: {
+  cardId: string;
+  deckName: string;
+  side: 'player' | 'opp';
+}) {
+  const artUrl = getCardArtUrl(cardId);
+  const videoUrl = getAttackVideoUrl(cardId);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [videoUrl]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !videoUrl || videoFailed || reducedMotion) return;
+    el.muted = true;
+    el.currentTime = 0;
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
+  }, [videoUrl, videoFailed, reducedMotion]);
+
+  if (videoUrl && !videoFailed && !reducedMotion) {
+    return (
+      <>
+        {artUrl && <img className="gf-hangar-hero-img" src={artUrl} alt="" aria-hidden="true" draggable={false} />}
+        <video
+          key={videoUrl}
+          ref={videoRef}
+          className="gf-hangar-hero-video"
+          data-testid={side === 'player' ? 'player-hero-video' : 'opp-hero-video'}
+          src={videoUrl}
+          poster={artUrl ?? undefined}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-label={deckName}
+          onError={() => setVideoFailed(true)}
+        />
+      </>
+    );
+  }
+
+  if (artUrl) {
+    return <img className="gf-hangar-hero-img" src={artUrl} alt={deckName} draggable={false} />;
+  }
+  return <div className="gf-hangar-hero-fallback">{deckName}</div>;
+}
+
 export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: DeckPickerProps) {
   const builtInOptions = useMemo<DeckOption[]>(
     () =>
@@ -295,7 +364,6 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
   const renderHangarBay = (side: 'player' | 'opp', deck: DeckOption, pool: DeckOption[]) => {
     const isPlayer = side === 'player';
     const idx = pool.findIndex(d => d.id === deck.id);
-    const artUrl = getCardArtUrl(deck.featuredCardId);
 
     return (
       <section
@@ -311,13 +379,9 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
           </span>
         </div>
 
-        {/* Hero MGSD Ace Carousel */}
+        {/* Hero MGSD Ace Animated Showcase */}
         <div className="gf-hangar-hero">
-          {artUrl ? (
-            <img className="gf-hangar-hero-img" src={artUrl} alt={deck.name} draggable={false} />
-          ) : (
-            <div className="gf-hangar-hero-fallback">{deck.name}</div>
-          )}
+          <HangarHeroMedia cardId={deck.featuredCardId} deckName={deck.name} side={side} />
           <div className="gf-hangar-hero-scrim" />
           <button
             type="button"

@@ -34,8 +34,18 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('matchup-telemetry')).toBeVisible();
     await page.screenshot({ path: 'e2e-out/picker-desktop.png' });
 
-    // Verify Concept C carousel cycling & Peek 50-card visual modal
+    // Verify Concept C animated hero videos, carousel cycling & Peek 50-card visual modal
+    const pHeroVideo = page.getByTestId('player-hero-video');
+    const oHeroVideo = page.getByTestId('opp-hero-video');
+    await expect(pHeroVideo).toBeVisible();
+    await expect(oHeroVideo).toBeVisible();
+    const firstPlayerVideoSrc = await pHeroVideo.getAttribute('src');
+    expect(firstPlayerVideoSrc).toMatch(/^\.\/video\/attacks\/.+\.mp4\?v=[a-f0-9]{8}$/);
+    expect(await oHeroVideo.getAttribute('src')).toMatch(/^\.\/video\/attacks\/.+\.mp4\?v=[a-f0-9]{8}$/);
+
     await page.getByRole('button', { name: 'Next player deck' }).click();
+    const secondPlayerVideoSrc = await page.getByTestId('player-hero-video').getAttribute('src');
+    expect(secondPlayerVideoSrc).not.toBe(firstPlayerVideoSrc);
     await page.getByTestId('peek-player-deck').click();
     await expect(page.getByTestId('deck-peek-modal')).toBeVisible();
     await page.getByRole('button', { name: 'CLOSE' }).click();

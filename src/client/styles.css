@@ -2874,6 +2874,17 @@ button {
   display: block;
 }
 
+.gf-hangar-hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  display: block;
+  pointer-events: none;
+}
+
 .gf-hangar-hero-fallback {
   width: 100%;
   height: 100%;
