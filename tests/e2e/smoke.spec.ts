@@ -247,7 +247,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(spotlight).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.gf-spotlight-arrows')).toBeVisible();
     // Hovering spotlight card pauses countdown (MTG Arena / LoR reading pattern; force:true because card pulsates continuously!)
-    await page.locator('.gf-spotlight-card').hover({ force: true });
+    const spot = (await page.locator('.gf-spotlight-card').boundingBox())!;
+    await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2, { steps: 5 });
     await expect(page.locator('.gf-spotlight-skip-bar')).toContainText('PAUSED WHILE READING');
     await page.screenshot({ path: 'e2e-out/battle-spotlight.png' });
     // Click anywhere on screen -> skips immediately!
@@ -586,15 +587,17 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
   test('Rule 40: a spotlight under a resting mouse never freezes the game, but moving onto it still pauses', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
+    // Dead center, exactly where the card will appear, and at rest since before the board opened
+    await page.goto('/');
+    await page.mouse.move(640, 330);
     await page.goto('/?auto&d0=blue-white-unicorn&d1=red-green-neo-zeon&seed=707');
     await expect(page.getByTestId('battle-arena')).toBeVisible();
-    await page.mouse.move(640, 330); // dead center, exactly where the card will appear
     const bar = page.locator('.gf-spotlight-skip-bar');
     await expect(bar).toBeVisible({ timeout: 10_000 });
     await expect(bar).toContainText('Hover card to pause');
     const first = await bar.innerText();
     await expect.poll(() => bar.innerText(), { timeout: 3_000 }).not.toBe(first); // still counting down
-    await page.mouse.move(655, 345);
+    await page.mouse.move(655, 345, { steps: 5 }); // a real mouse sends a stream of small moves
     await expect(bar).toContainText('PAUSED WHILE READING');
     await page.keyboard.press('Escape');
     await expect(bar.filter({ hasText: 'PAUSED' })).toHaveCount(0);

@@ -206,6 +206,20 @@ function getZoneCenter(
 
 const EXPLOSION_VARIANTS: ExplosionVariant[] = ['supernova', 'bisect', 'chain', 'emp'];
 
+// Where the mouse last really was, tracked from page load so it is known before the board even opens.
+// A spotlight that appears underneath a resting mouse fires `pointerenter` without any movement, and
+// that must not count as "the player is reading this card".
+let lastPointer: Point | null = null;
+for (const type of ['pointermove', 'pointerdown'] as const)
+  window.addEventListener(
+    type,
+    e => {
+      if (e.pointerType === 'mouse') lastPointer = { x: e.clientX, y: e.clientY };
+    },
+    // Moves are recorded after the card's own handler has compared them; presses before
+    type === 'pointerdown'
+  );
+
 export function BattleFxLayer({
   log,
   speed,
@@ -233,7 +247,6 @@ export function BattleFxLayer({
   const nextIdRef = useRef(1);
   const recentCmdRef = useRef<{ cardId: string; seat: Seat; at: number } | null>(null);
   const hoverPausedRef = useRef(false);
-  const lastPointerRef = useRef<Point | null>(null);
 
   const spotlight = spotlightQueue[0] ?? null;
 
@@ -249,24 +262,12 @@ export function BattleFxLayer({
     setSpotlightQueue([]);
   }, []);
 
-  // Remember where the mouse last really was. A spotlight that appears underneath a resting mouse fires
-  // `pointerenter` without any movement, and that must not count as "the player is reading this card".
-  useEffect(() => {
-    const track = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') lastPointerRef.current = { x: e.clientX, y: e.clientY };
-    };
-    window.addEventListener('pointermove', track);
-    window.addEventListener('pointerdown', track, true);
-    return () => {
-      window.removeEventListener('pointermove', track);
-      window.removeEventListener('pointerdown', track, true);
-    };
-  }, []);
-
   const pauseIfMouseMoved = useCallback((e: { pointerType: string; clientX: number; clientY: number }) => {
     if (e.pointerType !== 'mouse' || hoverPausedRef.current) return;
-    const last = lastPointerRef.current;
-    if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 2) return;
+    const last = lastPointer;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    // First sighting since the page loaded: we cannot tell yet, so wait for an actual movement
+    if (!last || Math.hypot(e.clientX - last.x, e.clientY - last.y) < 2) return;
     hoverPausedRef.current = true;
     setHoverPaused(true);
   }, []);
