@@ -1,5 +1,6 @@
 import { CARDS, type CardDef } from '../data/cards.ts';
 import {
+  attributeEffectSource,
   bounceUnitToHand,
   dealDamageToShieldArea,
   dealDamageToUnit,
@@ -368,6 +369,22 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
 }
 
 export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: string, abilityKey: string): void {
+  const option = getLegalActivates(state, seat).find(o => o.sourceUid === sourceUid && o.abilityKey === abilityKey);
+  const logStart = state.log.length;
+  if (option) {
+    const onBase = state.players[seat].base?.uid === sourceUid;
+    logEvent(state, 'ABILITY_ACTIVATE', seat, `${getCardOrTokenMeta(option.sourceCardId).name} activated — ${option.label}.`, {
+      cardId: option.sourceCardId,
+      unitUid: sourceUid,
+      detail: option.label,
+      ...(onBase ? { targetSeat: seat, targetZone: 'base' as const } : {}),
+    });
+  }
+  runActivateAbility(state, seat, sourceUid, abilityKey);
+  attributeEffectSource(state, logStart, option?.sourceCardId);
+}
+
+function runActivateAbility(state: GameState, seat: Seat, sourceUid: string, abilityKey: string): void {
   if (executeExpansionActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
@@ -375,11 +392,6 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
   const u = p.units.find(x => x.uid === sourceUid);
   if (u) {
     const stats = getEffectiveStats(state, seat, u);
-    logEvent(state, 'ABILITY_ACTIVATE', seat, `${stats.name} activated ${abilityKey}.`, {
-      cardId: u.cardId,
-      unitUid: u.uid,
-    });
-
     if (abilityKey === 'SUPPORT') {
       u.rested = true;
       const opts = unitOptions(state, seat, x => x.uid !== u.uid);
@@ -486,12 +498,6 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
   // Base abilities
   if (p.base && p.base.uid === sourceUid) {
     const b = p.base;
-    const def = CARDS[b.cardId];
-    logEvent(state, 'ABILITY_ACTIVATE', seat, `${def.name} activated ${abilityKey}.`, {
-      cardId: b.cardId,
-      unitUid: b.uid,
-    });
-
     if (abilityKey === 'ST01-015-TOKEN') {
       payResourceCost(state, seat, 2);
       b.usedAbilitiesThisTurn.push('ST01-015-TOKEN');
@@ -574,6 +580,12 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
 // ============================================================
 
 export function resolveCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst = false): void {
+  const logStart = state.log.length;
+  runCommandEffect(state, seat, cardId, viaBurst);
+  attributeEffectSource(state, logStart, cardId);
+}
+
+function runCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst: boolean): void {
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
   const def = CARDS[cardId];
@@ -867,8 +879,30 @@ function startLookTopDeck(
 export function processTriggerQueue(state: GameState): void {
   while (state.winner === null && state.pending === null && state.triggerQueue.length > 0) {
     const trg = state.triggerQueue.shift()!;
+    const logStart = state.log.length;
+    const sourceCardId = triggerSourceCardId(state, trg.handler, trg.data);
     executeTrigger(state, trg.seat, trg.handler, trg.data);
+    attributeEffectSource(state, logStart, sourceCardId);
   }
+}
+
+/** Which card a queued trigger belongs to: Pilot triggers name the Pilot, everything else names the Unit/Base/Command. */
+function triggerSourceCardId(state: GameState, handler: string, data: Record<string, unknown>): string | null {
+  const str = (key: string): string | null => (typeof data[key] === 'string' ? (data[key] as string) : null);
+  if (handler === 'ON_PILOT_PAIRED_EFFECT' || handler === 'ON_PILOT_ATTACK') return str('pilotCardId');
+  const named = str('cardId') ?? str('sourceCardId') ?? str('via');
+  if (named) return named;
+  const uid = str('unitUid') ?? str('attackerUid') ?? str('sourceUid');
+  if (!uid) {
+    // Data-free handlers are named after their card, e.g. EXP_GD04_002_REST
+    const m = /([A-Z]{2}\d{2})_(\d{3})/.exec(handler);
+    return m && CARDS[`${m[1]}-${m[2]}`] ? `${m[1]}-${m[2]}` : null;
+  }
+  for (const p of state.players) {
+    const u = p.units.find(x => x.uid === uid);
+    if (u) return u.cardId;
+  }
+  return null;
 }
 
 function executeTrigger(state: GameState, seat: Seat, handler: string, data: Record<string, unknown>): void {
@@ -2461,6 +2495,13 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
 // ============================================================
 
 export function resolvePendingChoice(state: GameState, choiceIds: string[]): void {
+  const logStart = state.log.length;
+  const sourceCardId = state.pending?.sourceCardId;
+  runPendingChoice(state, choiceIds);
+  attributeEffectSource(state, logStart, sourceCardId);
+}
+
+function runPendingChoice(state: GameState, choiceIds: string[]): void {
   const pending = state.pending;
   if (!pending) return;
   const seat = pending.seat;
@@ -3381,12 +3422,12 @@ export function onAttackerDestroyedEnemyUnit(
 
   // GD05-002 Strike Freedom buff
   if (attacker.drawOnDestroyThisTurn) {
-    drawCards(state, attackerSeat, 1, true);
+    drawCards(state, attackerSeat, 1, true, 'GD05-002');
   }
 
   // GD05-085 Amuro Ray (Green): recover 2 HP
   if (attacker.pilot?.cardId === 'GD05-085') {
-    recoverUnitHp(state, attackerSeat, attacker.uid, 2);
+    recoverUnitHp(state, attackerSeat, attacker.uid, 2, 'GD05-085');
   }
 
   // ST07-005 Gundam Dynames: recover 2 HP

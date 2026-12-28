@@ -876,7 +876,7 @@ export function BattleArena({
           </div>
           <div className="gf-opp-identity">
             <span className="gf-opp-name">{opp.deckName}</span>
-            <span className="gf-opp-res-pill">
+            <span className="gf-opp-res-pill" data-board-zone={`resources-${oppSeat}`}>
               RES {opp.resources.filter(r => !r.rested).length}/{opp.resources.length}
             </span>
             <span className="gf-opp-res-pill">DECK {opp.deck.length}</span>
@@ -884,7 +884,7 @@ export function BattleArena({
         </div>
 
         {/* Opponent Hand Card Backs (Rule 30: unmistakable mecha card backs, countable at a glance) */}
-        <div className="gf-opp-hand" aria-label={`Opponent hand: ${opp.hand.length} cards`}>
+        <div className="gf-opp-hand" data-board-zone={`hand-${oppSeat}`} aria-label={`Opponent hand: ${opp.hand.length} cards`}>
           <span className="gf-opp-hand-label">FOE HAND</span>
           <div className="gf-opp-hand-fan">
             {Array.from({ length: Math.min(opp.hand.length, 10) }).map((_, i) => (
@@ -1358,7 +1358,7 @@ export function BattleArena({
         <aside className="gf-col-right">
           {/* Opponent Piles */}
           <div className="gf-pile-cluster">
-            <button className="gf-pile-btn" onClick={() => setPileView('opp-trash')}>
+            <button className="gf-pile-btn" data-board-zone={`trash-${oppSeat}`} onClick={() => setPileView('opp-trash')}>
               <span className="gf-pile-label">FOE TRASH</span>
               <strong className="gf-pile-num">{opp.trash.length}</strong>
             </button>
@@ -1393,7 +1393,7 @@ export function BattleArena({
           </div>
 
           {/* Player Resource Bay (Regular + EX Resources; pulses spend on drag!) */}
-          <div className="gf-resource-bay">
+          <div className="gf-resource-bay" data-board-zone={`resources-${humanSeat}`}>
             <div className="gf-zone-label">
               RESOURCES <strong>{me.resources.filter(r => !r.rested).length}/{me.resources.length}</strong>
               <span className="gf-res-deck-sub"> (Deck {me.resourceDeckCount})</span>
@@ -1424,7 +1424,7 @@ export function BattleArena({
               </div>
               <strong className="gf-pile-num">{me.deck.length}</strong>
             </button>
-            <button className="gf-pile-btn" onClick={() => setPileView('my-trash')}>
+            <button className="gf-pile-btn" data-board-zone={`trash-${humanSeat}`} onClick={() => setPileView('my-trash')}>
               <span className="gf-pile-label">TRASH</span>
               <strong className="gf-pile-num">{me.trash.length}</strong>
             </button>
@@ -1439,7 +1439,7 @@ export function BattleArena({
       </main>
 
       {/* BOTTOM HAND (Rule 30 Centered + Rule 31 Drag-to-Play Only; separated whenever room allows!) */}
-      <footer ref={handTrayRef} className="gf-hand-tray" data-drop-zone="hand" data-testid="player-hand">
+      <footer ref={handTrayRef} className="gf-hand-tray" data-drop-zone="hand" data-board-zone={`hand-${humanSeat}`} data-testid="player-hand">
         <div className="gf-hand-fan">
           {me.hand.map((c, idx) => {
             const isPlayable = playableHandUids.has(c.uid);

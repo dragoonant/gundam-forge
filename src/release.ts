@@ -1,0 +1,10 @@
+/**
+ * Single source of truth for what this build is called (Rule 42).
+ * Bump both fields on every notable update; `tests/release.test.ts` keeps package.json in step.
+ */
+export const RELEASE = {
+  version: '0.11.0',
+  title: 'Every Effect Called Out',
+} as const;
+
+export const RELEASE_LABEL = `v${RELEASE.version} · ${RELEASE.title}`;

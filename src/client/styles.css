@@ -91,12 +91,32 @@ button {
   text-transform: uppercase;
 }
 
+.gf-release-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 3px 12px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(5, 8, 17, 0.78);
+  color: #f8fafc;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+
+.gf-release-badge strong {
+  color: var(--gold);
+}
+
 /* ============================================================================
    TITLE SCREEN (M11 Video Backdrop + Anime Mecha Cel Collector Lockup)
    ============================================================================ */
 
 .gf-title-screen {
-  justify-content: center;
+  /* The inner column centers itself with auto margins; centering here as well would push the top off-screen on phones */
+  justify-content: flex-start;
   align-items: center;
   padding: 16px;
 }
@@ -2179,6 +2199,40 @@ button {
   box-shadow: 3px 3px 0 var(--ink);
 }
 
+.gf-fx-pop-source {
+  display: block;
+  max-width: 176px;
+  width: fit-content;
+  margin: 2px auto 0;
+  padding: 1px 8px;
+  background: rgba(5, 8, 17, 0.86);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: #f8fafc;
+}
+
+.gf-fx-source-link {
+  animation: gfSourceLink 1.3s ease-out both;
+}
+
+.gf-fx-source-link line {
+  animation: gfSourceLinkFlow 0.7s linear infinite;
+}
+
+@keyframes gfSourceLink {
+  0% { opacity: 0; }
+  18%, 70% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@keyframes gfSourceLinkFlow {
+  to { stroke-dashoffset: -36; }
+}
+
 @keyframes gfCutinPop {
   from { opacity: 0; transform: translateY(-10px) scale(0.92); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -2474,6 +2528,25 @@ button {
 
 .gf-spotlight-skip-bar.is-paused {
   color: var(--gold);
+}
+
+.gf-spotlight-skip-all {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-top: 1px solid #1e293b;
+  background: #111a2e;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.gf-spotlight-skip-all:hover {
+  background: #1c2947;
 }
 
 .gf-spotlight-progress-bar {

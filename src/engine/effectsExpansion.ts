@@ -1468,13 +1468,13 @@ export function onExpansionAttackerDestroyedEnemyUnit(
 
   // ST02-011 Zechs Merquise: 【During Link】When this Unit destroys an enemy Unit with battle damage, draw 1.
   if (attacker.pilot?.cardId === 'ST02-011' && isUnitLinked(attacker)) {
-    drawCards(state, attackerSeat, 1, true);
+    drawCards(state, attackerSeat, 1, true, 'ST02-011');
   }
 
   // GD01-094 Yzak Jule: 【Once per Turn】When enemy Link Unit destroyed with damage while attacking, draw 1.
   if (attacker.pilot?.cardId === 'GD01-094' && !attacker.usedAbilitiesThisTurn.includes('GD01-094-draw')) {
     attacker.usedAbilitiesThisTurn.push('GD01-094-draw');
-    drawCards(state, attackerSeat, 1, true);
+    drawCards(state, attackerSeat, 1, true, 'GD01-094');
   }
 
   // GD06-035 Zeta Gundam (Red): 【Once per Turn】When destroying enemy Unit with battle dmg, deal 2 dmg to 1 enemy Unit AP<=3.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CARDS, type CardColor } from '../data/cards.ts';
 import { DECKS } from '../data/decks.ts';
+import { RELEASE } from '../release.ts';
 import { CardFace } from './CardFace.tsx';
 import { ColorIcon } from './ColorIcon.tsx';
 import type { SavedMatchEnvelope } from './storage.ts';
@@ -84,6 +85,11 @@ export function TitleScreen({
                 <polygon points="60,12 72,30 60,40 48,30" fill="#ef4444" stroke="#050811" strokeWidth="2.5" />
                 <polygon points="60,18 66,28 60,34 54,28" fill="#38bdf8" />
               </svg>
+            </div>
+            <div className="gf-release-badge" data-testid="release-version-badge">
+              <strong>v{RELEASE.version}</strong>
+              <span aria-hidden="true"> · </span>
+              <span>{RELEASE.title}</span>
             </div>
             <div className="gf-kicker">BANDAI GCG 2026 META • 1:1 OFFICIAL RULES</div>
             <h1 className="gf-logo-title">

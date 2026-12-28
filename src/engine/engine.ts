@@ -365,6 +365,10 @@ function resolveBattleDamageStep(state: GameState): void {
         if (aStats.keywords.breach > 0 && state.activeSeat === attSeat) {
           logEvent(state, 'BREACH_DAMAGE', attSeat, `${aStats.name} triggered <Breach ${aStats.keywords.breach}>!`, {
             cardId: attackerPreRef.cardId,
+            slotIndex: attackerPreRef.slotIndex,
+            targetSeat: defSeat,
+            targetZone: state.players[defSeat].base ? 'base' : 'shield',
+            detail: `<Breach ${aStats.keywords.breach}>`,
             amount: aStats.keywords.breach,
           });
           dealDamageToShieldArea(state, defSeat, aStats.keywords.breach, {
@@ -419,6 +423,10 @@ function resolveBattleDamageStep(state: GameState): void {
         if (aStats.keywords.breach > 0 && state.activeSeat === attSeat) {
           logEvent(state, 'BREACH_DAMAGE', attSeat, `${aStats.name} triggered <Breach ${aStats.keywords.breach}>!`, {
             cardId: attackerPreRef.cardId,
+            slotIndex: attackerPreRef.slotIndex,
+            targetSeat: defSeat,
+            targetZone: state.players[defSeat].base ? 'base' : 'shield',
+            detail: `<Breach ${aStats.keywords.breach}>`,
             amount: aStats.keywords.breach,
           });
           dealDamageToShieldArea(state, defSeat, aStats.keywords.breach, {

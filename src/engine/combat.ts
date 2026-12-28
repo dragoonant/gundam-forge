@@ -11,6 +11,7 @@ import type {
   BaseInPlay,
   CardInstance,
   GameState,
+  LogEvent,
   LogEventType,
   QueuedTrigger,
   Seat,
@@ -54,14 +55,53 @@ export function logEvent(
     amount: number;
   }>
 ): void {
-  state.log.push({
+  const ev: LogEvent = {
     seq: state.log.length + 1,
     turn: state.turn,
     seat,
     type,
     message,
     ...extra,
-  });
+  };
+  // Board position for announcements: any event naming a Unit in play also says which slot it is in.
+  if (ev.unitUid !== undefined && ev.slotIndex === undefined) {
+    for (const s of [seat, otherSeat(seat)]) {
+      const u = state.players[s].units.find(x => x.uid === ev.unitUid);
+      if (u) {
+        ev.slotIndex = u.slotIndex;
+        if (s !== seat && ev.targetSeat === undefined) ev.targetSeat = s;
+        break;
+      }
+    }
+  }
+  state.log.push(ev);
+}
+
+/** Event types whose own `cardId` is the card acted on (or absent), so the acting card must be named separately. */
+const SOURCE_ATTRIBUTED: ReadonlySet<LogEventType> = new Set<LogEventType>([
+  'DRAW',
+  'RESOURCE_ADD',
+  'CARD_DISCARD',
+  'EXILE',
+  'ACTIVE_UNIT',
+  'BUFF_STAT',
+  'UNIT_RECOVER',
+  'TOKEN_DEPLOY',
+  'REST_UNIT',
+]);
+
+/**
+ * Names the acting card on every effect event logged since `fromIndex` that does not already name one,
+ * so the UI can always say WHICH card caused it (Rule 40).
+ */
+export function attributeEffectSource(state: GameState, fromIndex: number, sourceCardId: string | null | undefined): void {
+  if (!sourceCardId) return;
+  for (let i = fromIndex; i < state.log.length; i++) {
+    const ev = state.log[i];
+    if (!SOURCE_ATTRIBUTED.has(ev.type)) continue;
+    if (ev.sourceCardId || (ev.via && CARDS[ev.via])) continue;
+    ev.sourceCardId = sourceCardId;
+  }
 }
 
 export function endMatch(state: GameState, winner: Seat, reason: string): void {
@@ -95,7 +135,7 @@ export function pushTrigger(
   }
 }
 
-export function drawCards(state: GameState, seat: Seat, count: number, viaEffect = false): number {
+export function drawCards(state: GameState, seat: Seat, count: number, viaEffect = false, sourceCardId?: string): number {
   const p = state.players[seat];
   let drawn = 0;
   for (let i = 0; i < count; i++) {
@@ -117,12 +157,13 @@ export function drawCards(state: GameState, seat: Seat, count: number, viaEffect
     if (viaEffect) p.drewWithEffectThisTurn = true;
     logEvent(state, 'DRAW', seat, `Player ${seat + 1} drew ${drawn} card${drawn > 1 ? 's' : ''}.`, {
       amount: drawn,
+      ...(sourceCardId ? { sourceCardId } : {}),
     });
   }
   return drawn;
 }
 
-export function millCards(state: GameState, seat: Seat, count: number): CardInstance[] {
+export function millCards(state: GameState, seat: Seat, count: number, sourceCardId?: string): CardInstance[] {
   const p = state.players[seat];
   const milled: CardInstance[] = [];
   for (let i = 0; i < count; i++) {
@@ -145,7 +186,7 @@ export function millCards(state: GameState, seat: Seat, count: number): CardInst
       'CARD_DISCARD',
       seat,
       `Player ${seat + 1} placed ${milled.length} card${milled.length > 1 ? 's' : ''} from deck into trash.`,
-      { amount: milled.length }
+      { amount: milled.length, ...(sourceCardId ? { sourceCardId } : {}) }
     );
   }
   return milled;
@@ -209,7 +250,7 @@ export function deployUnitToken(
   return unit;
 }
 
-export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amount: number): number {
+export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amount: number, sourceCardId?: string): number {
   const p = state.players[seat];
   const u = p.units.find(x => x.uid === unitUid);
   if (!u || u.damage <= 0 || amount <= 0) return 0;
@@ -225,6 +266,7 @@ export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amo
     targetSeat: seat,
     targetZone: 'unit',
     detail: `Recovered +${healed} HP`,
+    ...(sourceCardId ? { sourceCardId } : {}),
     amount: healed,
   });
 
@@ -237,7 +279,7 @@ export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amo
     p.hand.length <= 4
   ) {
     u.usedAbilitiesThisTurn.push('GD02-085-heal-draw');
-    drawCards(state, seat, 1, true);
+    drawCards(state, seat, 1, true, 'GD02-085');
   }
 
   return healed;
@@ -621,7 +663,7 @@ export function destroyBase(state: GameState, seat: Seat, cause: 'battle' | 'eff
   // Q29: Replacing a Base is NOT treated as being destroyed
   if (cause !== 'replace' && b.cardId === 'GD02-127') {
     // Freeden: 【Destroyed】Place the top 2 cards of your deck into your trash.
-    millCards(state, seat, 2);
+    millCards(state, seat, 2, b.cardId);
   }
   return b;
 }
@@ -671,7 +713,11 @@ export function dealDamageToShieldArea(
     ) {
       logEvent(state, 'DAMAGE_BASE', targetSeat, `Ptolemaios blocked damage from Lv.${sourceSnap.level} Unit.`, {
         cardId: target.base.cardId,
+        targetCardId: target.base.cardId,
+        targetSeat,
+        targetZone: 'base',
         amount: 0,
+        via: opts.via,
       });
       return { brokeShieldCard: false };
     }

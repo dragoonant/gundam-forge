@@ -30,7 +30,12 @@ interface SpotlightItem {
   targets: SpotlightTarget[];
   durationMs: number;
   remainingMs: number;
+  /** Wall-clock hard limit, stamped when the card reaches the front of the queue. Nothing can hold the board past it. */
+  expiresAt?: number;
 }
+
+/** Longest a paused (being read) spotlight may hold the board beyond its normal reading time. */
+const MAX_READING_PAUSE_MS = 20_000;
 
 interface RecapPill {
   id: number;
@@ -86,9 +91,19 @@ type FxItem =
     }
   | {
       id: number;
+      kind: 'source-link';
+      from: Point;
+      to: Point;
+      accent: string;
+      expiresAt: number;
+    }
+  | {
+      id: number;
       kind: 'pop';
       at: Point;
       text: string;
+      /** Name of the card (or keyword) that caused this, shown as a second small line. */
+      source?: string;
       accent: string;
       variant?: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'destroy';
       delayMs?: number;
@@ -136,9 +151,21 @@ function classifyAttackStyle(cardId?: string): AttackStyle {
   return 'beam';
 }
 
+type FxZone = 'unit' | 'base' | 'shield' | 'player' | 'hand' | 'trash' | 'resources';
+
+/** Screen position of a card in play by id, used to draw a line from the acting card to what it affected. */
+function getCardInPlayCenter(cardId: string): Point | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.querySelector(
+    `[data-board-slot] [data-card-id="${cardId}"], [data-board-zone^="base-"] [data-card-id="${cardId}"]`
+  );
+  const r = el?.getBoundingClientRect();
+  return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+}
+
 function getZoneCenter(
   seat: Seat,
-  zone: 'unit' | 'base' | 'shield' | 'player' | undefined,
+  zone: FxZone | undefined,
   slotIndex: number | undefined,
   humanSeat: Seat
 ): Point {
@@ -153,6 +180,8 @@ function getZoneCenter(
       selector = `[data-board-zone="base-${seat}"]`;
     } else if (zone === 'shield' || zone === 'player') {
       selector = `[data-board-zone="shields-${seat}"]`;
+    } else if (zone === 'hand' || zone === 'trash' || zone === 'resources') {
+      selector = `[data-board-zone="${zone}-${seat}"]`;
     }
     if (selector) {
       const el = document.querySelector(selector);
@@ -169,6 +198,8 @@ function getZoneCenter(
   if (zone === 'base' || zone === 'shield' || zone === 'player') {
     return { x: vw * 0.1, y: isBottom ? vh * 0.68 : vh * 0.24 };
   }
+  if (zone === 'hand') return { x: vw * 0.5, y: isBottom ? vh * 0.86 : vh * 0.08 };
+  if (zone === 'trash' || zone === 'resources') return { x: vw * 0.9, y: isBottom ? vh * 0.7 : vh * 0.2 };
   const col = slotIndex !== undefined ? (slotIndex + 0.5) / 6 : 0.5;
   return { x: vw * (0.16 + col * 0.68), y: isBottom ? vh * 0.64 : vh * 0.28 };
 }
@@ -202,6 +233,7 @@ export function BattleFxLayer({
   const nextIdRef = useRef(1);
   const recentCmdRef = useRef<{ cardId: string; seat: Seat; at: number } | null>(null);
   const hoverPausedRef = useRef(false);
+  const lastPointerRef = useRef<Point | null>(null);
 
   const spotlight = spotlightQueue[0] ?? null;
 
@@ -211,9 +243,44 @@ export function BattleFxLayer({
     setSpotlightQueue(prev => prev.slice(1));
   }, []);
 
+  const skipAllSpotlights = useCallback(() => {
+    hoverPausedRef.current = false;
+    setHoverPaused(false);
+    setSpotlightQueue([]);
+  }, []);
+
+  // Remember where the mouse last really was. A spotlight that appears underneath a resting mouse fires
+  // `pointerenter` without any movement, and that must not count as "the player is reading this card".
+  useEffect(() => {
+    const track = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointermove', track);
+    window.addEventListener('pointerdown', track, true);
+    return () => {
+      window.removeEventListener('pointermove', track);
+      window.removeEventListener('pointerdown', track, true);
+    };
+  }, []);
+
+  const pauseIfMouseMoved = useCallback((e: { pointerType: string; clientX: number; clientY: number }) => {
+    if (e.pointerType !== 'mouse' || hoverPausedRef.current) return;
+    const last = lastPointerRef.current;
+    if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 2) return;
+    hoverPausedRef.current = true;
+    setHoverPaused(true);
+  }, []);
+
   const dismissRecap = useCallback((id: number) => {
     setRecapPills(prev => prev.filter(p => p.id !== id));
   }, []);
+
+  // Every new card at the front of the queue starts unpaused
+  const spotlightId = spotlight?.id;
+  useEffect(() => {
+    hoverPausedRef.current = false;
+    setHoverPaused(false);
+  }, [spotlightId]);
 
   // Keep parent AI turn driver synced with whether any spotlight beat is currently active
   useEffect(() => {
@@ -270,17 +337,19 @@ export function BattleFxLayer({
         return next.length === prev.length ? prev : next;
       });
 
-      if (!hoverPausedRef.current) {
-        setSpotlightQueue(prev => {
-          if (prev.length === 0) return prev;
-          const head = prev[0];
-          const nextRem = head.remainingMs - dt;
-          if (nextRem <= 0) {
-            return prev.slice(1);
-          }
-          return [{ ...head, remainingMs: nextRem }, ...prev.slice(1)];
-        });
-      }
+      const paused = hoverPausedRef.current;
+      setSpotlightQueue(prev => {
+        if (prev.length === 0) return prev;
+        const head = prev[0];
+        if (head.expiresAt === undefined) {
+          return [{ ...head, expiresAt: now + head.durationMs + MAX_READING_PAUSE_MS }, ...prev.slice(1)];
+        }
+        const nextRem = paused ? head.remainingMs : head.remainingMs - dt;
+        if (nextRem <= 0 || now >= head.expiresAt) {
+          return prev.slice(1);
+        }
+        return paused ? prev : [{ ...head, remainingMs: nextRem }, ...prev.slice(1)];
+      });
     }, 60);
     return () => window.clearInterval(interval);
   }, [hasAnything]);
@@ -315,22 +384,43 @@ export function BattleFxLayer({
     const slotPopCount = new Map<string, number>();
     const pushFloatingPop = (
       seat: Seat,
-      zone: 'unit' | 'base' | 'shield' | 'player' | undefined,
+      zone: FxZone | undefined,
       slotIndex: number | undefined,
       text: string,
       accent: string,
-      variant: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'destroy'
+      variant: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'destroy',
+      sourceCardId?: string,
+      sourceLabel?: string
     ) => {
       const basePt = getZoneCenter(seat, zone, slotIndex, humanSeat);
       const key = `${seat}-${zone ?? 'unit'}-${slotIndex ?? 'x'}`;
       const stackIdx = slotPopCount.get(key) ?? 0;
       slotPopCount.set(key, stackIdx + 1);
       const delayMs = stackIdx * 130;
+      // Keep the whole text on screen near the edges, and stack downwards when there is no room above
+      const halfWidth = Math.max(Math.min(88, (sourceLabel ?? cardName(sourceCardId)).length * 4), text.length * (variant === 'damage' ? 11 : 9)) + 8;
+      const x = Math.min(window.innerWidth - halfWidth, Math.max(halfWidth, basePt.x));
+      const stackDir = basePt.y < 190 ? 1 : -1;
+      const source = sourceLabel ?? (sourceCardId ? cardName(sourceCardId) : undefined);
+      if (sourceCardId) {
+        const from = getCardInPlayCenter(sourceCardId);
+        if (from && Math.hypot(from.x - basePt.x, from.y - basePt.y) > 60) {
+          spawned.push({
+            id: nextIdRef.current++,
+            kind: 'source-link',
+            from,
+            to: basePt,
+            accent,
+            expiresAt: now + Math.round(popMs * 0.7),
+          });
+        }
+      }
       spawned.push({
         id: nextIdRef.current++,
         kind: 'pop',
-        at: { x: basePt.x, y: basePt.y - 14 - stackIdx * 32 },
+        at: { x, y: basePt.y - 14 + stackDir * stackIdx * 40 },
         text,
+        source,
         accent,
         variant,
         delayMs,
@@ -407,7 +497,13 @@ export function BattleFxLayer({
 
     const handledSourceIds = new Set<string>();
 
-    for (const ev of fresh.slice(-12)) {
+    // The acting card, when it is a different card from the one the event is about
+    const sourceOf = (e: LogEvent): string | undefined => {
+      const src = e.sourceCardId ?? (e.via && CARDS[e.via] ? e.via : undefined);
+      return src && src !== (e.targetCardId ?? e.cardId) ? src : undefined;
+    };
+
+    for (const ev of fresh.slice(-40)) {
       const actorLabel = ev.seat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY';
       const isEnemyActor = ev.seat !== humanSeat;
 
@@ -606,7 +702,7 @@ export function BattleFxLayer({
               ? 'debuff'
               : 'buff';
 
-        pushFloatingPop(targetSeat, ev.targetZone ?? 'unit', ev.targetSlotIndex ?? ev.slotIndex, popText, popAccent, variant);
+        pushFloatingPop(targetSeat, ev.targetZone ?? 'unit', ev.targetSlotIndex ?? ev.slotIndex, popText, popAccent, variant, sourceOf(ev));
       } else if (ev.type === 'DAMAGE_UNIT') {
         const targetSeat: Seat = ev.targetSeat ?? ev.seat;
         if ((ev.amount ?? 0) > 0) {
@@ -616,7 +712,8 @@ export function BattleFxLayer({
             ev.targetSlotIndex ?? ev.slotIndex,
             `-${ev.amount}`,
             '#ff4d6d',
-            'damage'
+            'damage',
+            sourceOf(ev)
           );
         } else {
           pushFloatingPop(
@@ -625,11 +722,81 @@ export function BattleFxLayer({
             ev.targetSlotIndex ?? ev.slotIndex,
             '0 DMG',
             '#38bdf8',
-            'status'
+            'status',
+            sourceOf(ev)
           );
         }
       } else if (ev.type === 'UNIT_RECOVER' && (ev.amount ?? 0) > 0) {
-        pushFloatingPop(ev.seat, 'unit', ev.slotIndex, `+${ev.amount} HP`, '#4ade80', 'heal');
+        pushFloatingPop(ev.seat, 'unit', ev.slotIndex, `+${ev.amount} HP`, '#4ade80', 'heal', sourceOf(ev));
+      } else if (ev.type === 'DAMAGE_BASE') {
+        const targetSeat: Seat = ev.targetSeat ?? ev.seat;
+        const amt = ev.amount ?? 0;
+        if (amt > 0) {
+          pushFloatingPop(targetSeat, 'base', undefined, `-${amt} BASE`, '#ff4d6d', 'damage', sourceOf(ev), ev.via === 'Breach' ? 'Breach' : undefined);
+          pushRecap(
+            targetSeat === humanSeat ? 'YOUR BASE HIT' : 'ENEMY BASE HIT',
+            ev.message,
+            '#ff4d6d',
+            CARDS[ev.cardId ?? ''] ? ev.cardId : undefined
+          );
+        } else {
+          pushFloatingPop(targetSeat, 'base', undefined, 'NO DAMAGE', '#38bdf8', 'status');
+        }
+      } else if (ev.type === 'BREACH_DAMAGE') {
+        const targetSeat: Seat = ev.targetSeat ?? (ev.seat === 0 ? 1 : 0);
+        pushFloatingPop(ev.seat, 'unit', ev.slotIndex, `BREACH ${ev.amount ?? ''}`.trim(), '#f97316', 'status');
+        spawned.push({
+          id: nextIdRef.current++,
+          kind: 'source-link',
+          from: getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat),
+          to: getZoneCenter(targetSeat, ev.targetZone ?? 'shield', undefined, humanSeat),
+          accent: '#f97316',
+          expiresAt: now + Math.round(popMs * 0.7),
+        });
+        pushRecap('BREACH', ev.message, '#f97316', ev.cardId);
+      } else if (ev.type === 'ABILITY_ACTIVATE') {
+        const zone: FxZone = ev.targetZone === 'base' ? 'base' : 'unit';
+        pushFloatingPop(ev.seat, zone, ev.slotIndex, 'ACTIVATED', '#facc15', 'status', undefined, cardName(ev.cardId));
+        if (ev.cardId) {
+          if (isEnemyActor && !hasHumanPending && !aiPending) {
+            pushSpotlight(
+              {
+                cardId: ev.cardId,
+                actorLabel,
+                actionKind: 'ABILITY ACTIVATED',
+                outcome: ev.detail ?? ev.message,
+                accent: '#facc15',
+                targets: [
+                  { point: getZoneCenter(ev.seat, zone, ev.slotIndex, humanSeat), label: cardName(ev.cardId), cardId: ev.cardId },
+                ],
+              },
+              true
+            );
+          }
+          pushRecap('ABILITY', `${cardName(ev.cardId)}: ${ev.detail ?? ev.message}`, '#facc15', ev.cardId);
+        }
+      } else if (ev.type === 'ACTIVE_UNIT') {
+        if (ev.unitUid !== undefined) {
+          pushFloatingPop(ev.targetSeat ?? ev.seat, 'unit', ev.slotIndex, 'SET ACTIVE', '#4ade80', 'buff', sourceOf(ev));
+        } else {
+          pushFloatingPop(ev.seat, 'resources', undefined, 'RESOURCE READY', '#4ade80', 'buff', ev.sourceCardId ?? ev.cardId);
+        }
+        pushRecap('SET ACTIVE', ev.message, '#4ade80', ev.sourceCardId ?? ev.cardId);
+      } else if (ev.type === 'RESOURCE_ADD' && (ev.sourceCardId ?? ev.cardId)) {
+        pushFloatingPop(ev.seat, 'resources', undefined, '+ RESOURCE', '#4ade80', 'buff', ev.sourceCardId ?? ev.cardId);
+      } else if (ev.type === 'DRAW' && ev.sourceCardId) {
+        const n = ev.amount ?? 1;
+        pushFloatingPop(ev.seat, 'hand', undefined, `+${n} CARD${n > 1 ? 'S' : ''}`, '#38bdf8', 'buff', ev.sourceCardId);
+      } else if (ev.type === 'CARD_DISCARD' || ev.type === 'EXILE') {
+        const isExile = ev.type === 'EXILE';
+        const text = isExile ? 'EXILED' : ev.cardId ? 'DISCARDED' : `${ev.amount ?? 1} TO TRASH`;
+        pushFloatingPop(ev.seat, 'trash', undefined, text, isExile ? '#c084fc' : '#94a3b8', 'status', ev.sourceCardId);
+        pushRecap(
+          isExile ? 'EXILED' : 'DISCARD',
+          `${ev.sourceCardId ? `${cardName(ev.sourceCardId)} → ` : ''}${ev.message}`,
+          isExile ? '#c084fc' : '#94a3b8',
+          ev.cardId ?? ev.sourceCardId
+        );
       } else if (ev.type === 'SHIELD_BREAK') {
         const targetSeat = ev.targetSeat ?? ev.seat;
         const at = getZoneCenter(targetSeat, 'shield', undefined, humanSeat);
@@ -718,7 +885,8 @@ export function BattleFxLayer({
       setRecapPills(prev => [...prev.slice(-1), ...newRecaps].slice(-2));
     }
     if (queuedSpots.length > 0) {
-      setSpotlightQueue(prev => [...prev.slice(-3), ...queuedSpots].slice(-4));
+      // First in, first out: later plays wait their turn instead of pushing earlier ones out unseen
+      setSpotlightQueue(prev => [...prev, ...queuedSpots]);
     }
   }, [log, speed, humanSeat, hasHumanPending, aiPending, onBoardShake]);
 
@@ -742,6 +910,14 @@ export function BattleFxLayer({
         <div className="gf-fx-layer" aria-hidden="true">
           <svg className="gf-fx-svg" width="100%" height="100%">
             {items.map(fx => {
+              if (fx.kind === 'source-link') {
+                return (
+                  <g key={fx.id} className="gf-fx-source-link" data-testid="fx-source-link">
+                    <line x1={fx.from.x} y1={fx.from.y} x2={fx.to.x} y2={fx.to.y} stroke={fx.accent} strokeWidth="3" strokeLinecap="round" strokeDasharray="10 8" />
+                    <circle cx={fx.to.x} cy={fx.to.y} r="26" fill="none" stroke={fx.accent} strokeWidth="2.5" />
+                  </g>
+                );
+              }
               if (fx.kind === 'attack' && (fx.style === 'beam' || fx.style === 'twin-beam')) {
                 const dx = fx.to.x - fx.from.x;
                 const dy = fx.to.y - fx.from.y;
@@ -942,6 +1118,7 @@ export function BattleFxLayer({
                   }}
                 >
                   {fx.text}
+                  {fx.source && <span className="gf-fx-pop-source">{fx.source}</span>}
                 </div>
               );
             }
@@ -1096,12 +1273,8 @@ export function BattleFxLayer({
               ['--spot-accent' as string]: spotlight.accent,
               ['--card-accent' as string]: spotPal.main,
             }}
-            onPointerEnter={e => {
-              if (e.pointerType === 'mouse') {
-                hoverPausedRef.current = true;
-                setHoverPaused(true);
-              }
-            }}
+            onPointerEnter={pauseIfMouseMoved}
+            onPointerMove={pauseIfMouseMoved}
             onPointerLeave={e => {
               if (e.pointerType === 'mouse') {
                 hoverPausedRef.current = false;
@@ -1159,6 +1332,20 @@ export function BattleFxLayer({
                   : `Hover card to pause • Click anywhere to continue (${(spotlight.remainingMs / 1000).toFixed(1)}s)`}
               </span>
             </div>
+            {spotlightQueue.length > 1 && (
+              <button
+                type="button"
+                className="gf-spotlight-skip-all"
+                data-testid="spotlight-skip-all"
+                onPointerDown={e => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  skipAllSpotlights();
+                }}
+              >
+                SKIP ALL ({spotlightQueue.length})
+              </button>
+            )}
           </div>
         </div>
       )}

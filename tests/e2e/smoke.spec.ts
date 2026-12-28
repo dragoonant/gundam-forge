@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DECKS } from '../../src/data/decks.ts';
+import { RELEASE_LABEL } from '../../src/release.ts';
 
 test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () => {
   test('Title screen, zero console errors, zero tooltips, Rule 24 mobile no-select, & multi-viewport fit with Continue active', async ({
@@ -74,14 +75,19 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
         const bodyStyle = getComputedStyle(document.body);
         const titled = document.querySelectorAll('[title], svg title').length;
         const modeCards = [...document.querySelectorAll('[data-testid="mode-grid"] button')];
+        const badge = document.querySelector('[data-testid="release-version-badge"]')!.getBoundingClientRect();
+        const badgeInView = badge.width > 40 && badge.top >= 0 && badge.left >= 0 && badge.right <= innerWidth && badge.bottom <= innerHeight;
         const clipped = modeCards.some(el => el.getBoundingClientRect().right > window.innerWidth + 2);
         return {
           overflowX: doc.scrollWidth > window.innerWidth + 2,
           userSelect: bodyStyle.userSelect,
           titled,
           clipped,
+          badgeInView,
         };
       });
+      expect(metrics.badgeInView, `Release badge above the fold on ${vp.name}`).toBe(true);
+      await expect(page.getByTestId('release-version-badge')).toHaveText(RELEASE_LABEL);
       expect(metrics.overflowX, `Title horizontal overflow on ${vp.name}`).toBe(false);
       expect(metrics.clipped, `Mode card clipped on ${vp.name}`).toBe(false);
       expect(metrics.titled, `Native tooltip found on ${vp.name}`).toBe(0);
@@ -576,5 +582,61 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.locator('.gf-opp-shield-zone .gf-base-empty')).toBeVisible({ timeout: 5_000 });
 
     expect(errors).toEqual([]);
+  });
+
+  test('Rule 40: a spotlight under a resting mouse never freezes the game, but moving onto it still pauses', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?auto&d0=blue-white-unicorn&d1=red-green-neo-zeon&seed=707');
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.mouse.move(640, 330); // dead center, exactly where the card will appear
+    const bar = page.locator('.gf-spotlight-skip-bar');
+    await expect(bar).toBeVisible({ timeout: 10_000 });
+    await expect(bar).toContainText('Hover card to pause');
+    const first = await bar.innerText();
+    await expect.poll(() => bar.innerText(), { timeout: 3_000 }).not.toBe(first); // still counting down
+    await page.mouse.move(655, 345);
+    await expect(bar).toContainText('PAUSED WHILE READING');
+    await page.keyboard.press('Escape');
+    await expect(bar.filter({ hasText: 'PAUSED' })).toHaveCount(0);
+  });
+
+  test('Rule 40: Base damage and set-active effects are called out by name', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+    // Suletta (ST01-011) on Gundam attacks the enemy EX Base: readies 1 Resource, then damages the Base.
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 5 });
+      s.players[0].resources = [
+        { uid: 'r1', isEx: false, rested: true },
+        { uid: 'r2', isEx: false, rested: true },
+      ];
+      s.players[1].hand = [];
+      s.players[1].units = [];
+      s.players[0].units = [
+        {
+          uid: 'co-att', cardId: 'ST01-005', owner: 0, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 0,
+          pilot: { uid: 'co-pilot', cardId: 'ST01-011', owner: 0 },
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await page.locator('[data-board-slot="s0-2"]').click();
+    await page.locator('[data-attack-zone="enemy-player"]').click();
+    const pops = page.getByTestId('floating-card-pop');
+    await expect(pops.filter({ hasText: 'RESOURCE READY' })).toContainText('Suletta Mercury');
+    await expect(pops.filter({ hasText: /-\d BASE/ })).toBeVisible();
+    await page.screenshot({ path: 'e2e-out/callouts.png' });
   });
 });
