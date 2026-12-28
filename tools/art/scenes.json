@@ -1,0 +1,65 @@
+{
+  "ST01-005": {
+    "kind": "unit",
+    "subject": "a squad of three red-and-white grunt mobile suits with square green visors wading knee-deep in single file, the leader raising a fist to halt, the second aiming a short beam gun, the third carrying a damaged comrade's shield",
+    "setting": "a flooded mangrove jungle river with hanging vines and startled white egrets",
+    "light": "misty grey dawn in steady monsoon rain, soft green light",
+    "camera": "low water-level shot looking up the line"
+  },
+  "GD01-030": {
+    "kind": "unit",
+    "subject": "a hulking purple-and-black heavy mobile suit with a glowing pink cross-shaped eye bursting shoulder-first through a rock wall, giant bazooka in hand, two small mining carts tumbling away",
+    "setting": "an old asteroid mine tunnel with timber props, rails and veins of amber crystal",
+    "light": "pitch dark apart from swinging work lamps and a shower of orange sparks",
+    "camera": "head-on burst toward the viewer with flying rubble"
+  },
+  "GD02-053": {
+    "kind": "unit",
+    "subject": "a white-and-navy winged mobile suit kneeling with an X of silver reflector panels open on its back and a very long shoulder cannon, its thin beam splitting two hovering hexagonal energy shields far ahead",
+    "setting": "a frozen tundra lake ringed by snow-covered pines",
+    "light": "clear midnight under a huge full moon and faint green aurora",
+    "camera": "wide side view with the small figure at left and a long horizontal beam"
+  },
+  "GD01-055": {
+    "kind": "unit",
+    "subject": "a pack of three crimson four-legged beast-shaped mobile suits with back-mounted missile pods racing side by side, the nearest one nudging the leader ahead",
+    "setting": "endless white salt flats with mirror-thin water and a distant rusted tanker ship",
+    "light": "peach and turquoise sunset, long shadows and glittering spray",
+    "camera": "fast side tracking shot near the ground"
+  },
+  "GD01-086": {
+    "kind": "unit",
+    "subject": "a slim white-and-rose mobile suit crouching with its arms spread as a living wall, sheltering a crowd of tiny students in white uniforms while bolts of light scatter off its back armor",
+    "setting": "a school courtyard with clock tower, stone fountain and cherry trees in blossom",
+    "light": "warm golden afternoon with drifting pink petals and dust",
+    "camera": "over the students' shoulders, looking up at the protector"
+  },
+  "ST01-010": {
+    "kind": "pilot",
+    "subject": "a curly-brown-haired teenage boy in a blue-and-white jacket with rolled sleeves sitting cross-legged on the floor, soldering the open shell of a round green ball-shaped robot friend that looks back at him with red lamp eyes",
+    "setting": "a cluttered bedroom workshop with drawers of screws, tangled cables and a half-eaten sandwich",
+    "light": "one warm desk lamp at night, blue moonlight through a round window",
+    "camera": "cozy eye-level interior from across the workbench"
+  },
+  "GD01-096": {
+    "kind": "pilot",
+    "subject": "a short-blonde-haired young woman in a khaki vest and green cargo trousers standing up in the seat of an open buggy, pointing forward and shouting, with two bearded resistance fighters clinging on behind her",
+    "setting": "a crowded desert market street with striped awnings, melon stalls and scattering chickens",
+    "light": "blinding noon sun with hard shadows and ochre dust",
+    "camera": "tilted action shot from in front of the bonnet"
+  },
+  "ST02-014": {
+    "kind": "scene",
+    "subject": "a large olive one-eyed mobile suit caught mid-stride and dragged to one knee by glowing steel cables, while two smaller blue mobile suits hidden on opposite cliffs haul the lines tight",
+    "setting": "a narrow mountain pass with a wooden rope bridge and blazing red maple trees",
+    "light": "overcast autumn morning with low fog and falling leaves",
+    "camera": "high bird's-eye view straight down into the pass"
+  },
+  "GD01-126": {
+    "kind": "scene",
+    "subject": "a secret hangar in cutaway, mechanics on ladders repairing two sand-colored mobile suits, a cook ladling soup for a queue of crew, children flying a paper kite between the machines",
+    "setting": "a vast sandstone cavern with an underground waterfall, palm trees and carved stairways",
+    "light": "a single broad shaft of daylight from a hole in the roof, lantern glow below",
+    "camera": "wide establishing view from a high ledge"
+  }
+}

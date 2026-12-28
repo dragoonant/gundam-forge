@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 /**
+ * HISTORY: made the current art. Its shared COLOR_BG backdrops break Rule 41, so do not plan new art
+ * with it; write scenes in scenes.json and use gen-scene-sheet.mjs instead.
+ *
  * Plans Gemini Nano Banana 3 4K 3x3 Card Sheets (9 cards per API call) for Gundam Forge.
  * Groups strictly by category (UNIT -> MGSD Mecha sheets, PILOT -> Chibi Pilot sheets,
  * BASE/COMMAND -> Warship & Tactical Action sheets) so every sheet holds 100% style purity!

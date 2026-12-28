@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 /**
+ * HISTORY: made the current art. Its shared COLOR_BG backdrops break Rule 41, so do not plan new art
+ * with it; write scenes in scenes.json and use gen-scene-sheet.mjs instead.
+ *
  * Plans expansion 3x3 Card Art Sheets (ONLY missing slugs — preserves all 162 existing WebPs!).
  * Writes art/audition/gemini/expansion-sheets-plan.json with complete 280-card + 14-token mapping
  * and exact Nano Banana MGSD/Chibi/Cel-Shaded prompts for the 12 new 3x3 sheets.

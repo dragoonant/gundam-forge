@@ -14,6 +14,7 @@ const steps = [
   { name: 'sim-invariants', cmd: npx, args: ['tsx', 'tools/sim.ts', '--games', '20', '--quiet'], optional: !existsSync('tools/sim.ts') },
   { name: 'check-look', cmd: 'node', args: ['tools/check-look.mjs'], optional: !existsSync('tools/check-look.mjs') },
   { name: 'check-art', cmd: 'node', args: ['tools/check-art.mjs'], optional: !existsSync('tools/check-art.mjs') },
+  { name: 'lint-prompts', cmd: 'node', args: ['tools/art/lint-prompts.mjs'] },
   { name: 'build', cmd: npm, args: ['run', 'build'] },
 ];
 
