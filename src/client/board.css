@@ -770,3 +770,14 @@
   .gf-atmo-beams,
   .gf-atmo.is-lost .gf-atmo-wash { animation: none; }
 }
+
+/* ---------- Buttons that must stay reachable ---------- */
+
+.gf-inline-act-btn { font-size: clamp(10px, min(0.85vw, 1.5dvh), 19px); padding: 0.35em 0.8em; }
+
+/* The forecast scrolls on small screens; its Cancel / Proceed buttons always stay in view */
+.gf-cf-actions { position: sticky; bottom: 0; z-index: 3; }
+
+@media (max-width: 640px), (max-height: 720px) {
+  .gf-cf-actions { padding: 10px 0; background: #10182b; border-top: 2px solid #334155; }
+}

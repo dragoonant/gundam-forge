@@ -23,23 +23,38 @@ import { CupBracket } from './CupBracket.tsx';
 import { DeckBuilder } from './DeckBuilder.tsx';
 import { DeckPicker } from './DeckPicker.tsx';
 import { HowToPlayModal } from './HowToPlayModal.tsx';
+import { CardAnatomyLesson } from './CardAnatomyLesson.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
+import { ANATOMY_ID, LESSON_COUNT, LessonCoach, TutorialDojoScreen } from './TutorialDojo.tsx';
+import { advanceStep, enemyMove, LESSONS } from '../tutorial/lessons.ts';
 import {
   clearSave,
   readCup,
   readCustomDecks,
   readPrefs,
   readSave,
+  readTutorialProgress,
   writeCup,
   writeCustomDecks,
   writePrefs,
   writeSave,
+  writeTutorialProgress,
   type CustomDeck,
   type SavedMatchEnvelope,
   type UserPrefs,
 } from './storage.ts';
 
-type Screen = 'title' | 'picker' | 'builder' | 'cup' | 'battle';
+type Screen = 'title' | 'picker' | 'builder' | 'cup' | 'battle' | 'dojo' | 'anatomy';
+
+interface LessonRun {
+  id: string;
+  step: number;
+  /** Counts replays, so each attempt mounts a fresh board. */
+  attempt: number;
+  /** "Keep Playing": the script is over and the normal AI has taken the enemy seat. */
+  free: boolean;
+  nudge: { text: string; n: number } | null;
+}
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('title');
@@ -62,6 +77,12 @@ export function App() {
   const [spotlightBusy, setSpotlightBusy] = useState(false);
   const [autoBothSeats, setAutoBothSeats] = useState(false);
   const [fastAuto, setFastAuto] = useState(false);
+
+  // Tutorial Dojo: lesson matches are never written to `gf-save`
+  const [lessonsDone, setLessonsDone] = useState<string[]>(() => readTutorialProgress());
+  const [lessonRun, setLessonRun] = useState<LessonRun | null>(null);
+  const lesson = lessonRun ? LESSONS.find(l => l.id === lessonRun.id) ?? null : null;
+  const coached = lesson !== null && !lessonRun!.free;
 
   const workerRef = useRef<Worker | null>(null);
   const reqIdRef = useRef(1);
@@ -160,7 +181,7 @@ export function App() {
   const commitNewState = useCallback(
     (next: GameState, cfg: MatchConfig, mode: 'duel' | 'cup', diff: AiDifficulty) => {
       setGameState(next);
-      if (autoBothSeats) return;
+      if (autoBothSeats || lessonRun) return;
       if (next.winner !== null) {
         clearSave();
         setSavedMatch(null);
@@ -178,16 +199,47 @@ export function App() {
         if (!err) setSavedMatch(env);
       }
     },
-    [autoBothSeats]
+    [autoBothSeats, lessonRun]
+  );
+
+  const markLessonDone = useCallback((id: string) => {
+    setLessonsDone(prev => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      writeTutorialProgress(next);
+      return next;
+    });
+  }, []);
+
+  /** Moves the coach to the next step once the board shows that the current one happened. */
+  const commitLessonState = useCallback(
+    (next: GameState) => {
+      if (!lesson || !lessonRun) return;
+      setGameState(next);
+      const step = advanceStep(lesson, next, lessonRun.step);
+      if (step !== lessonRun.step || lessonRun.nudge) setLessonRun({ ...lessonRun, step, nudge: null });
+      if (step >= lesson.steps.length) markLessonDone(lesson.id);
+    },
+    [lesson, lessonRun, markLessonDone]
   );
 
   const handleDispatch = useCallback(
     (action: Action) => {
       if (!gameState || !matchConfig) return;
+      if (coached && lesson) {
+        const step = lesson.steps[lessonRun!.step];
+        if (!step || !step.allow(action, gameState)) {
+          const text = step ? step.nudge : 'Lesson complete! Choose Keep Playing to carry on from here.';
+          setLessonRun(run => run && { ...run, nudge: { text, n: (run.nudge?.n ?? 0) + 1 } });
+          return;
+        }
+        commitLessonState(apply(gameState, action));
+        return;
+      }
       const next = apply(gameState, action);
       commitNewState(next, matchConfig, battleMode, difficulty);
     },
-    [gameState, matchConfig, battleMode, difficulty, commitNewState]
+    [gameState, matchConfig, battleMode, difficulty, commitNewState, coached, lesson, lessonRun, commitLessonState]
   );
 
   // AI Turn Driver (runs in Web Worker with synchronous fallback; pauses during 3s card spotlight unless AI is completing its own target choice!)
@@ -201,6 +253,14 @@ export function App() {
     if (!shouldAiAct) {
       setAiThinking(false);
       return;
+    }
+
+    // Tutorial Dojo: the enemy follows the lesson's script, and waits once the lesson is finished
+    if (coached && lesson) {
+      setAiThinking(false);
+      if (spotlightBusy || lessonRun!.step >= lesson.steps.length) return;
+      const timer = window.setTimeout(() => commitLessonState(apply(gameState, enemyMove(lesson, gameState))), 900);
+      return () => window.clearTimeout(timer);
     }
 
     const aiCompletingTarget = Boolean(gameState.pending && (autoBothSeats || gameState.pending.seat === 1));
@@ -249,7 +309,7 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, spotlightBusy, prefs.speed, commitNewState]);
+  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, spotlightBusy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
 
   const startMatch = (
     cfg: MatchConfig,
@@ -267,6 +327,30 @@ export function App() {
     commitNewState(st, cfg, mode, diff);
     setScreen('battle');
   };
+
+  const startLesson = (id: string) => {
+    const l = LESSONS.find(x => x.id === id);
+    if (!l) return;
+    lastAudioSeqRef.current = 0;
+    setSpotlightBusy(false);
+    setMatchConfig(l.config);
+    setGameState(l.build());
+    setBattleMode('duel');
+    setDifficulty('easy');
+    setAutoBothSeats(false);
+    setFastAuto(false);
+    setLessonRun(run => ({ id, step: 0, attempt: (run?.attempt ?? 0) + 1, free: false, nudge: null }));
+    setScreen('battle');
+  };
+
+  const leaveLesson = () => {
+    setLessonRun(null);
+    setGameState(null);
+    setMatchConfig(null);
+    setScreen('dojo');
+  };
+
+  const nextLessonId = lesson ? LESSONS[LESSONS.indexOf(lesson) + 1]?.id ?? null : null;
 
   const handleContinue = () => {
     if (!savedMatch) return;
@@ -312,10 +396,29 @@ export function App() {
           hasCup={Boolean(cup && !cup.champion && !cup.eliminated)}
           onContinue={handleContinue}
           onDiscardSave={handleDiscardSave}
+          lessonsDone={lessonsDone.length}
+          lessonsTotal={LESSON_COUNT}
+          onOpenDojo={() => setScreen('dojo')}
           onOpenDuel={() => setScreen('picker')}
           onOpenCup={() => setScreen('cup')}
           onOpenBuilder={() => setScreen('builder')}
           onOpenHelp={() => setHelpOpen(true)}
+        />
+      )}
+
+      {screen === 'dojo' && (
+        <TutorialDojoScreen
+          done={lessonsDone}
+          onBack={() => setScreen('title')}
+          onOpen={id => (id === ANATOMY_ID ? setScreen('anatomy') : startLesson(id))}
+        />
+      )}
+
+      {screen === 'anatomy' && (
+        <CardAnatomyLesson
+          onBack={() => setScreen('dojo')}
+          onFinished={() => markLessonDone(ANATOMY_ID)}
+          onNext={() => startLesson(LESSONS[0].id)}
         />
       )}
 
@@ -387,6 +490,7 @@ export function App() {
 
       {screen === 'battle' && gameState && matchConfig && (
         <BattleArena
+          key={lessonRun ? `lesson-${lessonRun.attempt}` : 'match'}
           state={gameState}
           humanSeat={0}
           difficulty={difficulty}
@@ -405,9 +509,26 @@ export function App() {
             }))
           }
           onOpenHelp={() => setHelpOpen(true)}
-          onExitToMenu={() => setScreen('title')}
+          onExitToMenu={lessonRun ? leaveLesson : () => setScreen('title')}
+          coach={
+            coached && lesson ? (
+              <LessonCoach
+                lesson={lesson}
+                step={lessonRun!.step}
+                nudge={lessonRun!.nudge}
+                quiet={spotlightBusy}
+                onExit={leaveLesson}
+                onReplay={() => startLesson(lesson.id)}
+                onNext={nextLessonId ? () => startLesson(nextLessonId) : leaveLesson}
+                isLast={nextLessonId === null}
+                onKeepPlaying={gameState.winner === null ? () => setLessonRun(run => run && { ...run, free: true, nudge: null }) : null}
+              />
+            ) : undefined
+          }
           onRematch={() =>
-            startMatch(
+            lessonRun
+              ? startLesson(lessonRun.id)
+              : startMatch(
               { ...matchConfig, seed: (matchConfig.seed + 137) & 0x7fffffff },
               battleMode,
               difficulty

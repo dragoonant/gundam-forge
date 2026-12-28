@@ -1,0 +1,269 @@
+/* ============================================================================
+   TUTORIAL DOJO (Rule 38): lesson list, card & board tour, in-battle coach
+   ============================================================================ */
+
+.gf-mode-gold { --mode-accent: #facc15; }
+.gf-title-screen .gf-mode-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.gf-dojo,
+.gf-anat { gap: clamp(8px, 1.6dvh, 20px); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.gf-dojo > *,
+.gf-anat > * { width: 100%; max-width: 1760px; margin-inline: auto; flex: 0 0 auto; }
+
+.gf-dojo-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.gf-dojo-head h2 { margin: 2px 0; font-family: var(--font-display); font-size: clamp(22px, 2.6vw, 44px); line-height: 1.05; }
+.gf-dojo-head p { margin: 4px 0 0; color: #cbd5e1; font-size: clamp(13px, 1vw, 17px); }
+.gf-dojo-head-side { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.gf-dojo-head-side > strong { font-family: var(--font-display); color: var(--gold); font-size: 16px; }
+
+.gf-dojo-grid {
+  list-style: none;
+  padding: 0;
+  margin-block: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: clamp(8px, 1vw, 18px);
+}
+
+.gf-dojo-card {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: clamp(78px, 7vw, 124px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  text-align: left;
+  color: var(--text);
+  background: linear-gradient(120deg, rgba(23, 37, 68, 0.95), rgba(10, 16, 30, 0.95));
+  border: 2px solid var(--ink);
+  border-left: 5px solid #475569;
+  box-shadow: 4px 4px 0 var(--ink);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  cursor: pointer;
+}
+.gf-dojo-card:hover { filter: brightness(1.18); }
+.gf-dojo-card.is-done { border-left-color: var(--emerald); }
+.gf-dojo-card.is-next { border-left-color: var(--gold); background: linear-gradient(120deg, #2b3a1f, rgba(10, 16, 30, 0.95)); }
+.gf-dojo-card-art { display: block; aspect-ratio: 5 / 7; container-type: size; }
+.gf-dojo-card-body { display: flex; flex-direction: column; gap: 5px; font-family: var(--font-body); font-size: clamp(12px, 0.9vw, 16px); color: #cbd5e1; line-height: 1.4; }
+.gf-dojo-card-body strong { font-family: var(--font-display); font-size: clamp(16px, 1.3vw, 24px); color: #fff; line-height: 1.15; }
+.gf-dojo-num { display: flex; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; color: var(--cyan); }
+.gf-dojo-num em { font-style: normal; color: var(--gold); }
+.is-done .gf-dojo-num em { color: #4ade80; }
+
+/* ---------- Lesson 1: the four card types ---------- */
+
+.gf-anat-pin {
+  display: inline-grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font: 700 12px/1 var(--font-display);
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 10px 2px rgba(250, 204, 21, 0.75);
+}
+
+.gf-anat-tabs { display: none; }
+.gf-anat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 30px); align-items: start; }
+.gf-anat-col { cursor: pointer; opacity: 0.72; transition: opacity 0.15s ease; }
+.gf-anat-col.is-active,
+.gf-anat-col:hover { opacity: 1; }
+.gf-anat-col h3 { margin: 0; font-family: var(--font-display); font-size: clamp(17px, 1.4vw, 26px); }
+.gf-anat-col > p { margin: 2px 0 10px; min-height: 2.7em; font-size: clamp(12px, 0.9vw, 16px); line-height: 1.35; color: #cbd5e1; }
+
+.gf-anat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  background: #0d1526;
+  border: 3px solid var(--card-accent);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.gf-anat-col.is-active .gf-anat-card { outline: 2px solid var(--gold); outline-offset: 4px; }
+.gf-anat-top,
+.gf-anat-stats { display: flex; align-items: center; gap: 12px; }
+.gf-anat-type { margin-left: auto; font: 700 12px var(--font-display); color: #cbd5e1; }
+.gf-anat-body { display: flex; flex-direction: column; gap: clamp(10px, 1.8dvh, 22px); }
+.gf-anat-art { height: clamp(110px, 21dvh, 380px); overflow: hidden; background: #050811; }
+.gf-anat-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+
+.gf-anat-part { position: relative; padding: 4px 8px; border: 0; text-align: left; color: #f1f5f9; background: #1b2740; font: 400 clamp(11px, 0.82vw, 15px)/1.4 var(--font-body); }
+button.gf-anat-part { cursor: pointer; }
+.gf-anat-part.has-pin { padding-right: 28px; }
+.gf-anat-part .gf-anat-pin { position: absolute; right: -5px; top: -7px; }
+.gf-anat-part.is-active,
+.gf-anat-part.has-pin:hover { background: #4b4210; box-shadow: 0 0 0 2px var(--gold); }
+.gf-anat-part.is-lv,
+.gf-anat-part.is-cost,
+.gf-anat-part.is-ap,
+.gf-anat-part.is-hp { font: 700 clamp(13px, 1vw, 19px)/1.2 var(--font-display); white-space: nowrap; }
+.gf-anat-part.is-lv { background: #7c2d12; }
+.gf-anat-part.is-cost { background: #1e40af; }
+.gf-anat-part.is-ap { background: #b91c1c; }
+.gf-anat-part.is-hp { background: #15803d; }
+.gf-anat-part.is-color { background: transparent; line-height: 0; }
+.gf-anat-part.is-name { font: 700 clamp(15px, 1.2vw, 22px)/1.2 var(--font-display); }
+.gf-anat-stats { justify-content: flex-end; }
+
+.gf-anat-legend { padding: 12px 16px; background: rgba(5, 8, 17, 0.72); border-left: 4px solid var(--gold); }
+.gf-anat-legend h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 17px; }
+.gf-anat-legend ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 6px 22px; }
+.gf-anat-legend li { display: flex; gap: 10px; align-items: flex-start; padding: 5px 6px; font-size: clamp(13px, 0.92vw, 17px); line-height: 1.4; cursor: pointer; }
+.gf-anat-legend li .gf-anat-pin { flex: 0 0 auto; }
+.gf-anat-legend li.is-active { background: #4b4210; }
+.gf-anat-legend li strong { color: var(--gold); }
+
+/* ---------- Lesson 1: board tour ---------- */
+
+.gf-anat > .gf-tour { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 460px); gap: clamp(12px, 1.6vw, 28px); min-height: 0; }
+
+.gf-tour-board {
+  display: grid;
+  gap: clamp(4px, 0.6vw, 12px);
+  grid-template-columns: 1.25fr 1fr 1fr 1fr 0.8fr 0.8fr;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-areas:
+    'shields foe foe foe lever lever'
+    'base units units units res ex'
+    'deck hand hand hand trash exile';
+  min-height: min(62dvh, 760px);
+  padding: clamp(6px, 0.8vw, 16px);
+  background: linear-gradient(180deg, #35121f 0%, #111a30 42%, #0d2742 100%);
+  border: 2px solid #334155;
+}
+.z-foe { grid-area: foe; } .z-shields { grid-area: shields; } .z-base { grid-area: base; } .z-units { grid-area: units; }
+.z-lever { grid-area: lever; } .z-res { grid-area: res; } .z-ex { grid-area: ex; } .z-deck { grid-area: deck; }
+.z-hand { grid-area: hand; } .z-trash { grid-area: trash; } .z-exile { grid-area: exile; }
+
+.gf-tour-zone { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 4px; padding: 5px; color: #fff; background: rgba(5, 8, 17, 0.5); border: 2px solid rgba(148, 163, 184, 0.45); cursor: pointer; }
+.gf-tour-zone:hover { border-color: var(--cyan); }
+.gf-tour-zone.is-active { border-color: var(--gold); background: rgba(250, 204, 21, 0.16); animation: gfBeacon 1.5s ease-in-out infinite; }
+.gf-tour-label { font: 700 clamp(9px, 0.85vw, 15px)/1.1 var(--font-display); }
+.gf-tour-body { flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 4px; font-size: clamp(18px, 2vw, 36px); overflow: hidden; }
+.gf-tour-card { flex: 1 1 0; height: 100%; min-width: 0; display: grid; place-items: center; container-type: size; }
+.gf-tour-body .gf-card-back { height: min(74%, 7.5vw); width: auto; aspect-ratio: 5 / 7; }
+.z-shields .gf-card-back { height: min(42%, 5vw); }
+.gf-tour-gems { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.gf-tour-gems i { width: clamp(13px, 1.7vw, 30px); aspect-ratio: 1; background: linear-gradient(145deg, #7dd3fc, #0369a1); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.gf-tour-gems i.is-ex { background: linear-gradient(145deg, #fde68a, #b45309); }
+
+.gf-tour-info { display: flex; flex-direction: column; padding: clamp(12px, 1.4vw, 24px); background: rgba(5, 8, 17, 0.78); border-left: 4px solid var(--gold); }
+.gf-tour-info h3 { margin: 4px 0; font-family: var(--font-display); font-size: clamp(20px, 2vw, 34px); }
+.gf-tour-info p { margin: 6px 0; font-size: clamp(14px, 1.05vw, 19px); line-height: 1.5; }
+.gf-tour-info .gf-tour-like { color: var(--gold); font-weight: 700; }
+.gf-tour-btns { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.gf-tour-btns button:disabled { opacity: 0.55; cursor: default; }
+
+/* ---------- In-battle coach ---------- */
+
+.gf-coach {
+  position: relative;
+  z-index: 125; /* above prompts (120), below card zoom (200) */
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px clamp(10px, 1.4vw, 28px);
+  min-height: clamp(58px, 8.4dvh, 120px);
+  padding: 6px clamp(10px, 1.2vw, 24px);
+  background: linear-gradient(90deg, #3a2f07, #131b2e 34%, #131b2e);
+  border-bottom: 3px solid var(--gold);
+}
+.gf-coach.is-complete { background: linear-gradient(90deg, #0d3b22, #11251f 40%, #131b2e); border-bottom-color: var(--emerald); }
+.gf-coach-tag { display: flex; flex-direction: column; gap: 3px; font-family: var(--font-display); }
+.gf-coach-tag strong { white-space: nowrap; color: var(--gold); font-size: clamp(11px, 0.9vw, 17px); letter-spacing: 0.06em; }
+.gf-coach-title { font-weight: 700; font-size: clamp(12px, 1vw, 20px); }
+.gf-coach-dots { display: flex; gap: 5px; }
+.gf-coach-dots i { width: clamp(12px, 1.4vw, 26px); height: 5px; background: #475569; }
+.gf-coach-dots i.is-done { background: var(--emerald); }
+.gf-coach-dots i.is-now { background: var(--gold); }
+.gf-coach-text { margin: 0; font-size: clamp(13px, min(1.15vw, 2.1dvh), 25px); line-height: 1.38; animation: gfCoachIn 0.3s ease-out; }
+.gf-coach-text strong { color: #4ade80; }
+.gf-coach-nudge { color: #fdba74; font-weight: 600; }
+.gf-coach-btns { display: flex; gap: 8px; }
+.gf-coach-btns button { padding: 8px 12px; font-size: clamp(12px, 0.9vw, 18px); white-space: nowrap; }
+
+.gf-beacon {
+  position: fixed;
+  z-index: 121; /* over an open window (120), under the coach strip */
+  pointer-events: none;
+  border: 3px solid var(--gold);
+  border-radius: 6px;
+  animation: gfBeacon 1.5s ease-in-out infinite;
+}
+
+@keyframes gfBeacon {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75), 0 0 10px 1px rgba(250, 204, 21, 0.5); }
+  50% { box-shadow: 0 0 0 9px rgba(250, 204, 21, 0), 0 0 26px 6px rgba(250, 204, 21, 0.75); }
+}
+@keyframes gfCoachIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+
+/* The board gives up the strip's height, so cards shrink a little instead of overlapping */
+.gf-arena.has-coach { --rail: clamp(92px, min(12vw, 20dvh), 310px); --hand-card: clamp(56px, min(8.2vw, 13.6dvh), 210px); --pile: clamp(34px, min(4.8vw, 8.2dvh), 120px); }
+
+/* Windows open under the strip, so the coach stays readable */
+.gf-arena.has-coach .gf-modal-backdrop { padding-top: calc(var(--coach-h, 64px) + 8px); }
+.gf-arena.has-coach .gf-modal-backdrop > * { max-height: 100%; overflow-y: auto; }
+
+/* ---------- Tablets and phones ---------- */
+
+@media (max-width: 1060px) {
+  .gf-title-screen .gf-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gf-title-screen .gf-mode-gold { grid-column: 1 / -1; }
+}
+
+@media (max-width: 860px) {
+  .gf-anat-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .gf-anat-tabs button { padding: 10px 4px; font-weight: 700; font-size: 13px; color: #cbd5e1; background: #17223a; border: 2px solid var(--ink); }
+  .gf-anat-tabs button[aria-selected='true'] { color: var(--ink); background: var(--gold); }
+  .gf-anat-row { grid-template-columns: minmax(0, 420px); justify-content: center; }
+  .gf-anat-col { display: none; }
+  .gf-anat-col.is-active { display: block; }
+  .gf-anat-col > p { min-height: 0; }
+  .gf-dojo-card { grid-template-columns: 72px minmax(0, 1fr); padding: 8px 10px; }
+}
+
+@media (max-width: 640px) {
+  .gf-title-screen .gf-mode-grid { grid-template-columns: minmax(0, 1fr); }
+  .gf-anat > .gf-tour { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .gf-tour-board { min-height: 46dvh; grid-template-columns: 1.15fr 1fr 1fr 1fr 1.05fr 0.75fr; }
+  .gf-tour-label { font-size: 8px; letter-spacing: -0.02em; }
+  .gf-coach { grid-template-columns: minmax(0, 1fr) auto; padding: 5px 8px; }
+  .gf-coach-tag { flex-direction: row; align-items: center; gap: 8px; }
+  .gf-coach-text { grid-column: 1 / -1; grid-row: 2; }
+  .gf-coach-btns button { padding: 6px 9px; }
+  .gf-coach.is-complete .gf-coach-tag { grid-column: 1 / -1; }
+  .gf-coach.is-complete .gf-coach-btns { grid-column: 1 / -1; grid-row: 3; }
+  .gf-arena.has-coach { --rail: 66px; --pile: 29px; --hand-card: 66px; }
+}
+
+@media (max-height: 460px) and (min-width: 641px) {
+  .gf-anat-body { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+  .gf-anat-legend ol { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-height: 460px) {
+  .gf-coach { min-height: 0; padding: 3px 8px; }
+  .gf-coach-text { font-size: 12px; line-height: 1.25; }
+  .gf-coach-title { display: none; }
+  .gf-coach-btns button { padding: 5px 8px; }
+  .gf-tour-board { min-height: 66dvh; }
+  .gf-tour-info { padding: 8px 12px; }
+  .gf-tour-info p { font-size: 13px; line-height: 1.35; margin: 3px 0; }
+}
+
+/* On phones the strip takes the top bar's place: its own Leave button covers MENU */
+@media (max-width: 640px), (max-height: 460px) {
+  .gf-arena.has-coach .gf-topbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-beacon,
+  .gf-tour-zone.is-active,
+  .gf-coach-text { animation: none; }
+}

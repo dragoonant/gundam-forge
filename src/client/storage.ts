@@ -6,6 +6,7 @@ export const SAVE_KEY = 'gf-save';
 export const CUP_KEY = 'gf-cup';
 export const DECKS_KEY = 'gf-decks';
 export const PREFS_KEY = 'gf-prefs';
+export const TUTORIAL_KEY = 'gf-tutorial';
 export const SAVE_VERSION = 1;
 
 export interface SavedMatchEnvelope {
@@ -141,5 +142,23 @@ export function writePrefs(prefs: UserPrefs): void {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // ignore
+  }
+}
+
+/** Ids of finished Tutorial Dojo lessons. Kept apart from `gf-save`, so a lesson never touches a real match. */
+export function readTutorialProgress(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(TUTORIAL_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeTutorialProgress(done: string[]): void {
+  try {
+    window.localStorage.setItem(TUTORIAL_KEY, JSON.stringify(done));
+  } catch {
+    // Private mode: checkmarks last until the page closes
   }
 }

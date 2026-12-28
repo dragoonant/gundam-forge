@@ -20,5 +20,5 @@
 - [ ] M11: KB rules 38–42 (`PLAN.md` D11)
   - [x] v0.11.0 release badge from `src/release.ts` (Rule 42); Base damage, Breach, abilities, discards, exiles, draws, Resource gains and set-active effects called out with the acting card's name and a source line; spotlights no longer pause under a resting mouse, always expire, never drop from the queue, and have Skip All (Rule 40)
   - [x] v0.12.0 fluid sculpted board (`src/client/board.css`, `BoardParts.tsx`): matching rails, launch-pad slots, stacked piles, Base lighting, deck left / discard right of the hand, throttle end-turn lever; full-board geometry test at six sizes in `tests/e2e/board.spec.ts` (Rules 28, 30, 39)
-  - [ ] Tutorial Dojo, 8 lessons (Rule 38)
+  - [x] v0.13.0 Tutorial Dojo, 8 lessons (Rule 38): lesson 1 is the card-and-board tour (`CardAnatomyLesson.tsx`); lessons 2–8 are rigged set-ups on the real engine (`src/tutorial/lessons.ts`) with a coach strip, pulsing hints, refused wrong moves, a scripted enemy, and Next / Replay / Keep Playing. Progress lives in `gf-tutorial`; `gf-save` is never touched. `tests/tutorial.test.ts` proves every lesson finishes with exactly 50 cards a side; `tests/e2e/dojo.spec.ts` plays all of them by mouse
   - [ ] Bespoke art scenes: one sample sheet for owner approval (Rule 41)

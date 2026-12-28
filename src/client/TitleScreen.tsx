@@ -13,6 +13,9 @@ interface TitleScreenProps {
   hasCup: boolean;
   onContinue: () => void;
   onDiscardSave: () => void;
+  lessonsDone: number;
+  lessonsTotal: number;
+  onOpenDojo: () => void;
   onOpenDuel: () => void;
   onOpenCup: () => void;
   onOpenBuilder: () => void;
@@ -27,6 +30,9 @@ export function TitleScreen({
   hasCup,
   onContinue,
   onDiscardSave,
+  lessonsDone,
+  lessonsTotal,
+  onOpenDojo,
   onOpenDuel,
   onOpenCup,
   onOpenBuilder,
@@ -162,8 +168,14 @@ export function TitleScreen({
           </div>
         )}
 
-        {/* 4 Cel-Glass Mode Cards */}
+        {/* Cel-Glass Mode Cards */}
         <div className="gf-mode-grid" data-testid="mode-grid">
+          <button className="gf-mode-card gf-mode-gold" data-testid="mode-dojo" onClick={onOpenDojo}>
+            <span className="gf-mode-code">{lessonsDone === 0 ? 'NEW? START HERE' : `${lessonsDone} OF ${lessonsTotal} DONE`}</span>
+            <strong>Tutorial Dojo</strong>
+            <span>{lessonsTotal} short hands-on lessons, from reading a card to winning a game</span>
+          </button>
+
           <button className="gf-mode-card gf-mode-blue" data-testid="mode-duel" onClick={onOpenDuel}>
             <span className="gf-mode-code">SORTIE 01</span>
             <strong>Quick Duel vs AI</strong>

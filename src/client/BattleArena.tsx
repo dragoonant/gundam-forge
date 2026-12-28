@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CARDS } from '../data/cards.ts';
 import {
   getActingSeat,
@@ -44,6 +44,8 @@ interface BattleArenaProps {
   onRematch: () => void;
   onCupContinue?: () => void;
   onCopyReplay: () => void;
+  /** Tutorial Dojo strip shown above the board; it also replaces the end-of-match window. */
+  coach?: ReactNode;
 }
 
 interface DragState {
@@ -87,6 +89,7 @@ export function BattleArena({
   onRematch,
   onCupContinue,
   onCopyReplay,
+  coach,
 }: BattleArenaProps) {
   const { clearZoom } = useCardZoom();
   const oppSeat: Seat = humanSeat === 0 ? 1 : 0;
@@ -800,7 +803,7 @@ export function BattleArena({
 
   return (
     <div
-      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''}`}
+      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''}`}
       data-testid="battle-arena"
     >
       <ArenaBackdrop playmatUrl={playmatUrl} myBaseId={me.base?.cardId ?? null} oppBaseId={opp.base?.cardId ?? null} />
@@ -835,6 +838,8 @@ export function BattleArena({
       )}
 
       {/* TOP BAR: Opponent Telemetry, Card Backs & Controls */}
+      {coach}
+
       <header className="gf-topbar" data-geo="topbar">
         <div className="gf-topbar-left">
           <div className="gf-turn-pill">
@@ -1837,7 +1842,7 @@ export function BattleArena({
       })()}
 
       {/* VICTORY / DEFEAT OVERLAY */}
-      {state.winner !== null && (
+      {state.winner !== null && !coach && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel gf-victory-panel" data-testid="match-end-modal">
             <div className="gf-victory-badge">{state.winner === humanSeat ? 'MISSION COMPLETE' : 'SIGNAL LOST'}</div>
