@@ -22,7 +22,7 @@ import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
-import { getPlaymatArtUrl } from './artManifest.ts';
+import { getCardArtUrl, getPlaymatArtUrl } from './artManifest.ts';
 import { getAttackVideoUrl } from './attackVideos.ts';
 
 interface BattleArenaProps {
@@ -53,6 +53,17 @@ interface DragState {
   y: number;
   active: boolean;
   cost: number;
+}
+
+interface AttackDragState {
+  attackerUid: string;
+  attackerCardId: string;
+  fromX: number;
+  fromY: number;
+  x: number;
+  y: number;
+  hoverLabel: string | null;
+  hoverValid: boolean;
 }
 
 type PileViewKind = 'my-deck' | 'my-trash' | 'my-exile' | 'opp-trash' | 'opp-exile' | null;
@@ -92,9 +103,11 @@ export function BattleArena({
   const [pileView, setPileView] = useState<PileViewKind>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [attackDrag, setAttackDrag] = useState<AttackDragState | null>(null);
   const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
   const [attackPreview, setAttackPreview] = useState<{ attackerUid: string; defenderUid: string } | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
+  const suppressNextClickUntilRef = useRef<number>(0);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
   const [attackCutIn, setAttackCutIn] = useState<{
@@ -281,6 +294,7 @@ export function BattleArena({
     setSelectedAttackerUid(null);
     setScrapConfirm(null);
     setAttackPreview(null);
+    setAttackDrag(null);
   }, [pendingId, state.phase, state.turn, state.activeSeat, clearZoom]);
 
   // Keyboard shortcut: L toggles Log Drawer
@@ -299,6 +313,7 @@ export function BattleArena({
       setSelectedAttackerUid(null);
       setScrapConfirm(null);
       setAttackPreview(null);
+      setAttackDrag(null);
       onDispatch(action);
     },
     [clearZoom, onDispatch]
@@ -517,6 +532,130 @@ export function BattleArena({
     window.addEventListener('keydown', onEsc);
   };
 
+  // Direct drag from a friendly mecha to attack an enemy mecha (opens Combat Forecast) or Enemy Base/Shields!
+  const handleUnitAttackPointerDown = (e: React.PointerEvent, u: UnitInPlay) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (!isHumanTurn || state.phase !== 'main' || state.pending || isBoardTargetMode || isBoardBlockMode) return;
+    const legalTargets = attackTargetsByUnit.get(u.uid) ?? [];
+    if (legalTargets.length === 0) return;
+
+    const legalUnitUids = new Set(
+      legalTargets.filter((t): t is { kind: 'unit'; unitUid: string } => t.kind === 'unit').map(t => t.unitUid)
+    );
+    const legalPlayer = legalTargets.some(t => t.kind === 'player');
+
+    const slotEl = e.currentTarget as HTMLElement;
+    const rect = slotEl.getBoundingClientRect();
+    const fromX = rect.left + rect.width / 2;
+    const fromY = rect.top + rect.height / 2;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const threshold = e.pointerType === 'mouse' ? 6 : 10;
+    let started = false;
+
+    const inspectHover = (cx: number, cy: number): { label: string | null; valid: boolean } => {
+      const el = document.elementFromPoint(cx, cy);
+      if (!el) return { label: null, valid: false };
+      const enemyEl = el.closest('[data-enemy-unit-uid]') as HTMLElement | null;
+      const eid = enemyEl?.getAttribute('data-enemy-unit-uid');
+      if (eid && legalUnitUids.has(eid)) {
+        const eu = opp.units.find(x => x.uid === eid);
+        const name = eu ? getCardOrTokenMeta(eu.cardId).name : 'Enemy Unit';
+        return { label: `ATTACK: ${name}`, valid: true };
+      }
+      const playerZone = el.closest('[data-attack-zone="enemy-player"]');
+      if (playerZone && legalPlayer) {
+        return { label: opp.base ? 'STRIKE: ENEMY BASE' : 'STRIKE: ENEMY SHIELDS', valid: true };
+      }
+      return { label: null, valid: false };
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      window.removeEventListener('keydown', onEsc);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+    };
+
+    const onEsc = (ke: KeyboardEvent) => {
+      if (ke.key === 'Escape') onCancel();
+    };
+
+    const onMove = (me: PointerEvent) => {
+      const dist = Math.hypot(me.clientX - startX, me.clientY - startY);
+      if (!started && dist >= threshold) {
+        started = true;
+        clearZoom();
+        setSelectedAttackerUid(u.uid);
+        const hov = inspectHover(me.clientX, me.clientY);
+        setAttackDrag({
+          attackerUid: u.uid,
+          attackerCardId: u.cardId,
+          fromX,
+          fromY,
+          x: me.clientX,
+          y: me.clientY,
+          hoverLabel: hov.label,
+          hoverValid: hov.valid,
+        });
+      } else if (started) {
+        const hov = inspectHover(me.clientX, me.clientY);
+        setAttackDrag(prev =>
+          prev
+            ? {
+                ...prev,
+                x: me.clientX,
+                y: me.clientY,
+                hoverLabel: hov.label,
+                hoverValid: hov.valid,
+              }
+            : null
+        );
+      }
+    };
+
+    const onUp = (ue: PointerEvent) => {
+      cleanup();
+      if (!started) return; // Quick click falls through cleanly to normal onClick toggle
+      suppressNextClickUntilRef.current = Date.now() + 260;
+      setAttackDrag(null);
+      const el = document.elementFromPoint(ue.clientX, ue.clientY);
+      if (!el) return;
+
+      const enemyEl = el.closest('[data-enemy-unit-uid]') as HTMLElement | null;
+      const eid = enemyEl?.getAttribute('data-enemy-unit-uid');
+      if (eid && legalUnitUids.has(eid)) {
+        clearZoom();
+        setAttackPreview({ attackerUid: u.uid, defenderUid: eid });
+        return;
+      }
+
+      const playerZone = el.closest('[data-attack-zone="enemy-player"]');
+      if (playerZone && legalPlayer) {
+        dispatchSafe({ type: 'DECLARE_ATTACK', attackerUid: u.uid, target: { kind: 'player' } });
+        return;
+      }
+
+      setSelectedAttackerUid(null);
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setAttackDrag(null);
+      clearZoom();
+    };
+
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = cleanup;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    window.addEventListener('keydown', onEsc);
+  };
+
   // Arrange 6 slots for each side cleanly
   const buildSlots = (units: UnitInPlay[]): (UnitInPlay | null)[] => {
     const slots: (UnitInPlay | null)[] = [null, null, null, null, null, null];
@@ -534,11 +673,79 @@ export function BattleArena({
   const oppSlots = buildSlots(opp.units);
   const mySlots = buildSlots(me.units);
 
-  const selectedTargets = selectedAttackerUid ? attackTargetsByUnit.get(selectedAttackerUid) ?? [] : [];
+  const activeAttackerUid = attackDrag?.attackerUid ?? selectedAttackerUid;
+  const selectedTargets = activeAttackerUid ? attackTargetsByUnit.get(activeAttackerUid) ?? [] : [];
   const canAttackOppPlayer = selectedTargets.some(t => t.kind === 'player');
   const targetableEnemyUids = new Set(
     selectedTargets.filter((t): t is { kind: 'unit'; unitUid: string } => t.kind === 'unit').map(t => t.unitUid)
   );
+
+  // Direct On-Board Mecha Picking (Option A): skip dialog box when ALL legal targets are visible on the battlefield!
+  const isBoardTargetMode = Boolean(
+    isHumanTurn &&
+      state.pending &&
+      state.pending.kind === 'SELECT_TARGET' &&
+      state.pending.options.length > 0 &&
+      state.pending.options.every(
+        o => Boolean(o.unitUid) && o.seat !== undefined && state.players[o.seat].units.some(u => u.uid === o.unitUid)
+      )
+  );
+  const legalBlockerUids = useMemo(() => {
+    const s = new Set<string>();
+    if (!isHumanTurn || state.phase !== 'battle_block') return s;
+    for (const a of actions) {
+      if (a.type === 'DECLARE_BLOCK' && a.blockerUid !== null) s.add(a.blockerUid);
+    }
+    return s;
+  }, [isHumanTurn, state.phase, actions]);
+  const isBoardBlockMode = Boolean(isHumanTurn && state.phase === 'battle_block' && state.battle && legalBlockerUids.size > 0);
+  const boardPickOptionByUnitUid = useMemo(() => {
+    const m = new Map<string, { id: string; label: string }>();
+    if (isBoardTargetMode && state.pending) {
+      for (const opt of state.pending.options) {
+        if (opt.unitUid) m.set(opt.unitUid, { id: opt.id, label: opt.label });
+      }
+    }
+    return m;
+  }, [isBoardTargetMode, state.pending]);
+
+  const canConfirmBoardTarget = Boolean(
+    isBoardTargetMode &&
+      state.pending &&
+      selectedChoiceIds.length >= state.pending.min &&
+      selectedChoiceIds.length <= state.pending.max &&
+      (state.pending.allowedCounts === undefined || state.pending.allowedCounts.includes(selectedChoiceIds.length))
+  );
+
+  // Option A on-board click handler: 1st click selects; for 1-target or Block Step, 2nd click on same mecha confirms immediately!
+  const handleBoardUnitPick = (unitUid: string) => {
+    if (isBoardBlockMode) {
+      if (!legalBlockerUids.has(unitUid)) return;
+      if (selectedChoiceIds[0] === unitUid) {
+        dispatchSafe({ type: 'DECLARE_BLOCK', blockerUid: unitUid });
+      } else {
+        setSelectedChoiceIds([unitUid]);
+      }
+      return;
+    }
+    if (!isBoardTargetMode || !state.pending) return;
+    const opt = boardPickOptionByUnitUid.get(unitUid);
+    if (!opt) return;
+    const isSingle = state.pending.max === 1;
+    if (isSingle) {
+      if (selectedChoiceIds[0] === opt.id) {
+        dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: [opt.id] });
+      } else {
+        setSelectedChoiceIds([opt.id]);
+      }
+      return;
+    }
+    setSelectedChoiceIds(prev => {
+      if (prev.includes(opt.id)) return prev.filter(x => x !== opt.id);
+      if (prev.length >= state.pending!.max) return prev;
+      return [...prev, opt.id];
+    });
+  };
 
   // Resource pulsing preview while dragging
   const pulsingResourceCount = drag?.active ? drag.cost : 0;
@@ -718,6 +925,7 @@ export function BattleArena({
           {/* Opponent Shields & Base */}
           <div
             data-board-zone={`shields-${oppSeat}`}
+            data-attack-zone="enemy-player"
             className={`gf-shield-zone gf-opp-shield-zone ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
             onClick={() => {
               if (selectedAttackerUid && canAttackOppPlayer) {
@@ -823,7 +1031,11 @@ export function BattleArena({
                 );
               }
               const stats = getEffectiveStats(state, oppSeat, u);
-              const isAttackTarget = targetableEnemyUids.has(u.uid);
+              const isAttackTarget = !isBoardTargetMode && !isBoardBlockMode && targetableEnemyUids.has(u.uid);
+              const boardPickOpt = isBoardTargetMode ? boardPickOptionByUnitUid.get(u.uid) : undefined;
+              const isBoardPickable = Boolean(boardPickOpt);
+              const isBoardPicked = Boolean(boardPickOpt && selectedChoiceIds.includes(boardPickOpt.id));
+              const isBoardDimmed = (isBoardTargetMode || isBoardBlockMode) && !isBoardPickable;
               const isBattling =
                 state.battle &&
                 (state.battle.attackerUid === u.uid ||
@@ -834,9 +1046,13 @@ export function BattleArena({
                 <div
                   key={u.uid}
                   data-board-slot={`s${oppSeat}-${slotIdx}`}
+                  data-enemy-unit-uid={u.uid}
                   className={[
                     'gf-unit-slot',
                     isAttackTarget ? 'is-attack-target' : '',
+                    isBoardPickable ? 'is-board-pickable' : '',
+                    isBoardPicked ? 'is-board-picked' : '',
+                    isBoardDimmed ? 'is-board-dimmed' : '',
                     isBattling ? 'is-battling-opp' : '',
                     isJustDeployed ? 'is-just-deployed' : '',
                     isLunging ? 'is-lunging-down' : '',
@@ -844,6 +1060,10 @@ export function BattleArena({
                     .filter(Boolean)
                     .join(' ')}
                   onClick={() => {
+                    if (isBoardTargetMode) {
+                      if (isBoardPickable) handleBoardUnitPick(u.uid);
+                      return;
+                    }
                     if (selectedAttackerUid && isAttackTarget) {
                       clearZoom();
                       setAttackPreview({ attackerUid: selectedAttackerUid, defenderUid: u.uid });
@@ -857,17 +1077,102 @@ export function BattleArena({
                     pilotCardId={u.pilot?.cardId ?? null}
                     rested={u.rested}
                     damage={u.damage}
-                    targetable={isAttackTarget}
+                    selected={isBoardPicked}
+                    targetable={isAttackTarget || isBoardPickable}
+                    dimmed={isBoardDimmed}
                   />
                   {isAttackTarget && <div className="gf-target-badge">ATTACK</div>}
+                  {isBoardPickable && (
+                    <div className={`gf-pick-badge ${isBoardPicked ? 'is-picked' : ''}`}>
+                      {isBoardPicked ? (state.pending?.max === 1 ? 'SELECTED ✓' : 'PICKED ✓') : 'PICK'}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
 
-          {/* Mid-line Tactical Status Strip (Compact rolling last event + Attack Helper) */}
-          <div className="gf-midline">
-            {selectedAttackerUid ? (
+          {/* Mid-line Tactical Status Strip (On-Board Targeting Bar, Attack Helper, or Rolling Feed) */}
+          <div className={`gf-midline ${isBoardTargetMode || isBoardBlockMode ? 'is-board-prompt' : ''}`}>
+            {isBoardBlockMode && state.battle ? (
+              <div className="gf-board-target-bar" data-testid="board-target-bar">
+                <span className="gf-board-prompt-kicker">BLOCK STEP</span>
+                <span className="gf-board-prompt-text">
+                  {selectedChoiceIds[0]
+                    ? `Selected ${getCardOrTokenMeta(me.units.find(u => u.uid === selectedChoiceIds[0])?.cardId ?? '').name} — click again or Confirm to block!`
+                    : 'Click a highlighted Blocker on your board to intercept, or Let Attack Through.'}
+                </span>
+                <div className="gf-board-prompt-btns">
+                  <button
+                    className="gf-cta-sm gf-cta-gold"
+                    data-testid="board-target-confirm"
+                    disabled={selectedChoiceIds.length === 0}
+                    onClick={() => dispatchSafe({ type: 'DECLARE_BLOCK', blockerUid: selectedChoiceIds[0] })}
+                  >
+                    {selectedChoiceIds[0]
+                      ? `Block (${getCardOrTokenMeta(me.units.find(u => u.uid === selectedChoiceIds[0])?.cardId ?? '').name})`
+                      : 'Select Blocker'}
+                  </button>
+                  <button
+                    className="gf-cta-sm"
+                    data-testid="board-block-pass"
+                    onClick={() => dispatchSafe({ type: 'DECLARE_BLOCK', blockerUid: null })}
+                  >
+                    Let Attack Through
+                  </button>
+                </div>
+              </div>
+            ) : isBoardTargetMode && state.pending ? (
+              <div className="gf-board-target-bar" data-testid="board-target-bar">
+                {state.pending.sourceCardId && getCardArtUrl(state.pending.sourceCardId) && (
+                  <img
+                    className="gf-board-prompt-thumb"
+                    src={getCardArtUrl(state.pending.sourceCardId)!}
+                    alt=""
+                    draggable={false}
+                  />
+                )}
+                <span className="gf-board-prompt-text">
+                  {(() => {
+                    const srcName = state.pending.sourceCardId ? CARDS[state.pending.sourceCardId]?.name ?? 'TARGET' : null;
+                    const alreadyPrefixed = Boolean(srcName && state.pending.prompt.startsWith(srcName));
+                    return (
+                      <>
+                        {srcName && !alreadyPrefixed && <strong>{srcName}: </strong>}
+                        {state.pending.prompt}{' '}
+                      </>
+                    );
+                  })()}
+                  {state.pending.max === 1 && selectedChoiceIds.length === 1 && (
+                    <em className="gf-board-prompt-hint">(Click again or Confirm)</em>
+                  )}
+                </span>
+                <div className="gf-board-prompt-btns">
+                  <button
+                    className="gf-cta-sm gf-cta-gold"
+                    data-testid="board-target-confirm"
+                    disabled={!canConfirmBoardTarget}
+                    onClick={() => dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: selectedChoiceIds })}
+                  >
+                    {selectedChoiceIds.length > 0
+                      ? `Confirm (${selectedChoiceIds
+                          .map(id => state.pending!.options.find(o => o.id === id)?.label ?? id)
+                          .join(', ')})`
+                      : state.pending.min === 0
+                        ? 'Skip / Decline'
+                        : `Pick ${state.pending.min}${state.pending.max > state.pending.min ? `–${state.pending.max}` : ''} on Board`}
+                  </button>
+                  {state.pending.min === 0 && selectedChoiceIds.length > 0 && (
+                    <button
+                      className="gf-cta-sm"
+                      onClick={() => dispatchSafe({ type: 'ANSWER_CHOICE', choiceIds: [] })}
+                    >
+                      Skip
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : selectedAttackerUid ? (
               <div className="gf-attack-bar">
                 <span>
                   Targeting with{' '}
@@ -935,9 +1240,15 @@ export function BattleArena({
                 );
               }
               const stats = getEffectiveStats(state, humanSeat, u);
-              const canAtk = (attackTargetsByUnit.get(u.uid)?.length ?? 0) > 0;
-              const unitActs = activatesBySource.get(u.uid) ?? [];
+              const canAtk = !isBoardTargetMode && !isBoardBlockMode && (attackTargetsByUnit.get(u.uid)?.length ?? 0) > 0;
+              const unitActs = isBoardTargetMode || isBoardBlockMode ? [] : activatesBySource.get(u.uid) ?? [];
               const isSelected = selectedAttackerUid === u.uid;
+              const boardPickOpt = isBoardTargetMode ? boardPickOptionByUnitUid.get(u.uid) : undefined;
+              const isBoardPickable = Boolean(boardPickOpt) || (isBoardBlockMode && legalBlockerUids.has(u.uid));
+              const isBoardPicked =
+                Boolean(boardPickOpt && selectedChoiceIds.includes(boardPickOpt.id)) ||
+                (isBoardBlockMode && selectedChoiceIds[0] === u.uid);
+              const isBoardDimmed = (isBoardTargetMode || isBoardBlockMode) && !isBoardPickable;
               const isDropOnUnit =
                 dragPilotTargets.has(u.uid) ||
                 dragUnicornAltTargets.has(u.uid) ||
@@ -959,13 +1270,26 @@ export function BattleArena({
                     'gf-unit-slot',
                     isSelected ? 'is-selected-slot' : '',
                     isDropOnUnit ? 'is-drop-ready' : '',
+                    isBoardPickable ? 'is-board-pickable' : '',
+                    isBoardPicked ? 'is-board-picked' : '',
+                    isBoardDimmed ? 'is-board-dimmed' : '',
+                    canAtk ? 'is-attack-draggable' : '',
                     isBattling ? 'is-battling-me' : '',
                     isJustDeployed ? 'is-just-deployed' : '',
                     isLunging ? 'is-lunging-up' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
+                  onPointerDown={ev => {
+                    if ((ev.target as HTMLElement).closest('button')) return;
+                    if (canAtk) handleUnitAttackPointerDown(ev, u);
+                  }}
                   onClick={() => {
+                    if (Date.now() < suppressNextClickUntilRef.current) return;
+                    if (isBoardTargetMode || isBoardBlockMode) {
+                      if (isBoardPickable) handleBoardUnitPick(u.uid);
+                      return;
+                    }
                     if (!isHumanTurn || state.phase !== 'main' || state.pending) return;
                     if (canAtk) {
                       setSelectedAttackerUid(prev => (prev === u.uid ? null : u.uid));
@@ -983,9 +1307,23 @@ export function BattleArena({
                     rested={u.rested}
                     damage={u.damage}
                     playable={canAtk || unitActs.length > 0}
-                    selected={isSelected}
-                    targetable={isDropOnUnit}
+                    selected={isSelected || isBoardPicked}
+                    targetable={isDropOnUnit || isBoardPickable}
+                    dimmed={isBoardDimmed}
                   />
+                  {isBoardPickable && (
+                    <div className={`gf-pick-badge ${isBoardPicked ? 'is-picked' : ''}`}>
+                      {isBoardPicked
+                        ? isBoardBlockMode
+                          ? 'BLOCKER ✓'
+                          : state.pending?.max === 1
+                            ? 'SELECTED ✓'
+                            : 'PICKED ✓'
+                        : isBoardBlockMode
+                          ? 'BLOCK'
+                          : 'PICK'}
+                    </div>
+                  )}
                   {isDropOnUnit && (
                     <div className="gf-drop-tag">
                       {dragPilotTargets.has(u.uid)
@@ -1149,6 +1487,68 @@ export function BattleArena({
         </div>
       )}
 
+      {/* DRAG-TO-ATTACK LIVE TARGETING LASER OVERLAY */}
+      {attackDrag && (
+        <div className="gf-attack-drag-layer" data-testid="attack-drag-laser" aria-hidden="true">
+          <svg className="gf-attack-drag-svg" width="100%" height="100%">
+            <defs>
+              <marker
+                id="gf-atk-arrow"
+                viewBox="0 0 14 14"
+                refX="10"
+                refY="7"
+                markerWidth="10"
+                markerHeight="10"
+                orient="auto"
+              >
+                <path
+                  d="M 1 1 L 13 7 L 1 13 L 4 7 Z"
+                  fill={attackDrag.hoverValid ? '#facc15' : '#fb7185'}
+                  stroke="#050811"
+                  strokeWidth="1"
+                />
+              </marker>
+            </defs>
+            <line
+              x1={attackDrag.fromX}
+              y1={attackDrag.fromY}
+              x2={attackDrag.x}
+              y2={attackDrag.y}
+              stroke={attackDrag.hoverValid ? '#facc15' : '#fb7185'}
+              strokeWidth="10"
+              strokeLinecap="round"
+              opacity="0.32"
+            />
+            <line
+              x1={attackDrag.fromX}
+              y1={attackDrag.fromY}
+              x2={attackDrag.x}
+              y2={attackDrag.y}
+              stroke={attackDrag.hoverValid ? '#fef08a' : '#fb7185'}
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray="12 8"
+              markerEnd="url(#gf-atk-arrow)"
+              className="gf-attack-drag-line"
+            />
+            <circle
+              cx={attackDrag.x}
+              cy={attackDrag.y}
+              r={attackDrag.hoverValid ? 28 : 18}
+              fill={attackDrag.hoverValid ? 'rgba(250, 204, 21, 0.16)' : 'rgba(251, 113, 133, 0.12)'}
+              stroke={attackDrag.hoverValid ? '#facc15' : '#fb7185'}
+              strokeWidth="3"
+            />
+          </svg>
+          <div
+            className={`gf-attack-drag-pill ${attackDrag.hoverValid ? 'is-locked' : ''}`}
+            style={{ left: attackDrag.x, top: Math.max(44, attackDrag.y - 38) }}
+          >
+            {attackDrag.hoverLabel ?? 'DRAG TO ENEMY MECHA OR BASE'}
+          </div>
+        </div>
+      )}
+
       {/* TOAST */}
       {toast && (
         <div className="gf-toast" role="status" data-testid="battle-toast">
@@ -1223,8 +1623,8 @@ export function BattleArena({
         </div>
       )}
 
-      {/* BLOCK STEP MODAL (Rule 33: visual blocker pick!) */}
-      {isHumanTurn && state.phase === 'battle_block' && state.battle && !hidePromptModal && (
+      {/* BLOCK STEP MODAL (fallback only if a blocker isn't on board — normally handled directly on the battlefield!) */}
+      {isHumanTurn && state.phase === 'battle_block' && state.battle && !isBoardBlockMode && !hidePromptModal && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel" data-testid="block-modal">
             <div className="gf-modal-top-row">
@@ -1271,8 +1671,8 @@ export function BattleArena({
         </div>
       )}
 
-      {/* PENDING CHOICE MODAL (Rule 33: Visual Card Grid + Named Confirm + Hide-Check-Board!) */}
-      {isHumanTurn && state.pending && !hidePromptModal && (
+      {/* PENDING CHOICE MODAL (off-board choices: Hand, Trash, Deck, Burst, Modes; on-board mechas pick directly on the field!) */}
+      {isHumanTurn && state.pending && !isBoardTargetMode && !hidePromptModal && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel" data-testid="choice-modal">
             <div className="gf-modal-top-row">

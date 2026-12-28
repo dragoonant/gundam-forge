@@ -59,6 +59,10 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.screenshot({ path: 'e2e-out/battle-desktop.png' });
 
     // Return to Title and verify Continue banner + zero horizontal overflow across all 6 viewports
+    if ((await page.getByTestId('card-play-spotlight').count()) > 0) {
+      await page.mouse.click(40, 220);
+      await expect(page.getByTestId('card-play-spotlight')).toHaveCount(0);
+    }
     await page.getByRole('button', { name: 'MENU' }).click();
     await expect(page.getByTestId('continue-banner')).toBeVisible();
 
@@ -441,6 +445,136 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     // Wait briefly for combat to settle -> enemy slot is now empty and NO center spotlight blocked the combat damage/destruction!
     await expect(page.locator('[data-board-slot="s1-0"] .gf-card')).toHaveCount(0, { timeout: 5_000 });
     await expect(page.getByTestId('card-play-spotlight')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('Drag-from-mecha to attack, Option A on-board mecha picking (no modal), & damage-card spotlight notification', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
+
+    // Seed a deterministic board:
+    // - Player has active Gundam (3/4) at s0-0 + ST03-013 Close Combat in hand + active resources
+    // - Enemy has rested Zaku II (1/2) at s1-0 and active GM (2/2) at s1-1
+    await page.evaluate(() => {
+      const raw = localStorage.getItem('gf-save');
+      if (!raw) throw new Error('Missing gf-save');
+      const env = JSON.parse(raw);
+      const baseUnit = {
+        isToken: false,
+        damage: 0,
+        deployedTurn: 0,
+        pilot: null,
+        cantUnrestNextStart: false,
+        cantAttackThisTurn: false,
+        cantAttackPlayerThisTurn: false,
+        canAttackActiveThisTurn: null,
+        canAttackOnDeployTurn: false,
+        usedAbilitiesThisTurn: [],
+        tempApTurn: 0,
+        tempApBattle: 0,
+        tempApEnemyDebuffTurn: 0,
+        tempApEnemyDebuffBattle: 0,
+        tempKeywordsTurn: [],
+        tempKeywordsBattle: [],
+        damageReductionNextTurn: 0,
+        drawOnDestroyThisTurn: false,
+      };
+      env.state.phase = 'main';
+      env.state.activeSeat = 0;
+      env.state.pending = null;
+      env.state.players[0].resources = [
+        { uid: 'r1', isEx: false, rested: false },
+        { uid: 'r2', isEx: false, rested: false },
+        { uid: 'r3', isEx: false, rested: false },
+      ];
+      env.state.players[0].units = [{ ...baseUnit, uid: 'da-att', cardId: 'ST01-001', owner: 0, slotIndex: 0, rested: false }];
+      env.state.players[1].units = [
+        { ...baseUnit, uid: 'da-def1', cardId: 'ST03-008', owner: 1, slotIndex: 0, rested: true },
+        { ...baseUnit, uid: 'da-def2', cardId: 'ST01-005', owner: 1, slotIndex: 1, rested: false },
+      ];
+      // Add an active on-board SELECT_TARGET pending choice from a damage-dealing Unit effect (ST08-002 Xi Gundam 1 dmg)
+      env.state.pending = {
+        id: 'ch-board-pick',
+        seat: 0,
+        kind: 'SELECT_TARGET',
+        prompt: 'Ξ Gundam: Choose 1 enemy Unit to deal 1 damage.',
+        sourceCardId: 'ST08-002',
+        min: 1,
+        max: 1,
+        options: [
+          { id: 'da-def1', label: 'Zaku II (1/2)', cardId: 'ST03-008', unitUid: 'da-def1', seat: 1 },
+          { id: 'da-def2', label: 'GM (2/2)', cardId: 'ST01-005', unitUid: 'da-def2', seat: 1 },
+        ],
+        continuation: { handler: 'DEAL_ENEMY_DAMAGE', data: { amount: 1, via: 'ST08-002' } },
+      };
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // 1. On-Board Mecha Picking (Option A): NO dialog modal opens; midline bar & glowing board slots appear!
+    await expect(page.getByTestId('choice-modal')).toHaveCount(0);
+    await expect(page.getByTestId('board-target-bar')).toBeVisible();
+    const def2Slot = page.locator('[data-board-slot="s1-1"]');
+    await expect(def2Slot).toHaveClass(/is-board-pickable/);
+
+    // 1st click selects GM (stays on board-target-bar until confirmed)
+    await def2Slot.click();
+    await expect(def2Slot).toHaveClass(/is-board-picked/);
+    await page.screenshot({ path: 'e2e-out/on-board-pick.png' });
+
+    // 2nd click on same mecha immediately confirms & deals 1 damage!
+    await def2Slot.click();
+    await expect(page.getByTestId('board-target-bar')).toHaveCount(0);
+
+    // 2. Card-effect damage spotlight notification appears with targeting arrow, and click skips it!
+    const spotlight = page.getByTestId('card-play-spotlight');
+    await expect(spotlight).toBeVisible({ timeout: 5_000 });
+    await expect(spotlight).toContainText('DAMAGE EFFECT');
+    await page.mouse.click(40, 220);
+    await expect(spotlight).toHaveCount(0);
+
+    // 3. Drag from friendly Gundam (s0-0) to rested enemy Zaku II (s1-0) -> opens Combat Forecast modal!
+    const attBox = await page.locator('[data-board-slot="s0-0"]').boundingBox();
+    const defBox = await page.locator('[data-board-slot="s1-0"]').boundingBox();
+    const baseBox = await page.locator('[data-attack-zone="enemy-player"]').boundingBox();
+    expect(attBox && defBox && baseBox).toBeTruthy();
+
+    await page.mouse.move(attBox!.x + attBox!.width / 2, attBox!.y + attBox!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(defBox!.x + defBox!.width / 2, defBox!.y + defBox!.height / 2, { steps: 6 });
+    await expect(page.getByTestId('attack-drag-laser')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByTestId('combat-forecast-modal')).toBeVisible();
+    await page.getByTestId('combat-forecast-cancel').click();
+    await expect(page.getByTestId('combat-forecast-modal')).toHaveCount(0);
+
+    // 4. Drag from friendly Gundam (s0-0) directly to Enemy Base / Shields -> immediately attacks enemy Base!
+    await page.mouse.move(attBox!.x + attBox!.width / 2, attBox!.y + attBox!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(baseBox!.x + baseBox!.width / 2, baseBox!.y + baseBox!.height / 2, { steps: 6 });
+    await expect(page.getByTestId('attack-drag-laser')).toBeVisible();
+    await page.mouse.up();
+    // If human has an Action Command in hand (Combat Action window), pass Action Step to resolve damage
+    const passActionBtn = page.getByRole('button', { name: 'PASS ACTION' });
+    await page.waitForTimeout(250);
+    if ((await passActionBtn.count()) > 0 && (await passActionBtn.isVisible())) {
+      await passActionBtn.click();
+    }
+    await expect(page.locator('.gf-opp-shield-zone .gf-base-empty')).toBeVisible({ timeout: 5_000 });
+
     expect(errors).toEqual([]);
   });
 });

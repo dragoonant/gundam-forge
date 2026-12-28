@@ -362,6 +362,10 @@ export function BattleFxLayer({
     };
 
     // Collect all targeted effect resolutions in this batch keyed by their source cardId
+    const isEffectDamageEvent = (e: LogEvent): boolean =>
+      (e.type === 'DAMAGE_UNIT' && (e.amount ?? 0) > 0 && !(e.detail ?? '').includes('battle')) ||
+      (e.type === 'SHIELD_BREAK' && Boolean(e.via && CARDS[e.via]));
+
     const resBySource = new Map<string, LogEvent[]>();
     for (const ev of fresh) {
       const src = ev.sourceCardId ?? (ev.via && CARDS[ev.via] ? ev.via : undefined);
@@ -373,7 +377,8 @@ export function BattleFxLayer({
           ev.type === 'REST_UNIT' ||
           ev.type === 'UNIT_BOUNCE' ||
           ev.type === 'UNIT_DESTROY' ||
-          ev.type === 'UNIT_RECOVER')
+          ev.type === 'UNIT_RECOVER' ||
+          ev.type === 'SHIELD_BREAK')
       ) {
         const list = resBySource.get(src) ?? [];
         list.push(ev);
@@ -417,19 +422,38 @@ export function BattleFxLayer({
           expiresAt: now + Math.round(920 * scale),
         });
         // Only show a center spotlight for ENEMY deploys; your own deploy already animates right where you dropped it
+        // (if it immediately deals effect damage in the same batch, merge those targets onto the spotlight!)
         if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
+          const dmgEvs = (resBySource.get(ev.cardId) ?? []).filter(isEffectDamageEvent);
           const slotLabel = `E${(ev.slotIndex ?? 0) + 1}`;
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel,
-              actionKind: 'UNIT DEPLOYED',
-              outcome: ev.message,
-              accent: '#fb7185',
-              targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
-            },
-            Boolean(CARDS[ev.cardId]?.summary)
-          );
+          if (dmgEvs.length > 0) {
+            handledSourceIds.add(ev.cardId);
+            const outcome = dmgEvs.map(r => r.detail ?? r.message).join(' • ');
+            pushSpotlight(
+              {
+                cardId: ev.cardId,
+                actorLabel,
+                actionKind: 'DEPLOY & DAMAGE EFFECT',
+                outcome,
+                accent: '#fb7185',
+                targets: buildTargetsFromEvents(dmgEvs),
+              },
+              true
+            );
+            pushRecap('DAMAGE EFFECT', `${cardName(ev.cardId)} → ${outcome}`, '#fb7185', ev.cardId);
+          } else {
+            pushSpotlight(
+              {
+                cardId: ev.cardId,
+                actorLabel,
+                actionKind: 'UNIT DEPLOYED',
+                outcome: ev.message,
+                accent: '#fb7185',
+                targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
+              },
+              Boolean(CARDS[ev.cardId]?.summary)
+            );
+          }
         }
       } else if (ev.type === 'BASE_DEPLOY') {
         const at = getZoneCenter(ev.seat, 'base', undefined, humanSeat);
@@ -647,35 +671,42 @@ export function BattleFxLayer({
       }
     }
 
-    // Only promote deferred COMMAND card resolutions (e.g. Indignation, Close Combat, Unforeseen Incident after target pick);
-    // Unit/Pilot/Base pings, heals, and buffs stay cleanly as floating on-card text!
+    // Promote COMMAND card resolutions AND any card effect that deals damage (Unit/Pilot/Base/Command pings & wipes);
+    // Non-damage Unit/Pilot/Base heals, buffs, and rests stay cleanly as floating on-card text!
     if (!hasHumanPending && !aiPending && resBySource.size > 0) {
       for (const [srcId, evs] of resBySource.entries()) {
         if (handledSourceIds.has(srcId)) continue;
         const srcDef = CARDS[srcId];
-        if (!srcDef || srcDef.type !== 'COMMAND') continue;
+        if (!srcDef) continue;
+        const isCmd = srcDef.type === 'COMMAND';
+        const dmgEvs = evs.filter(isEffectDamageEvent);
+        if (!isCmd && dmgEvs.length === 0) continue;
+
+        const relevantEvs = isCmd ? evs : dmgEvs;
         const srcSeat: Seat =
           recentCmdRef.current?.cardId === srcId
             ? recentCmdRef.current.seat
-            : evs[0].type === 'BUFF_STAT' && (evs[0].amount ?? 1) > 0
-              ? evs[0].seat
-              : evs[0].seat === 0
+            : relevantEvs[0].type === 'BUFF_STAT' && (relevantEvs[0].amount ?? 1) > 0
+              ? relevantEvs[0].seat
+              : relevantEvs[0].seat === 0
                 ? 1
                 : 0;
-        const targets = buildTargetsFromEvents(evs);
-        const outcome = evs.map(e => e.detail ?? e.message).join(' • ');
+        const targets = buildTargetsFromEvents(relevantEvs);
+        const outcome = relevantEvs.map(e => e.detail ?? e.message).join(' • ');
+        const accent = isCmd ? '#c084fc' : '#f97316';
+        const kindLabel = isCmd ? 'COMMAND RESOLVED' : 'DAMAGE EFFECT';
         pushSpotlight(
           {
             cardId: srcId,
             actorLabel: srcSeat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY',
-            actionKind: 'COMMAND RESOLVED',
+            actionKind: kindLabel,
             outcome,
-            accent: '#c084fc',
+            accent,
             targets,
           },
           true
         );
-        pushRecap('COMMAND RESOLVED', `${srcDef.name} → ${outcome}`, '#c084fc', srcId);
+        pushRecap(kindLabel, `${srcDef.name} → ${outcome}`, accent, srcId);
       }
     }
 

@@ -4169,3 +4169,171 @@ button {
   .gf-cf-actions { flex-direction: column-reverse; }
   .gf-cf-btn { width: 100%; }
 }
+
+/* ============================================================
+   DRAG-FROM-MECHA TO ATTACK LASER & ON-BOARD TARGET PICKING
+   ============================================================ */
+.gf-unit-slot.is-attack-draggable {
+  touch-action: none;
+  cursor: grab;
+}
+
+.gf-attack-drag-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 88;
+}
+
+.gf-attack-drag-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gf-attack-drag-line {
+  animation: gfArrowFlow 0.55s linear infinite;
+}
+
+@keyframes gfArrowFlow {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+
+.gf-attack-drag-pill {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 5px 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid #fb7185;
+  box-shadow: 3px 3px 0 var(--ink);
+  color: #fecdd3;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.gf-attack-drag-pill.is-locked {
+  background: rgba(120, 53, 15, 0.96);
+  border-color: var(--gold);
+  color: #fef08a;
+  box-shadow: 3px 3px 0 var(--ink), 0 0 18px rgba(250, 204, 21, 0.7);
+}
+
+/* On-Board Mecha Picking (Option A: click to select, click again or Confirm) */
+.gf-midline.is-board-prompt {
+  border: 2px solid var(--gold);
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.96) 0%, rgba(30, 41, 59, 0.96) 100%);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.35), 3px 3px 0 var(--ink);
+  padding: 5px 10px;
+}
+
+.gf-board-target-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gf-board-prompt-kicker {
+  padding: 2px 8px;
+  background: var(--cyan);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+.gf-board-prompt-thumb {
+  width: 38px;
+  height: 28px;
+  object-fit: cover;
+  border: 1.5px solid var(--gold);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.gf-board-prompt-text {
+  flex: 1 1 220px;
+  font-size: 12px;
+  color: #f1f5f9;
+  line-height: 1.25;
+}
+
+.gf-board-prompt-hint {
+  color: #fef08a;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.gf-board-prompt-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gf-cta-gold {
+  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.gf-cta-gold:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gf-unit-slot.is-board-pickable {
+  cursor: pointer;
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 2px var(--gold), 0 0 20px rgba(250, 204, 21, 0.65);
+  animation: gfBoardPickPulse 1.1s ease-in-out infinite;
+}
+
+.gf-unit-slot.is-board-picked {
+  border-color: #4ade80 !important;
+  box-shadow: 0 0 0 3px #4ade80, 0 0 24px rgba(74, 222, 128, 0.85);
+  animation: none;
+}
+
+.gf-unit-slot.is-board-dimmed {
+  opacity: 0.42;
+  filter: saturate(0.5);
+}
+
+.gf-pick-badge {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  z-index: 6;
+  white-space: nowrap;
+}
+
+.gf-pick-badge.is-picked {
+  background: #22c55e;
+  color: #052e16;
+}
+
+@keyframes gfBoardPickPulse {
+  0%, 100% { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(250, 204, 21, 0.5); }
+  50% { box-shadow: 0 0 0 3px #fef08a, 0 0 26px rgba(250, 204, 21, 0.9); }
+}
