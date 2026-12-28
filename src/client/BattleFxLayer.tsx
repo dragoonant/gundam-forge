@@ -398,7 +398,7 @@ export function BattleFxLayer({
       slotPopCount.set(key, stackIdx + 1);
       const delayMs = stackIdx * 130;
       // Keep the whole text on screen near the edges, and stack downwards when there is no room above
-      const halfWidth = Math.max(Math.min(88, (sourceLabel ?? cardName(sourceCardId)).length * 4), text.length * (variant === 'damage' ? 11 : 9)) + 8;
+      const halfWidth = Math.max(Math.min(88, (sourceLabel ?? cardName(sourceCardId)).length * 4), text.length * (variant === 'damage' ? 11 : 9) * (window.innerWidth <= 640 || window.innerHeight <= 460 ? 0.62 : 1)) + 8;
       const x = Math.min(window.innerWidth - halfWidth, Math.max(halfWidth, basePt.x));
       const stackDir = basePt.y < 190 ? 1 : -1;
       const source = sourceLabel ?? (sourceCardId ? cardName(sourceCardId) : undefined);
@@ -897,6 +897,11 @@ export function BattleFxLayer({
   const centerX = vw * 0.5;
   const centerY = vh * 0.46;
 
+  // On phones there is no empty strip above the board, so the event memory sits on the mid-line instead of over Units
+  const compact = vw <= 640 || vh <= 460;
+  const midline = compact ? document.querySelector('[data-board-zone="midline"]')?.getBoundingClientRect() : undefined;
+  const shownRecaps = midline ? recapPills.slice(-1) : recapPills;
+
   const spotCard = spotlight ? CARDS[spotlight.cardId] : null;
   const spotToken = spotlight && !spotCard ? TOKENS[spotlight.cardId] : null;
   const spotArt = spotlight ? getCardArtUrl(spotlight.cardId) : null;
@@ -1129,8 +1134,12 @@ export function BattleFxLayer({
 
       {/* NON-BLOCKING RECENT EVENT RECAP PILLS (6.8s lingering memory rail — MTG Arena / Hearthstone pattern!) */}
       {recapPills.length > 0 && !spotlight && (
-        <div className="gf-recap-tray" data-testid="event-recap-tray">
-          {recapPills.map(p => {
+        <div
+          className={`gf-recap-tray ${midline ? 'is-docked' : ''}`}
+          data-testid="event-recap-tray"
+          style={midline ? { left: midline.left, top: midline.top, width: midline.width, height: midline.height } : undefined}
+        >
+          {shownRecaps.map(p => {
             const art = p.cardId ? getCardArtUrl(p.cardId) : null;
             return (
               <div

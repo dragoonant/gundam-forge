@@ -17,6 +17,7 @@ import {
   type UnitInPlay,
 } from '../engine/index.ts';
 import { BattleFxLayer } from './BattleFxLayer.tsx';
+import { ArenaBackdrop, LeverHandle, PileStack } from './BoardParts.tsx';
 import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
@@ -117,11 +118,7 @@ export function BattleArena({
     name: string;
     isFriendly: boolean;
   } | null>(null);
-  const [handTrayWidth, setHandTrayWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280
-  );
 
-  const handTrayRef = useRef<HTMLElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const lastAnimSeqRef = useRef(0);
   const cutInIdRef = useRef(1);
@@ -142,19 +139,6 @@ export function BattleArena({
   }, [speed]);
 
   // Measure hand tray width dynamically so cards stay separated whenever room exists!
-  useEffect(() => {
-    const el = handTrayRef.current;
-    if (!el) return;
-    const measure = () => setHandTrayWidth(el.clientWidth || window.innerWidth);
-    measure();
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(measure);
-      ro.observe(el);
-      return () => ro.disconnect();
-    }
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
 
   // Track freshly deployed & attacking units for kinetic card animations (safe independent timers)
   useEffect(() => {
@@ -814,27 +798,13 @@ export function BattleArena({
               ? 'END ACTION'
               : 'MATCH OVER';
 
-  // Dynamic hand card spacing: keep cards cleanly separated whenever they fit!
-  const handCount = me.hand.length;
-  const handCardWidth = handTrayWidth <= 640 ? 74 : handTrayWidth <= 1060 ? 92 : 108;
-  const desiredGap = handTrayWidth <= 640 ? 6 : 10;
-  const usableHandW = Math.max(240, handTrayWidth - 28);
-  const unstackedTotal = handCount * handCardWidth + Math.max(0, handCount - 1) * desiredGap;
-  const handOverlapMargin =
-    handCount <= 1 || unstackedTotal <= usableHandW
-      ? desiredGap
-      : Math.max(-(handCardWidth - 36), Math.floor((usableHandW - handCount * handCardWidth) / (handCount - 1)));
-
   return (
     <div
       className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''}`}
       data-testid="battle-arena"
-      style={
-        playmatUrl
-          ? { backgroundImage: `linear-gradient(rgba(8,13,26,0.42), rgba(8,13,26,0.52)), url("${playmatUrl}")` }
-          : undefined
-      }
     >
+      <ArenaBackdrop playmatUrl={playmatUrl} myBaseId={me.base?.cardId ?? null} oppBaseId={opp.base?.cardId ?? null} />
+
       {/* ARENA BACKGROUND ATTACK CUT-IN VIDEO (Plays behind the battlefield when a Unit attacks) */}
       {attackCutIn && speed !== 'instant' && (
         <div
@@ -865,7 +835,7 @@ export function BattleArena({
       )}
 
       {/* TOP BAR: Opponent Telemetry, Card Backs & Controls */}
-      <header className="gf-topbar">
+      <header className="gf-topbar" data-geo="topbar">
         <div className="gf-topbar-left">
           <div className="gf-turn-pill">
             <span>TURN {state.turn}</span>
@@ -876,10 +846,6 @@ export function BattleArena({
           </div>
           <div className="gf-opp-identity">
             <span className="gf-opp-name">{opp.deckName}</span>
-            <span className="gf-opp-res-pill" data-board-zone={`resources-${oppSeat}`}>
-              RES {opp.resources.filter(r => !r.rested).length}/{opp.resources.length}
-            </span>
-            <span className="gf-opp-res-pill">DECK {opp.deck.length}</span>
           </div>
         </div>
 
@@ -926,6 +892,7 @@ export function BattleArena({
           <div
             data-board-zone={`shields-${oppSeat}`}
             data-attack-zone="enemy-player"
+            data-geo="opp-shields"
             className={`gf-shield-zone gf-opp-shield-zone ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
             onClick={() => {
               if (selectedAttackerUid && canAttackOppPlayer) {
@@ -944,10 +911,10 @@ export function BattleArena({
             </div>
             <div className="gf-base-slot" data-board-zone={`base-${oppSeat}`}>
               {opp.base ? (
-                <div className="gf-base-card-wrap">
+                <div className="gf-base-pad">
                   <CardFace
                     cardId={opp.base.cardId}
-                    size="xs"
+                    size="slot"
                     rested={opp.base.rested}
                     damage={opp.base.damage}
                     badgeText={
@@ -970,15 +937,16 @@ export function BattleArena({
           {/* Player Shields & Base */}
           <div
             data-board-zone={`shields-${humanSeat}`}
+            data-geo="my-shields"
             className={`gf-shield-zone gf-my-shield-zone ${dragCanDeployBase ? 'is-drop-ready' : ''}`}
             data-drop-zone="base"
           >
             <div className="gf-base-slot" data-board-zone={`base-${humanSeat}`}>
               {me.base ? (
-                <div className="gf-base-card-wrap">
+                <div className="gf-base-pad">
                   <CardFace
                     cardId={me.base.cardId}
-                    size="xs"
+                    size="slot"
                     rested={me.base.rested}
                     damage={me.base.damage}
                     badgeText={
@@ -1017,7 +985,7 @@ export function BattleArena({
         {/* CENTER COLUMN: 6-Slot Enemy Battle Row & 6-Slot Player Battle Row */}
         <section className="gf-col-center">
           {/* Opponent Units */}
-          <div className="gf-unit-row gf-opp-row">
+          <div className="gf-unit-row gf-opp-row" data-geo="opp-units">
             {oppSlots.map((u, slotIdx) => {
               if (!u) {
                 return (
@@ -1093,7 +1061,7 @@ export function BattleArena({
           </div>
 
           {/* Mid-line Tactical Status Strip (On-Board Targeting Bar, Attack Helper, or Rolling Feed) */}
-          <div className={`gf-midline ${isBoardTargetMode || isBoardBlockMode ? 'is-board-prompt' : ''}`}>
+          <div data-board-zone="midline" data-geo="midline" className={`gf-midline ${isBoardTargetMode || isBoardBlockMode ? 'is-board-prompt' : ''}`}>
             {isBoardBlockMode && state.battle ? (
               <div className="gf-board-target-bar" data-testid="board-target-bar">
                 <span className="gf-board-prompt-kicker">BLOCK STEP</span>
@@ -1224,7 +1192,7 @@ export function BattleArena({
           </div>
 
           {/* Player Units (6 drop slots) */}
-          <div className="gf-unit-row gf-my-row">
+          <div className="gf-unit-row gf-my-row" data-geo="my-units">
             {mySlots.map((u, slotIdx) => {
               if (!u) {
                 const isDropSlot = dragCanDeployUnit && me.units.length < 6;
@@ -1356,29 +1324,51 @@ export function BattleArena({
 
         {/* RIGHT COLUMN: Piles (Clickable Open Info), Resource Bay & End Turn Lever */}
         <aside className="gf-col-right">
-          {/* Opponent Piles */}
-          <div className="gf-pile-cluster">
-            <button className="gf-pile-btn" data-board-zone={`trash-${oppSeat}`} onClick={() => setPileView('opp-trash')}>
-              <span className="gf-pile-label">FOE TRASH</span>
-              <strong className="gf-pile-num">{opp.trash.length}</strong>
-            </button>
-            {opp.exile.length > 0 && (
-              <button className="gf-pile-btn" onClick={() => setPileView('opp-exile')}>
-                <span className="gf-pile-label">FOE EXILE</span>
-                <strong className="gf-pile-num">{opp.exile.length}</strong>
-              </button>
-            )}
+          {/* Opponent Piles + Resources */}
+          <div className="gf-opp-supply">
+            <div className="gf-pile-cluster" data-geo="opp-piles">
+              <PileStack
+                kind="deck"
+                foe
+                label="DECK"
+                count={opp.deck.length}
+                onOpen={() => showToast(`Enemy deck: ${opp.deck.length} cards left (face-down)`)}
+              />
+              <PileStack
+                kind="trash"
+                foe
+                label="TRASH"
+                count={opp.trash.length}
+                topCardId={opp.trash[opp.trash.length - 1]?.cardId}
+                zone={`trash-${oppSeat}`}
+                onOpen={() => setPileView('opp-trash')}
+              />
+              {opp.exile.length > 0 && (
+                <PileStack
+                  kind="exile"
+                  foe
+                  label="EXILE"
+                  count={opp.exile.length}
+                  topCardId={opp.exile[opp.exile.length - 1]?.cardId}
+                  onOpen={() => setPileView('opp-exile')}
+                />
+              )}
+            </div>
+            <div className="gf-opp-res-pill" data-board-zone={`resources-${oppSeat}`} data-geo="opp-resources">
+              FOE RES <strong>{opp.resources.filter(r => !r.rested).length}/{opp.resources.length}</strong>
+            </div>
           </div>
 
           {/* Primary Turn / Action Ignition Button */}
-          <div className="gf-lever-box">
+          <div className="gf-lever-box" data-geo="lever">
             {canPassAction ? (
               <button
                 className="gf-end-turn-btn is-action-step"
                 data-testid="pass-action-btn"
                 onClick={() => dispatchSafe({ type: 'PASS_ACTION_STEP' })}
               >
-                PASS ACTION
+                <LeverHandle />
+                <span className="gf-lever-text">PASS ACTION</span>
               </button>
             ) : (
               <button
@@ -1387,13 +1377,16 @@ export function BattleArena({
                 disabled={!canEndMain}
                 onClick={() => dispatchSafe({ type: 'END_MAIN_PHASE' })}
               >
-                {canEndMain ? (noMainMovesLeft ? 'END TURN ✓' : 'END TURN') : aiThinking ? 'AI TURN' : 'WAIT'}
+                <LeverHandle />
+                <span className="gf-lever-text">
+                  {canEndMain ? (noMainMovesLeft ? 'END TURN ✓' : 'END TURN') : aiThinking ? 'AI TURN' : 'WAIT'}
+                </span>
               </button>
             )}
           </div>
 
           {/* Player Resource Bay (Regular + EX Resources; pulses spend on drag!) */}
-          <div className="gf-resource-bay" data-board-zone={`resources-${humanSeat}`}>
+          <div className="gf-resource-bay" data-geo="resources" data-board-zone={`resources-${humanSeat}`}>
             <div className="gf-zone-label">
               RESOURCES <strong>{me.resources.filter(r => !r.rested).length}/{me.resources.length}</strong>
               <span className="gf-res-deck-sub"> (Deck {me.resourceDeckCount})</span>
@@ -1414,52 +1407,54 @@ export function BattleArena({
               ))}
             </div>
           </div>
-
-          {/* Player Clickable Piles */}
-          <div className="gf-pile-cluster">
-            <button className="gf-pile-btn gf-pile-deck" onClick={() => setPileView('my-deck')}>
-              <div className="gf-pile-deck-head">
-                <CardBack size="xs" />
-                <span className="gf-pile-label">DECK</span>
-              </div>
-              <strong className="gf-pile-num">{me.deck.length}</strong>
-            </button>
-            <button className="gf-pile-btn" data-board-zone={`trash-${humanSeat}`} onClick={() => setPileView('my-trash')}>
-              <span className="gf-pile-label">TRASH</span>
-              <strong className="gf-pile-num">{me.trash.length}</strong>
-            </button>
-            {me.exile.length > 0 && (
-              <button className="gf-pile-btn" onClick={() => setPileView('my-exile')}>
-                <span className="gf-pile-label">EXILE</span>
-                <strong className="gf-pile-num">{me.exile.length}</strong>
-              </button>
-            )}
-          </div>
         </aside>
       </main>
 
       {/* BOTTOM HAND (Rule 30 Centered + Rule 31 Drag-to-Play Only; separated whenever room allows!) */}
-      <footer ref={handTrayRef} className="gf-hand-tray" data-drop-zone="hand" data-board-zone={`hand-${humanSeat}`} data-testid="player-hand">
-        <div className="gf-hand-fan">
-          {me.hand.map((c, idx) => {
+      <footer className="gf-hand-tray" data-drop-zone="hand" data-board-zone={`hand-${humanSeat}`} data-testid="player-hand">
+        <div className="gf-pile-cluster gf-my-deck" data-geo="my-deck">
+          <PileStack kind="deck" label="DECK" count={me.deck.length} onOpen={() => setPileView('my-deck')} />
+        </div>
+        <div className="gf-hand-fan" data-geo="hand">
+          {me.hand.map(c => {
             const isPlayable = playableHandUids.has(c.uid);
             const isBeingDragged = drag?.active && drag.cardUid === c.uid;
             return (
               <div
                 key={c.uid}
                 className={`gf-hand-card-wrap ${isBeingDragged ? 'is-dragging-source' : ''}`}
-                style={idx > 0 ? { marginLeft: `${handOverlapMargin}px` } : undefined}
               >
-                <CardFace
-                  cardId={c.cardId}
-                  size="md"
-                  playable={isPlayable}
-                  dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
-                  onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
-                />
+                <div className="gf-hand-card">
+                  <CardFace
+                    cardId={c.cardId}
+                    size="slot"
+                    playable={isPlayable}
+                    dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
+                    onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
+                  />
+                </div>
               </div>
             );
           })}
+        </div>
+        <div className="gf-pile-cluster gf-my-discard" data-geo="my-discard">
+          <PileStack
+            kind="trash"
+            label="TRASH"
+            count={me.trash.length}
+            topCardId={me.trash[me.trash.length - 1]?.cardId}
+            zone={`trash-${humanSeat}`}
+            onOpen={() => setPileView('my-trash')}
+          />
+          {me.exile.length > 0 && (
+            <PileStack
+              kind="exile"
+              label="EXILE"
+              count={me.exile.length}
+              topCardId={me.exile[me.exile.length - 1]?.cardId}
+              onOpen={() => setPileView('my-exile')}
+            />
+          )}
         </div>
       </footer>
 
