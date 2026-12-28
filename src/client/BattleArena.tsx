@@ -7,6 +7,7 @@ import {
   getEffectiveStats,
   getLegalActivates,
   legalActions,
+  previewUnitCombat,
   whyNotAttack,
   whyNotPlay,
   type Action,
@@ -19,6 +20,7 @@ import { BattleFxLayer } from './BattleFxLayer.tsx';
 import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
+import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
 import { getPlaymatArtUrl } from './artManifest.ts';
 import { getAttackVideoUrl } from './attackVideos.ts';
@@ -91,6 +93,7 @@ export function BattleArena({
   const [toast, setToast] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
+  const [attackPreview, setAttackPreview] = useState<{ attackerUid: string; defenderUid: string } | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
@@ -277,6 +280,7 @@ export function BattleArena({
     setHidePromptModal(false);
     setSelectedAttackerUid(null);
     setScrapConfirm(null);
+    setAttackPreview(null);
   }, [pendingId, state.phase, state.turn, state.activeSeat, clearZoom]);
 
   // Keyboard shortcut: L toggles Log Drawer
@@ -294,6 +298,7 @@ export function BattleArena({
       clearZoom();
       setSelectedAttackerUid(null);
       setScrapConfirm(null);
+      setAttackPreview(null);
       onDispatch(action);
     },
     [clearZoom, onDispatch]
@@ -840,11 +845,8 @@ export function BattleArena({
                     .join(' ')}
                   onClick={() => {
                     if (selectedAttackerUid && isAttackTarget) {
-                      dispatchSafe({
-                        type: 'DECLARE_ATTACK',
-                        attackerUid: selectedAttackerUid,
-                        target: { kind: 'unit', unitUid: u.uid },
-                      });
+                      clearZoom();
+                      setAttackPreview({ attackerUid: selectedAttackerUid, defenderUid: u.uid });
                     }
                   }}
                 >
@@ -892,13 +894,10 @@ export function BattleArena({
                     <button
                       key={eid}
                       className="gf-cta-sm gf-cta-amber"
-                      onClick={() =>
-                        dispatchSafe({
-                          type: 'DECLARE_ATTACK',
-                          attackerUid: selectedAttackerUid,
-                          target: { kind: 'unit', unitUid: eid },
-                        })
-                      }
+                      onClick={() => {
+                        clearZoom();
+                        setAttackPreview({ attackerUid: selectedAttackerUid, defenderUid: eid });
+                      }}
                     >
                       Attack {es.name} ({es.ap}/{es.currentHp})
                     </button>
@@ -1421,6 +1420,26 @@ export function BattleArena({
           </div>
         </div>
       )}
+
+      {/* UNIT-VS-UNIT COMBAT FORECAST MODAL */}
+      {(() => {
+        if (!attackPreview || !isHumanTurn || state.phase !== 'main' || state.pending) return null;
+        const forecast = previewUnitCombat(state, humanSeat, attackPreview.attackerUid, attackPreview.defenderUid);
+        if (!forecast) return null;
+        return (
+          <CombatForecastModal
+            forecast={forecast}
+            onCancel={() => setAttackPreview(null)}
+            onProceed={() =>
+              dispatchSafe({
+                type: 'DECLARE_ATTACK',
+                attackerUid: attackPreview.attackerUid,
+                target: { kind: 'unit', unitUid: attackPreview.defenderUid },
+              })
+            }
+          />
+        );
+      })()}
 
       {/* VICTORY / DEFEAT OVERLAY */}
       {state.winner !== null && (

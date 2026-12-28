@@ -361,4 +361,86 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.screenshot({ path: 'e2e-out/battle-attack-cutin.png' });
     expect(errors).toEqual([]);
   });
+
+  test('Unit-vs-Unit Combat Forecast modal displays stats, flashing destruction warning, Cancel & Proceed, plus floating damage text', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
+
+    // Seed a deterministic Unit-vs-Unit board into gf-save (Player: Gundam 3/4 active vs Enemy: Zaku II 1/2 rested)
+    await page.evaluate(() => {
+      const raw = localStorage.getItem('gf-save');
+      if (!raw) throw new Error('Missing gf-save');
+      const env = JSON.parse(raw);
+      const baseUnit = {
+        isToken: false,
+        damage: 0,
+        deployedTurn: 0,
+        slotIndex: 0,
+        pilot: null,
+        cantUnrestNextStart: false,
+        cantAttackThisTurn: false,
+        cantAttackPlayerThisTurn: false,
+        canAttackActiveThisTurn: null,
+        canAttackOnDeployTurn: false,
+        usedAbilitiesThisTurn: [],
+        tempApTurn: 0,
+        tempApBattle: 0,
+        tempApEnemyDebuffTurn: 0,
+        tempApEnemyDebuffBattle: 0,
+        tempKeywordsTurn: [],
+        tempKeywordsBattle: [],
+        damageReductionNextTurn: 0,
+        drawOnDestroyThisTurn: false,
+      };
+      env.state.phase = 'main';
+      env.state.activeSeat = 0;
+      env.state.pending = null;
+      env.state.players[0].units = [{ ...baseUnit, uid: 'cf-att', cardId: 'ST01-001', owner: 0, rested: false }];
+      env.state.players[1].units = [{ ...baseUnit, uid: 'cf-def', cardId: 'ST03-008', owner: 1, rested: true }];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await expect(page.getByTestId('continue-banner')).toBeVisible();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Select player's Gundam (slot s0-0), then click rested enemy Zaku II (slot s1-0)
+    await page.locator('[data-board-slot="s0-0"]').click();
+    await page.locator('[data-board-slot="s1-0"]').click();
+
+    // Combat Forecast modal appears with flashing WILL BE DESTROYED! on defender and SURVIVES on attacker
+    const modal = page.getByTestId('combat-forecast-modal');
+    await expect(modal).toBeVisible();
+    await expect(page.getByTestId('forecast-defender-destroyed')).toBeVisible();
+    await expect(page.getByTestId('forecast-attacker-survives')).toBeVisible();
+    await expect(page.getByTestId('forecast-verdict')).toContainText('CLEAN DESTRUCTION');
+    await page.screenshot({ path: 'e2e-out/combat-forecast.png' });
+
+    // 1. Cancel Attack -> modal closes, both units still intact on board!
+    await page.getByTestId('combat-forecast-cancel').click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('[data-board-slot="s1-0"] .gf-card')).toHaveCount(1);
+
+    // 2. Re-open and Proceed Attack -> resolves combat, destroys enemy unit, shows floating damage text without a blocking center spotlight!
+    await page.locator('[data-board-slot="s1-0"]').click();
+    await expect(modal).toBeVisible();
+    await page.getByTestId('combat-forecast-proceed').click();
+    await expect(modal).toHaveCount(0);
+
+    // Wait briefly for combat to settle -> enemy slot is now empty and NO center spotlight blocked the combat damage/destruction!
+    await expect(page.locator('[data-board-slot="s1-0"] .gf-card')).toHaveCount(0, { timeout: 5_000 });
+    await expect(page.getByTestId('card-play-spotlight')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });

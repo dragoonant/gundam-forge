@@ -807,3 +807,246 @@ function queueShieldCardDestroyedTriggers(
     pushTrigger(state, sourceSeat, 'GD06_089_ACTIVE_UNLOCK', {});
   }
 }
+
+export interface UnitCombatSideForecast {
+  uid: string;
+  cardId: string;
+  name: string;
+  pilotCardId: string | null;
+  pilotName: string | null;
+  isLinked: boolean;
+  level: number;
+  ap: number;
+  maxHp: number;
+  currentHp: number;
+  afterHp: number;
+  damageTaken: number;
+  destroyed: boolean;
+  instantDestroyed: boolean;
+  keywords: string[];
+}
+
+export interface UnitCombatForecast {
+  attacker: UnitCombatSideForecast;
+  defender: UnitCombatSideForecast;
+  firstStrikePreventedCounter: boolean;
+  breachDamage: number;
+  enemyHasActiveBlocker: boolean;
+  enemyHasOpenActionResources: boolean;
+  notes: string[];
+}
+
+function formatCombatKeywords(stats: ReturnType<typeof getEffectiveStats>, u: UnitInPlay): string[] {
+  const out: string[] = [];
+  if (stats.keywords.firstStrike) out.push('First Strike');
+  if (stats.keywords.highManeuver) out.push('High-Maneuver');
+  if (stats.keywords.breach > 0) out.push(`Breach ${stats.keywords.breach}`);
+  if (stats.keywords.repair > 0) out.push(`Repair ${stats.keywords.repair}`);
+  if (stats.keywords.blocker) out.push('Blocker');
+  if (stats.keywords.suppression) out.push('Suppression');
+  const dmgRed = (u.damageReductionNextTurn ?? 0) + (u.damageReductionTurn ?? 0) + (u.damageReductionBattle ?? 0);
+  if (dmgRed > 0) out.push(`Shield -${dmgRed}`);
+  return out;
+}
+
+/**
+ * Pure non-mutating forecast of a Unit-vs-Unit battle using the exact damage rules
+ * from `dealDamageToUnit` (First Strike, damage reductions, ZZ AEUG bonus, Exia Repair /
+ * Virtue Trans-Am instant KO, Breach, and deterministic self-AP Attack triggers).
+ */
+export function previewUnitCombat(
+  state: GameState,
+  attackerSeat: Seat,
+  attackerUid: string,
+  defenderUid: string
+): UnitCombatForecast | null {
+  const defenderSeat = otherSeat(attackerSeat);
+  const att = state.players[attackerSeat].units.find(u => u.uid === attackerUid);
+  const def = state.players[defenderSeat].units.find(u => u.uid === defenderUid);
+  if (!att || !def) return null;
+
+  const attBase = getEffectiveStats(state, attackerSeat, att);
+  const defBase = getEffectiveStats(state, defenderSeat, def);
+  const notes: string[] = [];
+
+  // Deterministic self-AP Attack triggers that immediately modify the attacker's AP before Damage Step
+  let attBonusAp = 0;
+  if (att.cardId === 'ST03-008') attBonusAp += 2; // Zaku II: Attack AP+2
+  if (att.cardId === 'GD05-068' && attBase.isLinked) attBonusAp += 2; // Shining Gundam (Super Mode): During Link Attack AP+2
+  if (att.pilot?.cardId === 'ST03-011') attBonusAp += 1; // Char Aznable: Attack AP+1
+  if (att.pilot?.cardId === 'ST07-009') attBonusAp += 1; // Setsuna F. Seiei: Attack AP+1
+
+  const attAp = attBase.ap + attBonusAp;
+  const defAp = defBase.ap;
+  const attHasHighManeuver = attBase.keywords.highManeuver || (att.pilot?.cardId === 'ST03-011' && attBase.isLinked);
+
+  if (attBonusAp > 0) {
+    notes.push(`${attBase.name} gains +${attBonusAp} AP on attack declaration.`);
+  }
+
+  const computeHit = (
+    srcSeat: Seat,
+    srcU: UnitInPlay,
+    srcStats: ReturnType<typeof getEffectiveStats>,
+    srcAp: number,
+    tgtSeat: Seat,
+    tgtU: UnitInPlay,
+    tgtStats: ReturnType<typeof getEffectiveStats>,
+    isTargetAttacker: boolean
+  ): { dmg: number; instantKo: boolean; note?: string } => {
+    if (srcAp <= 0) return { dmg: 0, instantKo: false };
+    let dmg = srcAp;
+    const tgtPlayer = state.players[tgtSeat];
+
+    // GD06-033 ZZ Gundam: AEUG cards deal +1 damage to enemy Units
+    if (srcStats.traits.includes('AEUG')) {
+      const zzCount = state.players[srcSeat].units.filter(x => x.cardId === 'GD06-033').length;
+      if (zzCount > 0) dmg += zzCount;
+    }
+
+    // ST07-012 Allelujah Haptism: during your turn with CB Link Unit, can't take battle dmg from AP<=3
+    if (
+      state.activeSeat === tgtSeat &&
+      tgtU.pilot?.cardId === 'ST07-012' &&
+      srcAp <= 3 &&
+      tgtPlayer.units.some(x => unitHasTrait(x, 'CB', state, tgtSeat) && isUnitLinked(x))
+    ) {
+      return { dmg: 0, instantKo: false, note: `${tgtStats.name} prevents battle damage from AP≤3 units (Allelujah).` };
+    }
+
+    // GD01-091 Chang Wufei: during your turn while unit has <Breach>, can't take battle dmg from AP<=3
+    if (
+      state.activeSeat === tgtSeat &&
+      tgtU.pilot?.cardId === 'GD01-091' &&
+      tgtStats.keywords.breach > 0 &&
+      srcAp <= 3
+    ) {
+      return { dmg: 0, instantKo: false, note: `${tgtStats.name} prevents battle damage from AP≤3 units (Chang Wufei).` };
+    }
+
+    // GD05-021 AGE-2 Double Bullet OPT -2 dmg while EF Pilot in play
+    if (
+      dmg > 0 &&
+      tgtU.cardId === 'GD05-021' &&
+      !tgtU.usedAbilitiesThisTurn.includes('GD05-021-reduce') &&
+      tgtPlayer.units.some(x => x.pilot && CARDS[x.pilot.cardId]?.traits.includes('Earth Federation'))
+    ) {
+      dmg = Math.max(0, dmg - 2);
+    }
+
+    // GD05-055 Destiny Gundam OPT -2 enemy battle dmg
+    if (dmg > 0 && tgtU.cardId === 'GD05-055' && !tgtU.usedAbilitiesThisTurn.includes('GD05-055-reduce')) {
+      dmg = Math.max(0, dmg - 2);
+    }
+
+    // GD06-093 Anavel Gato: when attacking vs Lv <= this Unit, reduce battle dmg by 2
+    if (dmg > 0 && isTargetAttacker && tgtU.pilot?.cardId === 'GD06-093' && srcStats.level <= tgtStats.level) {
+      dmg = Math.max(0, dmg - 2);
+    }
+
+    // Temporary damage reduction shields (Rey Za Burrel, Calibarn, Schwarzette)
+    if (dmg > 0 && (tgtU.damageReductionNextTurn ?? 0) > 0) {
+      dmg = Math.max(0, dmg - tgtU.damageReductionNextTurn);
+    }
+    if (dmg > 0 && (tgtU.damageReductionTurn ?? 0) > 0) {
+      dmg = Math.max(0, dmg - (tgtU.damageReductionTurn ?? 0));
+    }
+    if (dmg > 0 && (tgtU.damageReductionBattle ?? 0) > 0) {
+      dmg = Math.max(0, dmg - (tgtU.damageReductionBattle ?? 0));
+    }
+
+    let instantKo = false;
+    let note: string | undefined;
+    if (dmg > 0) {
+      if (srcU.cardId === 'GD05-050' && tgtStats.level <= 4 && !tgtU.pilot) {
+        instantKo = true;
+        note = `${srcStats.name} destroys unpaired Lv.4 or lower units on battle damage!`;
+      } else if (srcU.cardId === 'GD04-054') {
+        instantKo = true;
+        note = `${srcStats.name} destroys any enemy Unit it damages in battle!`;
+      }
+    }
+
+    return { dmg, instantKo, note };
+  };
+
+  // Step 1: Attacker hits Defender
+  const hitOnDef = computeHit(attackerSeat, att, attBase, attAp, defenderSeat, def, defBase, false);
+  if (hitOnDef.note) notes.push(hitOnDef.note);
+  const defAfterHp = Math.max(0, defBase.currentHp - hitOnDef.dmg);
+  const defDestroyed = defAfterHp <= 0 || hitOnDef.instantKo;
+
+  // Step 2: Defender counter-attacks Attacker (skipped if Attacker has <First Strike> and destroyed Defender!)
+  const firstStrikePreventedCounter = attBase.keywords.firstStrike && defDestroyed;
+  let attDamageTaken = 0;
+  let attInstantKo = false;
+  if (firstStrikePreventedCounter) {
+    notes.push('<First Strike> destroys the enemy first — your mecha takes 0 counter-damage!');
+  } else {
+    const hitOnAtt = computeHit(defenderSeat, def, defBase, defAp, attackerSeat, att, attBase, true);
+    attDamageTaken = hitOnAtt.dmg;
+    attInstantKo = hitOnAtt.instantKo;
+    if (hitOnAtt.note) notes.push(hitOnAtt.note);
+  }
+
+  const attAfterHp = Math.max(0, attBase.currentHp - attDamageTaken);
+  const attDestroyed = attAfterHp <= 0 || attInstantKo;
+
+  const breachDamage = defDestroyed && attBase.keywords.breach > 0 ? attBase.keywords.breach : 0;
+  if (breachDamage > 0) {
+    notes.push(`<Breach ${breachDamage}> will deal ${breachDamage} damage to the enemy Shield Area on KO!`);
+  }
+
+  const enemyHasActiveBlocker =
+    !attHasHighManeuver &&
+    state.players[defenderSeat].units.some(
+      u => u.uid !== def.uid && !u.rested && getEffectiveStats(state, defenderSeat, u).keywords.blocker
+    );
+  const enemyHasOpenActionResources =
+    state.players[defenderSeat].hand.length > 0 && state.players[defenderSeat].resources.some(r => !r.rested);
+
+  const attKeywords = formatCombatKeywords(attBase, att);
+  if (attHasHighManeuver && !attKeywords.includes('High-Maneuver')) attKeywords.push('High-Maneuver');
+
+  return {
+    attacker: {
+      uid: att.uid,
+      cardId: att.cardId,
+      name: attBase.name,
+      pilotCardId: att.pilot?.cardId ?? null,
+      pilotName: att.pilot ? CARDS[att.pilot.cardId]?.name ?? null : null,
+      isLinked: attBase.isLinked,
+      level: attBase.level,
+      ap: attAp,
+      maxHp: attBase.maxHp,
+      currentHp: attBase.currentHp,
+      afterHp: attInstantKo ? 0 : attAfterHp,
+      damageTaken: attDamageTaken,
+      destroyed: attDestroyed,
+      instantDestroyed: attInstantKo,
+      keywords: attKeywords,
+    },
+    defender: {
+      uid: def.uid,
+      cardId: def.cardId,
+      name: defBase.name,
+      pilotCardId: def.pilot?.cardId ?? null,
+      pilotName: def.pilot ? CARDS[def.pilot.cardId]?.name ?? null : null,
+      isLinked: defBase.isLinked,
+      level: defBase.level,
+      ap: defAp,
+      maxHp: defBase.maxHp,
+      currentHp: defBase.currentHp,
+      afterHp: hitOnDef.instantKo ? 0 : defAfterHp,
+      damageTaken: hitOnDef.dmg,
+      destroyed: defDestroyed,
+      instantDestroyed: hitOnDef.instantKo,
+      keywords: formatCombatKeywords(defBase, def),
+    },
+    firstStrikePreventedCounter,
+    breachDamage,
+    enemyHasActiveBlocker,
+    enemyHasOpenActionResources,
+    notes,
+  };
+}

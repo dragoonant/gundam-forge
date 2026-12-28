@@ -9,6 +9,7 @@ import {
   getEffectiveStats,
   legalActions,
   makeTrace,
+  previewUnitCombat,
   replayTrace,
   view,
   type GameState,
@@ -735,5 +736,60 @@ describe('Official Bandai GCG Core Rules (1:1 Fidelity)', () => {
     // Enemy deals 4 damage -> reduced by 3 to only 1 damage!
     dealDamageToUnit(s2, 0, 'calibarn', 4, { isBattle: false, sourceSeat: 1 });
     expect(s2.players[0].units[0].damage).toBe(1);
+  });
+
+  it('Combat Forecast: previewUnitCombat accurately forecasts clean KO, mutual KO, First Strike, and instant KO', () => {
+    const { state } = makeTestMatch();
+    const s = structuredClone(state);
+    const mk = (uid: string, cardId: string, owner: 0 | 1, slotIndex: number, rested = false) => ({
+      uid,
+      cardId,
+      isToken: false,
+      owner,
+      rested,
+      damage: 0,
+      deployedTurn: 0,
+      slotIndex,
+      pilot: null as { uid: string; cardId: string; owner: 0 | 1 } | null,
+      cantUnrestNextStart: false,
+      cantAttackThisTurn: false,
+      cantAttackPlayerThisTurn: false,
+      canAttackActiveThisTurn: null,
+      canAttackOnDeployTurn: false,
+      usedAbilitiesThisTurn: [] as string[],
+      tempApTurn: 0,
+      tempApBattle: 0,
+      tempApEnemyDebuffTurn: 0,
+      tempApEnemyDebuffBattle: 0,
+      tempKeywordsTurn: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      tempKeywordsBattle: [] as { name: 'Breach' | 'Repair' | 'First Strike' | 'High-Maneuver' | 'Suppression' | 'Blocker' | 'Support'; amount?: number }[],
+      damageReductionNextTurn: 0,
+      drawOnDestroyThisTurn: false,
+    });
+
+    // 1. Clean KO: Gundam (3/4) into rested GM (2/2) -> defender destroyed (2->0), attacker survives (4->2)
+    s.players[0].units.push(mk('att-g', 'ST01-001', 0, 0, false));
+    s.players[1].units.push(mk('def-gm', 'ST01-005', 1, 0, true));
+    const f1 = previewUnitCombat(s, 0, 'att-g', 'def-gm')!;
+    expect(f1.defender.destroyed).toBe(true);
+    expect(f1.defender.afterHp).toBe(0);
+    expect(f1.attacker.destroyed).toBe(false);
+    expect(f1.attacker.afterHp).toBe(2);
+
+    // 2. First Strike lethal prevents counter-damage: give attacker First Strike -> attacker takes 0 DMG (4->4)
+    s.players[0].units[0].tempKeywordsTurn.push({ name: 'First Strike' });
+    const f2 = previewUnitCombat(s, 0, 'att-g', 'def-gm')!;
+    expect(f2.firstStrikePreventedCounter).toBe(true);
+    expect(f2.attacker.damageTaken).toBe(0);
+    expect(f2.attacker.afterHp).toBe(4);
+    expect(f2.defender.destroyed).toBe(true);
+
+    // 3. Mutual KO with Exia Repair defender (2/1) destroying unpaired Lv.4 attacker (3/4) on simultaneous battle dmg!
+    s.players[0].units[0].tempKeywordsTurn = [];
+    s.players[1].units[0] = mk('def-exia', 'GD05-050', 1, 0, true);
+    const f3 = previewUnitCombat(s, 0, 'att-g', 'def-exia')!;
+    expect(f3.defender.destroyed).toBe(true);
+    expect(f3.attacker.destroyed).toBe(true);
+    expect(f3.attacker.instantDestroyed).toBe(true);
   });
 });

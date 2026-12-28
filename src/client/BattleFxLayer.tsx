@@ -90,6 +90,8 @@ type FxItem =
       at: Point;
       text: string;
       accent: string;
+      variant?: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'destroy';
+      delayMs?: number;
       durationMs: number;
       expiresAt: number;
     };
@@ -301,13 +303,41 @@ export function BattleFxLayer({
 
     const now = Date.now();
     const scale = speed === 'quick' ? 0.62 : 1.0;
-    const popMs = speed === 'quick' ? 1300 : 2200;
-    const recapMs = speed === 'quick' ? 3800 : 6800;
+    const popMs = speed === 'quick' ? 1350 : 2100;
+    const recapMs = speed === 'quick' ? 3600 : 6000;
 
     const spawned: FxItem[] = [];
     const queuedSpots: SpotlightItem[] = [];
     const newRecaps: RecapPill[] = [];
     let shouldShake = false;
+
+    // Smart per-slot vertical staggering so simultaneous floating texts (e.g. -1 and +3 AP) stack cleanly
+    const slotPopCount = new Map<string, number>();
+    const pushFloatingPop = (
+      seat: Seat,
+      zone: 'unit' | 'base' | 'shield' | 'player' | undefined,
+      slotIndex: number | undefined,
+      text: string,
+      accent: string,
+      variant: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'destroy'
+    ) => {
+      const basePt = getZoneCenter(seat, zone, slotIndex, humanSeat);
+      const key = `${seat}-${zone ?? 'unit'}-${slotIndex ?? 'x'}`;
+      const stackIdx = slotPopCount.get(key) ?? 0;
+      slotPopCount.set(key, stackIdx + 1);
+      const delayMs = stackIdx * 130;
+      spawned.push({
+        id: nextIdRef.current++,
+        kind: 'pop',
+        at: { x: basePt.x, y: basePt.y - 14 - stackIdx * 32 },
+        text,
+        accent,
+        variant,
+        delayMs,
+        durationMs: popMs,
+        expiresAt: now + popMs + delayMs,
+      });
+    };
 
     const pushSpotlight = (spec: Omit<SpotlightItem, 'id' | 'durationMs' | 'remainingMs'>, isComplex: boolean) => {
       const dur = computeSpotlightMs(speed, spec.cardId, spec.outcome, isComplex);
@@ -333,7 +363,6 @@ export function BattleFxLayer({
 
     // Collect all targeted effect resolutions in this batch keyed by their source cardId
     const resBySource = new Map<string, LogEvent[]>();
-    const destroyedBySource = new Set<string>();
     for (const ev of fresh) {
       const src = ev.sourceCardId ?? (ev.via && CARDS[ev.via] ? ev.via : undefined);
       if (
@@ -349,9 +378,6 @@ export function BattleFxLayer({
         const list = resBySource.get(src) ?? [];
         list.push(ev);
         resBySource.set(src, list);
-        if (ev.type === 'UNIT_DESTROY' && ev.unitUid) {
-          destroyedBySource.add(ev.unitUid);
-        }
       }
     }
 
@@ -378,6 +404,7 @@ export function BattleFxLayer({
 
     for (const ev of fresh.slice(-12)) {
       const actorLabel = ev.seat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY';
+      const isEnemyActor = ev.seat !== humanSeat;
 
       if (ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
@@ -389,15 +416,16 @@ export function BattleFxLayer({
           label: 'DEPLOY',
           expiresAt: now + Math.round(920 * scale),
         });
-        if (!hasHumanPending && !aiPending && ev.cardId) {
-          const slotLabel = `${ev.seat === humanSeat ? 'U' : 'E'}${(ev.slotIndex ?? 0) + 1}`;
+        // Only show a center spotlight for ENEMY deploys; your own deploy already animates right where you dropped it
+        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
+          const slotLabel = `E${(ev.slotIndex ?? 0) + 1}`;
           pushSpotlight(
             {
               cardId: ev.cardId,
               actorLabel,
               actionKind: 'UNIT DEPLOYED',
               outcome: ev.message,
-              accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
+              accent: '#fb7185',
               targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
             },
             Boolean(CARDS[ev.cardId]?.summary)
@@ -413,7 +441,7 @@ export function BattleFxLayer({
           label: 'BASE ONLINE',
           expiresAt: now + Math.round(960 * scale),
         });
-        if (!hasHumanPending && !aiPending && ev.cardId) {
+        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
           pushSpotlight(
             {
               cardId: ev.cardId,
@@ -421,7 +449,7 @@ export function BattleFxLayer({
               actionKind: 'BASE DEPLOYED',
               outcome: ev.message,
               accent: '#38bdf8',
-              targets: [{ point: at, label: ev.seat === humanSeat ? 'Your Base' : 'Enemy Base', cardId: ev.cardId }],
+              targets: [{ point: at, label: 'Enemy Base', cardId: ev.cardId }],
             },
             true
           );
@@ -439,7 +467,7 @@ export function BattleFxLayer({
           label: isLink ? 'LINK SYNC!' : 'PILOT PAIRED',
           expiresAt: now + Math.round(1100 * scale),
         });
-        if (!hasHumanPending && !aiPending && ev.cardId) {
+        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
           pushSpotlight(
             {
               cardId: ev.cardId,
@@ -528,19 +556,9 @@ export function BattleFxLayer({
           accent: '#38bdf8',
           expiresAt: now + Math.round(1050 * scale),
         });
-        spawned.push({
-          id: nextIdRef.current++,
-          kind: 'pop',
-          at,
-          text: 'BLOCKED!',
-          accent: '#38bdf8',
-          durationMs: popMs,
-          expiresAt: now + popMs,
-        });
-        pushRecap('BLOCKED', `${cardName(ev.cardId)} intercepted the attack`, '#38bdf8', ev.cardId);
+        pushFloatingPop(ev.seat, 'unit', ev.slotIndex, 'BLOCKED!', '#38bdf8', 'status');
       } else if (ev.type === 'BUFF_STAT' || ev.type === 'REST_UNIT' || ev.type === 'UNIT_BOUNCE') {
         const targetSeat: Seat = ev.targetSeat ?? ev.seat;
-        const at = getZoneCenter(targetSeat, ev.targetZone ?? 'unit', ev.targetSlotIndex ?? ev.slotIndex, humanSeat);
         const popText =
           ev.type === 'REST_UNIT'
             ? 'RESTED'
@@ -557,41 +575,40 @@ export function BattleFxLayer({
               : (ev.amount ?? 1) < 0
                 ? '#fb7185'
                 : '#4ade80';
+        const variant =
+          ev.type === 'REST_UNIT' || ev.type === 'UNIT_BOUNCE'
+            ? 'status'
+            : (ev.amount ?? 1) < 0
+              ? 'debuff'
+              : 'buff';
 
-        spawned.push({
-          id: nextIdRef.current++,
-          kind: 'pop',
-          at,
-          text: popText,
-          accent: popAccent,
-          durationMs: popMs,
-          expiresAt: now + popMs,
-        });
-      } else if (ev.type === 'DAMAGE_UNIT' && (ev.amount ?? 0) > 0) {
+        pushFloatingPop(targetSeat, ev.targetZone ?? 'unit', ev.targetSlotIndex ?? ev.slotIndex, popText, popAccent, variant);
+      } else if (ev.type === 'DAMAGE_UNIT') {
         const targetSeat: Seat = ev.targetSeat ?? ev.seat;
-        const at = getZoneCenter(targetSeat, 'unit', ev.targetSlotIndex ?? ev.slotIndex, humanSeat);
-        spawned.push({
-          id: nextIdRef.current++,
-          kind: 'pop',
-          at,
-          text: `-${ev.amount} DMG`,
-          accent: '#fb7185',
-          durationMs: popMs,
-          expiresAt: now + popMs,
-        });
+        if ((ev.amount ?? 0) > 0) {
+          pushFloatingPop(
+            targetSeat,
+            ev.targetZone ?? 'unit',
+            ev.targetSlotIndex ?? ev.slotIndex,
+            `-${ev.amount}`,
+            '#ff4d6d',
+            'damage'
+          );
+        } else {
+          pushFloatingPop(
+            targetSeat,
+            ev.targetZone ?? 'unit',
+            ev.targetSlotIndex ?? ev.slotIndex,
+            '0 DMG',
+            '#38bdf8',
+            'status'
+          );
+        }
       } else if (ev.type === 'UNIT_RECOVER' && (ev.amount ?? 0) > 0) {
-        const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
-        spawned.push({
-          id: nextIdRef.current++,
-          kind: 'pop',
-          at,
-          text: `+${ev.amount} HP`,
-          accent: '#4ade80',
-          durationMs: popMs,
-          expiresAt: now + popMs,
-        });
+        pushFloatingPop(ev.seat, 'unit', ev.slotIndex, `+${ev.amount} HP`, '#4ade80', 'heal');
       } else if (ev.type === 'SHIELD_BREAK') {
-        const at = getZoneCenter(ev.targetSeat ?? ev.seat, 'shield', undefined, humanSeat);
+        const targetSeat = ev.targetSeat ?? ev.seat;
+        const at = getZoneCenter(targetSeat, 'shield', undefined, humanSeat);
         shouldShake = true;
         spawned.push({
           id: nextIdRef.current++,
@@ -600,25 +617,14 @@ export function BattleFxLayer({
           accent: '#38bdf8',
           expiresAt: now + Math.round(1100 * scale),
         });
+        // Non-blocking floating shield loss text + compact recap (Burst triggers still show a spotlight)
+        pushFloatingPop(targetSeat, 'shield', undefined, '-1 SHIELD', '#f97316', 'damage');
         pushRecap(
           'SHIELD SHATTERED',
-          `${ev.seat === humanSeat ? 'Your' : 'Enemy'} Shield broke — revealed ${cardName(ev.cardId)}`,
+          `${ev.seat === humanSeat ? 'Your' : 'Enemy'} Shield broke — ${cardName(ev.cardId)}`,
           '#f97316',
           ev.cardId
         );
-        if (!hasHumanPending && !aiPending && ev.cardId) {
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel: ev.seat === humanSeat ? 'YOUR SHIELD BROKEN' : 'ENEMY SHIELD BROKEN',
-              actionKind: 'SHIELD SHATTERED!',
-              outcome: ev.message,
-              accent: '#f97316',
-              targets: [{ point: at, label: ev.seat === humanSeat ? 'Your Shields' : 'Enemy Shields', cardId: ev.cardId }],
-            },
-            false
-          );
-        }
       } else if (ev.type === 'UNIT_DESTROY' || ev.type === 'BASE_DESTROY') {
         const isBase = ev.type === 'BASE_DESTROY';
         const at = getZoneCenter(ev.seat, isBase ? 'base' : 'unit', ev.slotIndex, humanSeat);
@@ -633,48 +639,21 @@ export function BattleFxLayer({
           label: `${cardName(ev.cardId)} DESTROYED`,
           expiresAt: now + Math.round(1250 * scale),
         });
-        pushRecap(
-          isBase ? 'BASE DESTROYED' : 'UNIT DESTROYED',
-          ev.message,
-          '#ef4444',
-          ev.cardId
-        );
-        // Queue a clear readable destruction spotlight unless already merged into a Command effect spotlight
-        if (
-          !hasHumanPending &&
-          !aiPending &&
-          ev.cardId &&
-          ev.detail !== 'Scrapped' &&
-          (!ev.unitUid || !destroyedBySource.has(ev.unitUid))
-        ) {
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel: ev.seat === humanSeat ? 'YOUR UNIT LOST' : 'ENEMY UNIT DESTROYED',
-              actionKind: isBase ? 'BASE DESTROYED!' : 'UNIT DESTROYED!',
-              outcome: ev.message,
-              accent: '#ef4444',
-              targets: [
-                {
-                  point: at,
-                  label: isBase ? (ev.seat === humanSeat ? 'Your Base' : 'Enemy Base') : cardName(ev.cardId),
-                  cardId: ev.cardId,
-                },
-              ],
-            },
-            false
-          );
+        if (ev.detail !== 'Scrapped') {
+          // Explosion + bold floating DESTROYED! right on the slot + non-blocking recap (no blocking center popup)
+          pushFloatingPop(ev.seat, isBase ? 'base' : 'unit', ev.slotIndex, isBase ? 'BASE DESTROYED!' : 'DESTROYED!', '#ef4444', 'destroy');
+          pushRecap(isBase ? 'BASE DESTROYED' : 'UNIT DESTROYED', ev.message, '#ef4444', ev.cardId);
         }
       }
     }
 
-    // Promote targeted Command / Ability resolutions that finished after a pending choice (e.g. Indignation -> Dra-C)
+    // Only promote deferred COMMAND card resolutions (e.g. Indignation, Close Combat, Unforeseen Incident after target pick);
+    // Unit/Pilot/Base pings, heals, and buffs stay cleanly as floating on-card text!
     if (!hasHumanPending && !aiPending && resBySource.size > 0) {
       for (const [srcId, evs] of resBySource.entries()) {
         if (handledSourceIds.has(srcId)) continue;
         const srcDef = CARDS[srcId];
-        if (!srcDef) continue;
-        const isCmd = srcDef.type === 'COMMAND';
+        if (!srcDef || srcDef.type !== 'COMMAND') continue;
         const srcSeat: Seat =
           recentCmdRef.current?.cardId === srcId
             ? recentCmdRef.current.seat
@@ -689,28 +668,23 @@ export function BattleFxLayer({
           {
             cardId: srcId,
             actorLabel: srcSeat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY',
-            actionKind: isCmd ? 'COMMAND RESOLVED' : 'EFFECT RESOLVED',
+            actionKind: 'COMMAND RESOLVED',
             outcome,
-            accent: isCmd ? '#c084fc' : '#facc15',
+            accent: '#c084fc',
             targets,
           },
           true
         );
-        pushRecap(
-          isCmd ? 'COMMAND RESOLVED' : 'EFFECT RESOLVED',
-          `${srcDef.name} → ${outcome}`,
-          isCmd ? '#c084fc' : '#facc15',
-          srcId
-        );
+        pushRecap('COMMAND RESOLVED', `${srcDef.name} → ${outcome}`, '#c084fc', srcId);
       }
     }
 
     if (shouldShake) onBoardShake?.();
     if (spawned.length > 0) {
-      setItems(prev => [...prev.slice(-10), ...spawned]);
+      setItems(prev => [...prev.slice(-14), ...spawned]);
     }
     if (newRecaps.length > 0) {
-      setRecapPills(prev => [...prev.slice(-2), ...newRecaps].slice(-3));
+      setRecapPills(prev => [...prev.slice(-1), ...newRecaps].slice(-2));
     }
     if (queuedSpots.length > 0) {
       setSpotlightQueue(prev => [...prev.slice(-3), ...queuedSpots].slice(-4));
@@ -926,12 +900,14 @@ export function BattleFxLayer({
               return (
                 <div
                   key={fx.id}
-                  className="gf-fx-pop-at"
+                  className={`gf-fx-pop-at ${fx.variant ? `is-${fx.variant}` : ''}`}
+                  data-testid="floating-card-pop"
                   style={{
                     left: fx.at.x,
                     top: fx.at.y,
                     color: fx.accent,
                     animationDuration: `${fx.durationMs}ms`,
+                    animationDelay: `${fx.delayMs ?? 0}ms`,
                   }}
                 >
                   {fx.text}
