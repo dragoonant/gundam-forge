@@ -781,3 +781,149 @@
 @media (max-width: 640px), (max-height: 720px) {
   .gf-cf-actions { padding: 10px 0; background: #10182b; border-top: 2px solid #334155; }
 }
+
+/* ---------- Attack on stage: the video owns the arena, the fighters stay, everything else steps back ---------- */
+
+.gf-topbar,
+.gf-midline,
+.gf-vs-divider,
+.gf-shield-zone,
+.gf-col-right,
+.gf-hand-tray,
+.gf-unit-slot { transition: opacity 0.22s ease, transform 0.16s ease; }
+
+.is-cinema .gf-topbar,
+.is-cinema .gf-hand-tray,
+.is-cinema .gf-col-right,
+.is-cinema .gf-midline,
+.is-cinema .gf-vs-divider,
+.is-cinema .gf-shield-zone:not(.is-struck),
+.is-cinema .gf-unit-slot:not(.is-battling-me):not(.is-battling-opp) { opacity: 0; }
+
+.is-cinema .gf-unit-slot::before,
+.is-cinema .gf-unit-slot::after { opacity: 0; }
+
+.is-cinema .gf-col-center,
+.is-cinema .gf-unit-row,
+.is-cinema .gf-board-grid { background: none; box-shadow: none; border-color: transparent; }
+
+.gf-beat-skip {
+  position: fixed;
+  inset: 0;
+  z-index: 87;
+  cursor: pointer;
+}
+
+.gf-attack-caption {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(14px, 4dvh, 60px);
+  transform: translateX(-50%);
+  z-index: 86;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(8px, 1vw, 20px);
+  max-width: 94vw;
+  padding: clamp(6px, 1dvh, 14px) clamp(12px, 1.6vw, 34px);
+  background: rgba(5, 8, 17, 0.86);
+  border-left: 5px solid #38bdf8;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.gf-attack-caption.is-enemy { border-left-color: #fb7185; }
+.gf-attack-caption .gf-attack-bg-kicker { font-size: clamp(11px, 1vw, 20px); }
+.gf-attack-caption .gf-attack-bg-unit {
+  font-size: clamp(15px, 1.7vw, 34px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gf-attack-caption-skip { font-size: clamp(10px, 0.8vw, 15px); color: #94a3b8; }
+
+/* ---------- Who is attacking whom ---------- */
+
+.gf-combat-arrows {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  --lane: #38bdf8;
+}
+
+.gf-combat-arrows.is-foe { --lane: #ff4d6d; }
+.gf-combat-arrows svg { position: absolute; inset: 0; }
+.gf-combat-arrows path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+.gf-combat-arrow { animation: gfArrowIn 0.32s ease-out both; }
+.gf-combat-arrow .gf-ca-ink { stroke: #050811; }
+.gf-combat-arrow .gf-ca-ink-head { stroke: #050811; fill: #050811; }
+.gf-combat-arrow .gf-ca-body { stroke: var(--lane); }
+.gf-combat-arrow .gf-ca-head { fill: var(--lane); }
+.gf-combat-arrow .gf-ca-flow { stroke: #ffffff; animation: gfArrowFlow 0.9s linear infinite; }
+
+.gf-combat-missed { opacity: 0.6; }
+.gf-combat-missed path:first-child { stroke: #cbd5e1; }
+.gf-combat-missed path:last-child { fill: #cbd5e1; }
+
+.gf-combat-tag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.2em 0.7em;
+  border: 2px solid #050811;
+  background: var(--lane);
+  color: #050811;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.gf-combat-tag.is-target { background: #facc15; }
+.gf-combat-tag.is-blocker { background: #4ade80; }
+
+@keyframes gfArrowIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes gfArrowFlow {
+  from { stroke-dashoffset: 32; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-combat-arrow,
+  .gf-combat-arrow .gf-ca-flow,
+  .gf-spotlight-targets-arrow { animation: none; }
+}
+
+/* The question on the mid-line stays readable when the arrow crosses it */
+.gf-midline.is-board-prompt { position: relative; z-index: 61; }
+
+.gf-attack-caption-arrow {
+  align-self: center;
+  flex: none;
+  width: clamp(16px, 1.6vw, 34px);
+  height: clamp(12px, 1.2vw, 26px);
+  background: #facc15;
+  clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%);
+}
+
+/* Sideways phones: picture on the left, words on the right */
+@media (max-height: 460px) {
+  .gf-spotlight-card {
+    top: 50%;
+    width: min(560px, 76dvw);
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    grid-template-rows: auto auto auto auto auto 1fr auto;
+  }
+  .gf-spotlight-card > * { grid-column: 2; }
+  .gf-spotlight-banner,
+  .gf-spotlight-skip-bar,
+  .gf-spotlight-skip-all { grid-column: 1 / -1; }
+  .gf-spotlight-art { grid-column: 1; grid-row: 2 / span 5; height: 100%; min-height: 130px; }
+}

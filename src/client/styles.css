@@ -1138,11 +1138,11 @@ button {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  animation: gfAttackBgEnvelope 3.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gfAttackBgEnvelope 3.05s linear forwards;
 }
 
 .gf-attack-bg-stage.is-quick {
-  animation-duration: 2.05s;
+  animation-duration: 1.95s;
 }
 
 .gf-attack-bg-video {
@@ -1157,15 +1157,15 @@ button {
 }
 
 .gf-attack-bg-stage.is-quick .gf-attack-bg-video {
-  animation-duration: 2.05s;
+  animation-duration: 1.95s;
 }
 
 .gf-attack-bg-vignette {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 50% 48%, rgba(7, 11, 22, 0.14) 0%, rgba(7, 11, 22, 0.58) 72%, rgba(5, 8, 17, 0.86) 100%),
-    linear-gradient(180deg, rgba(5, 8, 17, 0.65) 0%, rgba(5, 8, 17, 0.12) 22%, rgba(5, 8, 17, 0.12) 76%, rgba(5, 8, 17, 0.78) 100%);
+    radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(5, 8, 17, 0.55) 100%),
+    linear-gradient(180deg, transparent 78%, rgba(5, 8, 17, 0.62) 100%);
 }
 
 .gf-attack-bg-stage.is-friendly .gf-attack-bg-vignette {
@@ -1174,28 +1174,6 @@ button {
 
 .gf-attack-bg-stage.is-enemy .gf-attack-bg-vignette {
   box-shadow: inset 0 0 90px rgba(244, 63, 94, 0.36);
-}
-
-.gf-attack-bg-caption {
-  position: absolute;
-  top: 54px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 12px;
-  background: rgba(7, 11, 22, 0.76);
-  border: 1.5px solid rgba(255, 255, 255, 0.18);
-  border-left: 4px solid var(--cyan);
-  font-family: var(--font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-}
-
-.gf-attack-bg-stage.is-enemy .gf-attack-bg-caption {
-  border-left-color: #fb7185;
 }
 
 .gf-attack-bg-kicker {
@@ -1212,8 +1190,8 @@ button {
 
 @keyframes gfAttackBgEnvelope {
   0% { opacity: 0; }
-  10% { opacity: 0.78; }
-  82% { opacity: 0.74; }
+  7% { opacity: 1; }
+  92% { opacity: 1; }
   100% { opacity: 0; }
 }
 
@@ -1223,7 +1201,8 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gf-attack-bg-stage {
+  .gf-attack-bg-stage,
+  .gf-attack-caption-skip {
     display: none;
   }
 }
@@ -2139,7 +2118,8 @@ button {
   left: 50%;
   top: 46%;
   width: min(306px, 86dvw);
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
+  scale: var(--spot-scale, 1);
   background: #0c1324;
   border: 3px solid var(--ink);
   box-shadow:
@@ -2202,6 +2182,88 @@ button {
   font-size: 11.5px;
   line-height: 1.35;
   color: #cbd5e1;
+}
+
+.gf-spotlight-targets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 8px 6px;
+  padding: 7px 8px;
+  background: rgba(5, 8, 17, 0.72);
+  border: 1.5px solid var(--spot-accent, var(--gold));
+}
+
+.gf-spotlight-targets-arrow {
+  flex: none;
+  width: 34px;
+  height: 30px;
+  background: var(--spot-accent, var(--gold));
+  clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%);
+  animation: gfTargetNudge 0.7s ease-in-out infinite alternate;
+}
+
+.gf-spotlight-targets-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gf-spotlight-target {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  --who: #fb7185;
+}
+
+.gf-spotlight-target.is-mine { --who: #38bdf8; }
+
+.gf-spotlight-target img {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border: 2px solid var(--who);
+}
+
+.gf-spotlight-target:nth-child(n + 2) img,
+.gf-spotlight-target:has(~ .gf-spotlight-target) img {
+  width: 40px;
+  height: 40px;
+}
+
+.gf-spotlight-target > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.gf-spotlight-target strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.gf-spotlight-target-kicker {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--who);
+}
+
+.gf-spotlight-target-effect,
+.gf-spotlight-target-more {
+  font-size: 12px;
+  color: #fef08a;
+}
+
+@keyframes gfTargetNudge {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(3px); }
 }
 
 .gf-spotlight-outcome {
@@ -2273,14 +2335,14 @@ button {
 
 @keyframes gfSpotlightPulse {
   0%, 100% {
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
     box-shadow:
       0 0 0 3px var(--spot-accent, var(--gold)),
       0 0 26px var(--spot-accent, var(--gold)),
       0 20px 48px rgba(0, 0, 0, 0.88);
   }
   50% {
-    transform: translate(-50%, -50%) scale(1.035);
+    transform: scale(1.035);
     box-shadow:
       0 0 0 4px #ffffff,
       0 0 48px var(--spot-accent, var(--gold)),

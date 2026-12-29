@@ -17,10 +17,12 @@ import {
   type UnitInPlay,
 } from '../engine/index.ts';
 import { BattleFxLayer } from './BattleFxLayer.tsx';
+import type { PlayNotice, Stage } from './battleBeats.ts';
 import { ArenaBackdrop, LeverHandle, PileStack } from './BoardParts.tsx';
 import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
+import { CombatArrows } from './CombatArrows.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
 import { getCardArtUrl, getPlaymatArtUrl } from './artManifest.ts';
@@ -35,7 +37,8 @@ interface BattleArenaProps {
   speed: 'full' | 'quick' | 'instant';
   storageError: string | null;
   mode: 'duel' | 'cup';
-  onSpotlightBusyChange?: (busy: boolean) => void;
+  /** What is being played out on the board right now, and how to move on from it. */
+  stage: Stage;
   onDispatch: (action: Action) => void;
   onToggleMute: () => void;
   onCycleSpeed: () => void;
@@ -69,6 +72,13 @@ interface AttackDragState {
   hoverValid: boolean;
 }
 
+const NO_NOTICES: PlayNotice[] = [];
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 type PileViewKind = 'my-deck' | 'my-trash' | 'my-exile' | 'opp-trash' | 'opp-exile' | null;
 
 export function BattleArena({
@@ -80,7 +90,7 @@ export function BattleArena({
   speed,
   storageError,
   mode,
-  onSpotlightBusyChange,
+  stage,
   onDispatch,
   onToggleMute,
   onCycleSpeed,
@@ -96,7 +106,7 @@ export function BattleArena({
   const me = state.players[humanSeat];
   const opp = state.players[oppSeat];
   const actingSeat = getActingSeat(state);
-  const isHumanTurn = state.winner === null && actingSeat === humanSeat && !aiThinking;
+  const isHumanTurn = state.winner === null && actingSeat === humanSeat && !aiThinking && !stage.behind;
 
   const actions = useMemo(() => (isHumanTurn ? legalActions(state) : []), [state, isHumanTurn]);
 
@@ -114,18 +124,8 @@ export function BattleArena({
   const suppressNextClickUntilRef = useRef<number>(0);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
-  const [attackCutIn, setAttackCutIn] = useState<{
-    id: number;
-    url: string;
-    cardId: string;
-    name: string;
-    isFriendly: boolean;
-  } | null>(null);
-
   const dragCleanupRef = useRef<(() => void) | null>(null);
-  const lastAnimSeqRef = useRef(0);
-  const cutInIdRef = useRef(1);
-  const cutInTimerRef = useRef<number | null>(null);
+  const lastAnimSeqRef = useRef(state.log[state.log.length - 1]?.seq ?? 0);
   const shakeTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -145,8 +145,9 @@ export function BattleArena({
 
   // Track freshly deployed & attacking units for kinetic card animations (safe independent timers)
   useEffect(() => {
-    if (state.log.length === 0) {
-      lastAnimSeqRef.current = 0;
+    const newest = state.log[state.log.length - 1]?.seq ?? 0;
+    if (newest < lastAnimSeqRef.current) {
+      lastAnimSeqRef.current = newest;
       return;
     }
     const fresh = state.log.filter(ev => ev.seq > lastAnimSeqRef.current);
@@ -156,32 +157,12 @@ export function BattleArena({
 
     const deployed: string[] = [];
     const attacked: string[] = [];
-    let latestAttackCutIn: { cardId: string; seat: Seat } | null = null;
     for (const ev of fresh) {
       if ((ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') && ev.unitUid) {
         deployed.push(ev.unitUid);
       }
       if (ev.type === 'ATTACK_DECLARE') {
         if (ev.unitUid) attacked.push(ev.unitUid);
-        if (ev.cardId) latestAttackCutIn = { cardId: ev.cardId, seat: ev.seat };
-      }
-    }
-    if (latestAttackCutIn) {
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const videoUrl = !reducedMotion ? getAttackVideoUrl(latestAttackCutIn.cardId) : null;
-      if (videoUrl) {
-        const cutInId = cutInIdRef.current++;
-        const name = getCardOrTokenMeta(latestAttackCutIn.cardId).name;
-        const isFriendly = latestAttackCutIn.seat === humanSeat;
-        setAttackCutIn({ id: cutInId, url: videoUrl, cardId: latestAttackCutIn.cardId, name, isFriendly });
-        if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
-        cutInTimerRef.current = window.setTimeout(
-          () => setAttackCutIn(prev => (prev?.id === cutInId ? null : prev)),
-          speed === 'quick' ? 2100 : 3200
-        );
       }
     }
     if (deployed.length > 0) {
@@ -221,7 +202,6 @@ export function BattleArena({
       dragCleanupRef.current = null;
       if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-      if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
     };
   }, []);
 
@@ -283,6 +263,20 @@ export function BattleArena({
     setAttackPreview(null);
     setAttackDrag(null);
   }, [pendingId, state.phase, state.turn, state.activeSeat, clearZoom]);
+
+  // Space, Enter or Escape moves on from an attack or a block, like a click does
+  const skippable = stage.beat?.kind === 'attack' || stage.beat?.kind === 'block';
+  const { advance } = stage;
+  useEffect(() => {
+    if (!skippable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault();
+      advance();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [skippable, advance]);
 
   // Keyboard shortcut: L toggles Log Drawer
   useEffect(() => {
@@ -782,6 +776,22 @@ export function BattleArena({
     };
   }, [pileView, me.deck, me.trash, me.exile, opp.trash, opp.exile]);
 
+  // The attack on stage: its video takes over the board, and everything not in the fight steps back
+  const attackEvent = stage.beat?.kind === 'attack' ? state.log[state.log.length - 1] : null;
+  const cutInUrl = attackEvent?.cardId && !reducedMotion() ? getAttackVideoUrl(attackEvent.cardId) : null;
+  const [brokenVideo, setBrokenVideo] = useState<string | null>(null);
+  const cutIn =
+    attackEvent?.cardId && cutInUrl && cutInUrl !== brokenVideo
+      ? {
+          url: cutInUrl,
+          cardId: attackEvent.cardId,
+          target: attackEvent.targetCardId ? getCardOrTokenMeta(attackEvent.targetCardId).name : 'Shields',
+          seq: attackEvent.seq,
+          isFriendly: attackEvent.seat === humanSeat,
+        }
+      : null;
+  const strikesWall = state.battle?.target.kind === 'player' ? state.battle.defenderSeat : null;
+
   const canPassAction = isHumanTurn && actions.some(a => a.type === 'PASS_ACTION_STEP');
   const canEndMain = isHumanTurn && actions.some(a => a.type === 'END_MAIN_PHASE');
   const noMainMovesLeft =
@@ -803,40 +813,45 @@ export function BattleArena({
 
   return (
     <div
-      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''}`}
+      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''} ${cutIn ? 'is-cinema' : ''}`}
+      data-beat={stage.beat?.kind ?? 'none'}
       data-testid="battle-arena"
     >
       <ArenaBackdrop playmatUrl={playmatUrl} myBaseId={me.base?.cardId ?? null} oppBaseId={opp.base?.cardId ?? null} />
 
-      {/* ARENA BACKGROUND ATTACK CUT-IN VIDEO (Plays behind the battlefield when a Unit attacks) */}
-      {attackCutIn && speed !== 'instant' && (
+      {/* ATTACK CUT-IN VIDEO: fills the arena while the rest of the board steps back (see .is-cinema) */}
+      {cutIn && (
         <div
-          key={attackCutIn.id}
-          className={`gf-attack-bg-stage ${attackCutIn.isFriendly ? 'is-friendly' : 'is-enemy'} ${
-            speed === 'quick' ? 'is-quick' : ''
-          }`}
+          key={cutIn.seq}
+          className={`gf-attack-bg-stage ${cutIn.isFriendly ? 'is-friendly' : 'is-enemy'} ${speed === 'quick' ? 'is-quick' : ''}`}
           data-testid="attack-cutin-bg"
-          data-card-id={attackCutIn.cardId}
+          data-card-id={cutIn.cardId}
           aria-hidden="true"
         >
           <video
             className="gf-attack-bg-video"
-            src={attackCutIn.url}
+            src={cutIn.url}
             autoPlay
             muted
             playsInline
             preload="auto"
-            onEnded={() => setAttackCutIn(prev => (prev?.id === attackCutIn.id ? null : prev))}
-            onError={() => setAttackCutIn(prev => (prev?.id === attackCutIn.id ? null : prev))}
+            onError={() => setBrokenVideo(cutIn.url)}
           />
           <div className="gf-attack-bg-vignette" />
-          <div className="gf-attack-bg-caption">
-            <span className="gf-attack-bg-kicker">{attackCutIn.isFriendly ? 'SORTIE ATTACK' : 'ENEMY STRIKE'}</span>
-            <span className="gf-attack-bg-unit">{attackCutIn.name}</span>
-          </div>
         </div>
       )}
-
+      {cutIn && (
+        <div className={`gf-attack-caption ${cutIn.isFriendly ? 'is-friendly' : 'is-enemy'}`} data-testid="attack-caption">
+          <span className="gf-attack-bg-kicker">{cutIn.isFriendly ? 'YOUR ATTACK' : 'ENEMY ATTACK'}</span>
+          <span className="gf-attack-bg-unit">{getCardOrTokenMeta(cutIn.cardId).name}</span>
+          <span className="gf-attack-caption-arrow" aria-label="attacks" />
+          <span className="gf-attack-bg-unit">{cutIn.target}</span>
+          <span className="gf-attack-caption-skip">CLICK TO SKIP</span>
+        </div>
+      )}
+      {(stage.beat?.kind === 'attack' || stage.beat?.kind === 'block') && (
+        <div className="gf-beat-skip" data-testid="beat-skip" onPointerDown={stage.advance} />
+      )}
       {/* TOP BAR: Opponent Telemetry, Card Backs & Controls */}
       {coach}
 
@@ -891,6 +906,9 @@ export function BattleArena({
         className={`gf-board-grid ${dragCanPlayCommandEffect ? 'is-cmd-drop-ready' : ''}`}
         data-drop-zone="battlefield"
       >
+        {/* Inside the board, so the question on the mid-line can sit above it */}
+        <CombatArrows state={state} humanSeat={humanSeat} />
+
         {/* LEFT COLUMN: Shield Racks & Base Pedestals */}
         <aside className="gf-col-left">
           {/* Opponent Shields & Base */}
@@ -898,7 +916,7 @@ export function BattleArena({
             data-board-zone={`shields-${oppSeat}`}
             data-attack-zone="enemy-player"
             data-geo="opp-shields"
-            className={`gf-shield-zone gf-opp-shield-zone ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
+            className={`gf-shield-zone gf-opp-shield-zone ${strikesWall === oppSeat ? 'is-struck' : ''} ${canAttackOppPlayer ? 'is-attack-target' : ''}`}
             onClick={() => {
               if (selectedAttackerUid && canAttackOppPlayer) {
                 dispatchSafe({ type: 'DECLARE_ATTACK', attackerUid: selectedAttackerUid, target: { kind: 'player' } });
@@ -943,7 +961,7 @@ export function BattleArena({
           <div
             data-board-zone={`shields-${humanSeat}`}
             data-geo="my-shields"
-            className={`gf-shield-zone gf-my-shield-zone ${dragCanDeployBase ? 'is-drop-ready' : ''}`}
+            className={`gf-shield-zone gf-my-shield-zone ${strikesWall === humanSeat ? 'is-struck' : ''} ${dragCanDeployBase ? 'is-drop-ready' : ''}`}
             data-drop-zone="base"
           >
             <div className="gf-base-slot" data-board-zone={`base-${humanSeat}`}>
@@ -1008,7 +1026,8 @@ export function BattleArena({
               const boardPickOpt = isBoardTargetMode ? boardPickOptionByUnitUid.get(u.uid) : undefined;
               const isBoardPickable = Boolean(boardPickOpt);
               const isBoardPicked = Boolean(boardPickOpt && selectedChoiceIds.includes(boardPickOpt.id));
-              const isBoardDimmed = (isBoardTargetMode || isBoardBlockMode) && !isBoardPickable;
+              const isFighting = state.battle?.attackerUid === u.uid || (state.battle?.target.kind === 'unit' && state.battle.target.unitUid === u.uid);
+              const isBoardDimmed = !isFighting && ((isBoardTargetMode || isBoardBlockMode) && !isBoardPickable);
               const isBattling =
                 state.battle &&
                 (state.battle.attackerUid === u.uid ||
@@ -1221,7 +1240,8 @@ export function BattleArena({
               const isBoardPicked =
                 Boolean(boardPickOpt && selectedChoiceIds.includes(boardPickOpt.id)) ||
                 (isBoardBlockMode && selectedChoiceIds[0] === u.uid);
-              const isBoardDimmed = (isBoardTargetMode || isBoardBlockMode) && !isBoardPickable;
+              const isFighting = state.battle?.attackerUid === u.uid || (state.battle?.target.kind === 'unit' && state.battle.target.unitUid === u.uid);
+              const isBoardDimmed = !isFighting && ((isBoardTargetMode || isBoardBlockMode) && !isBoardPickable);
               const isDropOnUnit =
                 dragPilotTargets.has(u.uid) ||
                 dragUnicornAltTargets.has(u.uid) ||
@@ -1561,10 +1581,9 @@ export function BattleArena({
         log={state.log}
         speed={speed}
         humanSeat={humanSeat}
-        hasHumanPending={Boolean(isHumanTurn && (state.pending || state.phase === 'battle_block' || state.phase === 'mulligan'))}
-        aiPending={Boolean(state.pending && state.pending.seat !== humanSeat)}
+        notices={stage.beat?.kind === 'play' ? stage.beat.notices : NO_NOTICES}
+        onNoticesDone={stage.advance}
         onBoardShake={triggerBoardShake}
-        onSpotlightBusyChange={onSpotlightBusyChange}
       />
 
       {/* SLIDING LOG DRAWER (Rule 30 + interactive underlined card & target refs!) */}

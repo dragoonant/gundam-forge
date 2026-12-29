@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CARDS } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
 import type { LogEvent, Seat } from '../engine/types.ts';
+import { cardName, type FxZone, type NoticeTarget, type PlayNotice } from './battleBeats.ts';
 import { useCardZoom } from './CardZoom.tsx';
 import { COLOR_PALETTE, ColorIcon } from './ColorIcon.tsx';
 import { getCardArtUrl } from './artManifest.ts';
@@ -14,10 +15,8 @@ interface Point {
 type AttackStyle = 'beam' | 'twin-beam' | 'melee';
 type ExplosionVariant = 'supernova' | 'bisect' | 'chain' | 'emp';
 
-interface SpotlightTarget {
+interface SpotlightTarget extends NoticeTarget {
   point: Point;
-  label: string;
-  cardId?: string;
 }
 
 interface SpotlightItem {
@@ -28,6 +27,7 @@ interface SpotlightItem {
   outcome: string;
   accent: string;
   targets: SpotlightTarget[];
+  recap?: PlayNotice['recap'];
   durationMs: number;
   remainingMs: number;
   /** Wall-clock hard limit, stamped when the card reaches the front of the queue. Nothing can hold the board past it. */
@@ -111,11 +111,6 @@ type FxItem =
       expiresAt: number;
     };
 
-function cardName(id?: string): string {
-  if (!id) return '';
-  return CARDS[id]?.name ?? TOKENS[id]?.name ?? id;
-}
-
 /**
  * Reading-time scaled spotlight duration (Hearthstone / LoR / MTG Arena pacing):
  * Scales with rules + outcome word count so complex cards stay readable without rushing.
@@ -150,8 +145,6 @@ function classifyAttackStyle(cardId?: string): AttackStyle {
   if (def && def.level >= 5) return 'twin-beam';
   return 'beam';
 }
-
-type FxZone = 'unit' | 'base' | 'shield' | 'player' | 'hand' | 'trash' | 'resources';
 
 /** Screen position of a card in play by id, used to draw a line from the acting card to what it affected. */
 function getCardInPlayCenter(cardId: string): Point | null {
@@ -204,7 +197,27 @@ function getZoneCenter(
   return { x: vw * (0.16 + col * 0.68), y: isBottom ? vh * 0.64 : vh * 0.28 };
 }
 
+/** The moment an attack lands: battle damage to a Unit, or a Base or Shield hit that no card effect caused. */
+function isBattleHit(e: LogEvent): boolean {
+  if (e.type === 'DAMAGE_UNIT') return (e.detail ?? '').includes('battle') || e.amount === 0;
+  return (e.type === 'DAMAGE_BASE' || e.type === 'SHIELD_BREAK') && !(e.via && CARDS[e.via]);
+}
+
 const EXPLOSION_VARIANTS: ExplosionVariant[] = ['supernova', 'bisect', 'chain', 'emp'];
+
+/** The notice keeps its share of the screen on large monitors. */
+const noticeScale = (vw: number, vh: number) => Math.min(1.9, Math.max(1, Math.min(vw / 1600, vh / 900)));
+
+/** Horizontal center for the notice card that leaves every target visible, preferring the middle of the screen. */
+function clearOfTargets(targets: SpotlightTarget[], vw: number, vh: number): number {
+  const half = 165 * noticeScale(vw, vh);
+  const unit = document.querySelector('[data-board-slot]')?.getBoundingClientRect().width ?? 120;
+  const room = half + unit / 2 + 12;
+  const near = targets.filter(t => Math.abs(t.point.y - vh * 0.46) < vh * 0.42);
+  const hidden = (x: number) => near.filter(t => Math.abs(t.point.x - x) < room).length;
+  const spots = [0.5, 0.36, 0.64, 0.24, 0.76].map(f => vw * f).filter(x => x > half + 12 && x < vw - half - 12);
+  return spots.reduce((best, x) => (hidden(x) < hidden(best) ? x : best), spots[0] ?? vw / 2);
+}
 
 // Where the mouse last really was, tracked from page load so it is known before the board even opens.
 // A spotlight that appears underneath a resting mouse fires `pointerenter` without any movement, and
@@ -224,18 +237,17 @@ export function BattleFxLayer({
   log,
   speed,
   humanSeat,
-  hasHumanPending = false,
-  aiPending = false,
+  notices,
+  onNoticesDone,
   onBoardShake,
-  onSpotlightBusyChange,
 }: {
   log: LogEvent[];
   speed: 'full' | 'quick' | 'instant';
   humanSeat: Seat;
-  hasHumanPending?: boolean;
-  aiPending?: boolean;
+  /** Card notices of the beat on screen. A new array means a new set to show. */
+  notices: PlayNotice[];
+  onNoticesDone?: () => void;
   onBoardShake?: () => void;
-  onSpotlightBusyChange?: (busy: boolean) => void;
 }) {
   const { showZoom, clearZoom } = useCardZoom();
   const [items, setItems] = useState<FxItem[]>([]);
@@ -243,9 +255,12 @@ export function BattleFxLayer({
   const [recapPills, setRecapPills] = useState<RecapPill[]>([]);
   const [hoverPaused, setHoverPaused] = useState(false);
 
-  const lastSeqRef = useRef(0);
+  // Whatever was already in the log when the board opened (a continued match) is history, not news
+  const lastSeqRef = useRef(log[log.length - 1]?.seq ?? 0);
   const nextIdRef = useRef(1);
-  const recentCmdRef = useRef<{ cardId: string; seat: Seat; at: number } | null>(null);
+  /** The attack under way: its beam is fired when it lands, not when it is announced. */
+  const attackRef = useRef<{ from: Point; to: Point; style: AttackStyle; accent: string; label: string } | null>(null);
+  const recapsAfterRef = useRef<Array<Omit<RecapPill, 'id' | 'expiresAt'>>>([]);
   const hoverPausedRef = useRef(false);
 
   const spotlight = spotlightQueue[0] ?? null;
@@ -283,25 +298,46 @@ export function BattleFxLayer({
     setHoverPaused(false);
   }, [spotlightId]);
 
-  // Keep parent AI turn driver synced with whether any spotlight beat is currently active
+  // Queue the notices of this beat. Runs while the old board is still up, so arrows land on the real targets.
+  const announcing = useRef(false);
   useEffect(() => {
-    onSpotlightBusyChange?.(spotlightQueue.length > 0);
-  }, [spotlightQueue.length, onSpotlightBusyChange]);
-
-  useEffect(() => {
-    return () => {
-      onSpotlightBusyChange?.(false);
-    };
-  }, [onSpotlightBusyChange]);
-
-  // Never cover an active human decision modal (Mulligan, Block Step, Target Picker)
-  useEffect(() => {
-    if (hasHumanPending) {
-      hoverPausedRef.current = false;
-      setHoverPaused(false);
-      setSpotlightQueue([]);
+    if (notices.length === 0) return;
+    if (speed === 'instant') {
+      onNoticesDone?.();
+      return;
     }
-  }, [hasHumanPending]);
+    setSpotlightQueue(
+      notices.map(n => {
+        const ms = computeSpotlightMs(speed, n.cardId, n.outcome, n.complex);
+        return {
+          ...n,
+          id: nextIdRef.current++,
+          targets: n.targets.map(t => ({ ...t, point: getZoneCenter(t.seat, t.zone, t.slotIndex, humanSeat) })),
+          durationMs: ms,
+          remainingMs: ms,
+        };
+      })
+    );
+    recapsAfterRef.current = notices.flatMap(n => (n.recap ? [{ ...n.recap, accent: n.accent, cardId: n.cardId }] : []));
+    // Only a new set of notices may restart the queue
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notices]);
+
+  useEffect(() => {
+    if (speed === 'instant') setSpotlightQueue([]);
+  }, [speed]);
+
+  // All read or skipped: leave a short memory of them and let the board catch up
+  useEffect(() => {
+    if (spotlightQueue.length > 0) announcing.current = true;
+    if (spotlightQueue.length > 0 || !announcing.current) return;
+    announcing.current = false;
+    const until = Date.now() + (speed === 'quick' ? 3600 : 6000);
+    const after = recapsAfterRef.current.map(p => ({ ...p, id: nextIdRef.current++, expiresAt: until }));
+    recapsAfterRef.current = [];
+    if (after.length > 0) setRecapPills(prev => [...prev, ...after].slice(-2));
+    onNoticesDone?.();
+  }, [spotlightQueue.length, speed, onNoticesDone]);
 
   // Keyboard skip (Space / Enter / Escape) advances current spotlight beat immediately
   useEffect(() => {
@@ -356,20 +392,19 @@ export function BattleFxLayer({
   }, [hasAnything]);
 
   useEffect(() => {
-    if (log.length === 0) {
-      lastSeqRef.current = 0;
+    const newest = log[log.length - 1]?.seq ?? 0;
+    if (newest < lastSeqRef.current) {
+      // A new match started on the same board
+      lastSeqRef.current = newest;
+      attackRef.current = null;
       setItems([]);
-      setSpotlightQueue([]);
       setRecapPills([]);
       return;
     }
     const fresh = log.filter(ev => ev.seq > lastSeqRef.current);
     if (fresh.length === 0) return;
     lastSeqRef.current = fresh[fresh.length - 1].seq;
-    if (speed === 'instant') {
-      setSpotlightQueue([]);
-      return;
-    }
+    if (speed === 'instant') return;
 
     const now = Date.now();
     const scale = speed === 'quick' ? 0.62 : 1.0;
@@ -377,9 +412,10 @@ export function BattleFxLayer({
     const recapMs = speed === 'quick' ? 3600 : 6000;
 
     const spawned: FxItem[] = [];
-    const queuedSpots: SpotlightItem[] = [];
     const newRecaps: RecapPill[] = [];
     let shouldShake = false;
+    /** Numbers appear just after the beam that caused them. */
+    let impactDelay = 0;
 
     // Smart per-slot vertical staggering so simultaneous floating texts (e.g. -1 and +3 AP) stack cleanly
     const slotPopCount = new Map<string, number>();
@@ -397,7 +433,7 @@ export function BattleFxLayer({
       const key = `${seat}-${zone ?? 'unit'}-${slotIndex ?? 'x'}`;
       const stackIdx = slotPopCount.get(key) ?? 0;
       slotPopCount.set(key, stackIdx + 1);
-      const delayMs = stackIdx * 130;
+      const delayMs = impactDelay + stackIdx * 130;
       // Keep the whole text on screen near the edges, and stack downwards when there is no room above
       const halfWidth = Math.max(Math.min(88, (sourceLabel ?? cardName(sourceCardId)).length * 4), text.length * (variant === 'damage' ? 11 : 9) * (window.innerWidth <= 640 || window.innerHeight <= 460 ? 0.62 : 1)) + 8;
       const x = Math.min(window.innerWidth - halfWidth, Math.max(halfWidth, basePt.x));
@@ -430,17 +466,6 @@ export function BattleFxLayer({
       });
     };
 
-    const pushSpotlight = (spec: Omit<SpotlightItem, 'id' | 'durationMs' | 'remainingMs'>, isComplex: boolean) => {
-      const dur = computeSpotlightMs(speed, spec.cardId, spec.outcome, isComplex);
-      if (dur <= 0) return;
-      queuedSpots.push({
-        ...spec,
-        id: nextIdRef.current++,
-        durationMs: dur,
-        remainingMs: dur,
-      });
-    };
-
     const pushRecap = (kicker: string, text: string, accent: string, cardId?: string) => {
       newRecaps.push({
         id: nextIdRef.current++,
@@ -452,52 +477,6 @@ export function BattleFxLayer({
       });
     };
 
-    // Collect all targeted effect resolutions in this batch keyed by their source cardId
-    const isEffectDamageEvent = (e: LogEvent): boolean =>
-      (e.type === 'DAMAGE_UNIT' && (e.amount ?? 0) > 0 && !(e.detail ?? '').includes('battle')) ||
-      (e.type === 'SHIELD_BREAK' && Boolean(e.via && CARDS[e.via]));
-
-    const resBySource = new Map<string, LogEvent[]>();
-    for (const ev of fresh) {
-      const src = ev.sourceCardId ?? (ev.via && CARDS[ev.via] ? ev.via : undefined);
-      if (
-        src &&
-        CARDS[src] &&
-        (ev.type === 'BUFF_STAT' ||
-          ev.type === 'DAMAGE_UNIT' ||
-          ev.type === 'REST_UNIT' ||
-          ev.type === 'UNIT_BOUNCE' ||
-          ev.type === 'UNIT_DESTROY' ||
-          ev.type === 'UNIT_RECOVER' ||
-          ev.type === 'SHIELD_BREAK')
-      ) {
-        const list = resBySource.get(src) ?? [];
-        list.push(ev);
-        resBySource.set(src, list);
-      }
-    }
-
-    const buildTargetsFromEvents = (evs: LogEvent[]): SpotlightTarget[] => {
-      const targets: SpotlightTarget[] = [];
-      const seenKeys = new Set<string>();
-      for (const e of evs) {
-        const tSeat: Seat = e.targetSeat ?? e.seat;
-        const zone = e.targetZone ?? 'unit';
-        const slot = e.targetSlotIndex ?? e.slotIndex;
-        const key = `${tSeat}-${zone}-${slot ?? 'x'}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        targets.push({
-          point: getZoneCenter(tSeat, zone, slot, humanSeat),
-          label: cardName(e.targetCardId ?? e.cardId) || (zone === 'base' ? 'Base' : 'Shields'),
-          cardId: e.targetCardId ?? e.cardId,
-        });
-      }
-      return targets;
-    };
-
-    const handledSourceIds = new Set<string>();
-
     // The acting card, when it is a different card from the one the event is about
     const sourceOf = (e: LogEvent): string | undefined => {
       const src = e.sourceCardId ?? (e.via && CARDS[e.via] ? e.via : undefined);
@@ -505,8 +484,12 @@ export function BattleFxLayer({
     };
 
     for (const ev of fresh.slice(-40)) {
-      const actorLabel = ev.seat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY';
-      const isEnemyActor = ev.seat !== humanSeat;
+      const attack = attackRef.current;
+      if (attack && isBattleHit(ev)) {
+        attackRef.current = null;
+        impactDelay = 160;
+        spawned.push({ id: nextIdRef.current++, kind: 'attack', ...attack, expiresAt: now + Math.round(1050 * scale) });
+      }
 
       if (ev.type === 'UNIT_DEPLOY' || ev.type === 'TOKEN_DEPLOY') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
@@ -518,40 +501,6 @@ export function BattleFxLayer({
           label: 'DEPLOY',
           expiresAt: now + Math.round(920 * scale),
         });
-        // Only show a center spotlight for ENEMY deploys; your own deploy already animates right where you dropped it
-        // (if it immediately deals effect damage in the same batch, merge those targets onto the spotlight!)
-        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
-          const dmgEvs = (resBySource.get(ev.cardId) ?? []).filter(isEffectDamageEvent);
-          const slotLabel = `E${(ev.slotIndex ?? 0) + 1}`;
-          if (dmgEvs.length > 0) {
-            handledSourceIds.add(ev.cardId);
-            const outcome = dmgEvs.map(r => r.detail ?? r.message).join(' • ');
-            pushSpotlight(
-              {
-                cardId: ev.cardId,
-                actorLabel,
-                actionKind: 'DEPLOY & DAMAGE EFFECT',
-                outcome,
-                accent: '#fb7185',
-                targets: buildTargetsFromEvents(dmgEvs),
-              },
-              true
-            );
-            pushRecap('DAMAGE EFFECT', `${cardName(ev.cardId)} → ${outcome}`, '#fb7185', ev.cardId);
-          } else {
-            pushSpotlight(
-              {
-                cardId: ev.cardId,
-                actorLabel,
-                actionKind: 'UNIT DEPLOYED',
-                outcome: ev.message,
-                accent: '#fb7185',
-                targets: [{ point: at, label: `Slot ${slotLabel}`, cardId: ev.cardId }],
-              },
-              Boolean(CARDS[ev.cardId]?.summary)
-            );
-          }
-        }
       } else if (ev.type === 'BASE_DEPLOY') {
         const at = getZoneCenter(ev.seat, 'base', undefined, humanSeat);
         spawned.push({
@@ -562,20 +511,6 @@ export function BattleFxLayer({
           label: 'BASE ONLINE',
           expiresAt: now + Math.round(960 * scale),
         });
-        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel,
-              actionKind: 'BASE DEPLOYED',
-              outcome: ev.message,
-              accent: '#38bdf8',
-              targets: [{ point: at, label: 'Enemy Base', cardId: ev.cardId }],
-            },
-            true
-          );
-          pushRecap('BASE DEPLOYED', `${cardName(ev.cardId)} deployed`, '#38bdf8', ev.cardId);
-        }
       } else if (ev.type === 'PILOT_PAIR' || ev.type === 'LINK_ACTIVATE') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex ?? ev.targetSlotIndex, humanSeat);
         const isLink = ev.type === 'LINK_ACTIVATE';
@@ -588,88 +523,18 @@ export function BattleFxLayer({
           label: isLink ? 'LINK SYNC!' : 'PILOT PAIRED',
           expiresAt: now + Math.round(1100 * scale),
         });
-        if (isEnemyActor && !hasHumanPending && !aiPending && ev.cardId) {
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel,
-              actionKind: isLink ? 'LINK UNIT ACTIVATED!' : 'PILOT PAIRED',
-              outcome: ev.detail ?? ev.message,
-              accent: '#facc15',
-              targets: [{ point: at, label: cardName(ev.targetCardId) || 'Unit', cardId: ev.targetCardId }],
-            },
-            true
-          );
-          pushRecap(
-            isLink ? 'LINK ACTIVATED' : 'PILOT PAIRED',
-            `${cardName(ev.cardId)} → ${cardName(ev.targetCardId)}`,
-            '#facc15',
-            ev.cardId
-          );
-        }
-      } else if (ev.type === 'COMMAND_PLAY') {
-        if (ev.cardId) {
-          recentCmdRef.current = { cardId: ev.cardId, seat: ev.seat, at: now };
-        }
-        if (!hasHumanPending && !aiPending && ev.cardId) {
-          const resolved = resBySource.get(ev.cardId) ?? [];
-          handledSourceIds.add(ev.cardId);
-          const targets = buildTargetsFromEvents(resolved);
-          const outcome =
-            resolved.length > 0
-              ? resolved.map(r => r.detail ?? r.message).join(' • ')
-              : ev.detail ?? CARDS[ev.cardId]?.summary ?? 'Command resolved.';
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel,
-              actionKind: 'COMMAND ACTIVATED',
-              outcome,
-              accent: '#c084fc',
-              targets,
-            },
-            true
-          );
-          pushRecap('COMMAND', `${cardName(ev.cardId)}: ${outcome}`, '#c084fc', ev.cardId);
-        }
-      } else if (ev.type === 'BURST_TRIGGER') {
-        if (!hasHumanPending && !aiPending && ev.cardId) {
-          const resolved = resBySource.get(ev.cardId) ?? [];
-          handledSourceIds.add(ev.cardId);
-          const outcome =
-            resolved.length > 0
-              ? resolved.map(r => r.detail ?? r.message).join(' • ')
-              : CARDS[ev.cardId]?.summary ?? ev.message;
-          pushSpotlight(
-            {
-              cardId: ev.cardId,
-              actorLabel: ev.seat === humanSeat ? 'YOUR SHIELD BURST' : 'ENEMY SHIELD BURST',
-              actionKind: 'SHIELD BURST!',
-              outcome,
-              accent: '#38bdf8',
-              targets: buildTargetsFromEvents(resolved),
-            },
-            true
-          );
-          pushRecap('SHIELD BURST', `${cardName(ev.cardId)} activated!`, '#38bdf8', ev.cardId);
-        }
       } else if (ev.type === 'ATTACK_DECLARE') {
-        const from = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
         const defSeat: Seat = ev.targetSeat ?? (ev.seat === 0 ? 1 : 0);
-        const to = getZoneCenter(defSeat, ev.targetZone ?? 'shield', ev.targetSlotIndex, humanSeat);
-        const style = classifyAttackStyle(ev.cardId);
-        spawned.push({
-          id: nextIdRef.current++,
-          kind: 'attack',
-          style,
-          from,
-          to,
+        attackRef.current = {
+          from: getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat),
+          to: getZoneCenter(defSeat, ev.targetZone ?? 'shield', ev.targetSlotIndex, humanSeat),
+          style: classifyAttackStyle(ev.cardId),
           accent: ev.seat === humanSeat ? '#38bdf8' : '#fb7185',
           label: `${cardName(ev.cardId)} → ${ev.targetCardId ? cardName(ev.targetCardId) : 'SHIELDS'}`,
-          expiresAt: now + Math.round(1050 * scale),
-        });
+        };
       } else if (ev.type === 'BLOCK_DECLARE') {
         const at = getZoneCenter(ev.seat, 'unit', ev.slotIndex, humanSeat);
+        if (attackRef.current) attackRef.current.to = at;
         spawned.push({
           id: nextIdRef.current++,
           kind: 'blocker-wall',
@@ -759,21 +624,6 @@ export function BattleFxLayer({
         const zone: FxZone = ev.targetZone === 'base' ? 'base' : 'unit';
         pushFloatingPop(ev.seat, zone, ev.slotIndex, 'ACTIVATED', '#facc15', 'status', undefined, cardName(ev.cardId));
         if (ev.cardId) {
-          if (isEnemyActor && !hasHumanPending && !aiPending) {
-            pushSpotlight(
-              {
-                cardId: ev.cardId,
-                actorLabel,
-                actionKind: 'ABILITY ACTIVATED',
-                outcome: ev.detail ?? ev.message,
-                accent: '#facc15',
-                targets: [
-                  { point: getZoneCenter(ev.seat, zone, ev.slotIndex, humanSeat), label: cardName(ev.cardId), cardId: ev.cardId },
-                ],
-              },
-              true
-            );
-          }
           pushRecap('ABILITY', `${cardName(ev.cardId)}: ${ev.detail ?? ev.message}`, '#facc15', ev.cardId);
         }
       } else if (ev.type === 'ACTIVE_UNIT') {
@@ -839,45 +689,6 @@ export function BattleFxLayer({
       }
     }
 
-    // Promote COMMAND card resolutions AND any card effect that deals damage (Unit/Pilot/Base/Command pings & wipes);
-    // Non-damage Unit/Pilot/Base heals, buffs, and rests stay cleanly as floating on-card text!
-    if (!hasHumanPending && !aiPending && resBySource.size > 0) {
-      for (const [srcId, evs] of resBySource.entries()) {
-        if (handledSourceIds.has(srcId)) continue;
-        const srcDef = CARDS[srcId];
-        if (!srcDef) continue;
-        const isCmd = srcDef.type === 'COMMAND';
-        const dmgEvs = evs.filter(isEffectDamageEvent);
-        if (!isCmd && dmgEvs.length === 0) continue;
-
-        const relevantEvs = isCmd ? evs : dmgEvs;
-        const srcSeat: Seat =
-          recentCmdRef.current?.cardId === srcId
-            ? recentCmdRef.current.seat
-            : relevantEvs[0].type === 'BUFF_STAT' && (relevantEvs[0].amount ?? 1) > 0
-              ? relevantEvs[0].seat
-              : relevantEvs[0].seat === 0
-                ? 1
-                : 0;
-        const targets = buildTargetsFromEvents(relevantEvs);
-        const outcome = relevantEvs.map(e => e.detail ?? e.message).join(' • ');
-        const accent = isCmd ? '#c084fc' : '#f97316';
-        const kindLabel = isCmd ? 'COMMAND RESOLVED' : 'DAMAGE EFFECT';
-        pushSpotlight(
-          {
-            cardId: srcId,
-            actorLabel: srcSeat === humanSeat ? 'YOUR PLAY' : 'ENEMY PLAY',
-            actionKind: kindLabel,
-            outcome,
-            accent,
-            targets,
-          },
-          true
-        );
-        pushRecap(kindLabel, `${srcDef.name} → ${outcome}`, accent, srcId);
-      }
-    }
-
     if (shouldShake) onBoardShake?.();
     if (spawned.length > 0) {
       setItems(prev => [...prev.slice(-14), ...spawned]);
@@ -885,11 +696,7 @@ export function BattleFxLayer({
     if (newRecaps.length > 0) {
       setRecapPills(prev => [...prev.slice(-1), ...newRecaps].slice(-2));
     }
-    if (queuedSpots.length > 0) {
-      // First in, first out: later plays wait their turn instead of pushing earlier ones out unseen
-      setSpotlightQueue(prev => [...prev, ...queuedSpots]);
-    }
-  }, [log, speed, humanSeat, hasHumanPending, aiPending, onBoardShake]);
+  }, [log, speed, humanSeat, onBoardShake]);
 
   if (items.length === 0 && !spotlight && recapPills.length === 0) return null;
 
@@ -907,6 +714,8 @@ export function BattleFxLayer({
   const spotToken = spotlight && !spotCard ? TOKENS[spotlight.cardId] : null;
   const spotArt = spotlight ? getCardArtUrl(spotlight.cardId) : null;
   const spotPal = COLOR_PALETTE[spotCard?.color ?? 'White'];
+  // Slide the card aside when it would sit on top of the very thing it is pointing at
+  const spotX = spotlight && !compact ? clearOfTargets(spotlight.targets, vw, vh) : centerX;
   const progressRatio = spotlight ? Math.max(0, Math.min(1, spotlight.remainingMs / Math.max(1, spotlight.durationMs))) : 0;
 
   return (
@@ -1201,14 +1010,14 @@ export function BattleFxLayer({
                 </marker>
               </defs>
               {spotlight.targets.map((t, idx) => {
-                const dx = t.point.x - centerX;
+                const dx = t.point.x - spotX;
                 const dy = t.point.y - centerY;
                 const dist = Math.max(1, Math.hypot(dx, dy));
                 const ux = dx / dist;
                 const uy = dy / dist;
                 const startOffset = Math.min(82, dist * 0.28);
                 const endOffset = Math.min(28, dist * 0.18);
-                const sx = centerX + ux * startOffset;
+                const sx = spotX + ux * startOffset;
                 const sy = centerY + uy * startOffset;
                 const ex = t.point.x - ux * endOffset;
                 const ey = t.point.y - uy * endOffset;
@@ -1272,7 +1081,7 @@ export function BattleFxLayer({
                 ['--spot-accent' as string]: spotlight.accent,
               }}
             >
-              TARGET: {t.label}
+              {t.cardId || t.effect ? `TARGET: ${t.label}` : t.label}
             </div>
           ))}
 
@@ -1282,6 +1091,8 @@ export function BattleFxLayer({
             style={{
               ['--spot-accent' as string]: spotlight.accent,
               ['--card-accent' as string]: spotPal.main,
+              left: spotX,
+              ['--spot-scale' as string]: noticeScale(vw, vh),
             }}
             onPointerEnter={pauseIfMouseMoved}
             onPointerMove={pauseIfMouseMoved}
@@ -1325,11 +1136,37 @@ export function BattleFxLayer({
 
             <div className="gf-spotlight-title">{spotCard?.name ?? spotToken?.name ?? spotlight.cardId}</div>
 
+            {spotlight.targets.some(t => t.cardId || t.effect) && (
+              <div className="gf-spotlight-targets" data-testid="spotlight-targets">
+                <span className="gf-spotlight-targets-arrow" aria-hidden="true" />
+                <div className="gf-spotlight-targets-list">
+                  {spotlight.targets.slice(0, 3).map((t, idx) => {
+                    const art = t.cardId ? getCardArtUrl(t.cardId) : null;
+                    return (
+                      <div key={idx} className={`gf-spotlight-target ${t.seat === humanSeat ? 'is-mine' : 'is-foe'}`}>
+                        {art && <img src={art} alt="" draggable={false} />}
+                        <div>
+                          <span className="gf-spotlight-target-kicker">{t.seat === humanSeat ? 'YOUR SIDE' : 'ENEMY SIDE'}</span>
+                          <strong>{t.label}</strong>
+                          {t.effect && <span className="gf-spotlight-target-effect">{t.effect}</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {spotlight.targets.length > 3 && (
+                    <span className="gf-spotlight-target-more">and {spotlight.targets.length - 3} more</span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {spotCard?.summary && <div className="gf-spotlight-rules">{spotCard.summary}</div>}
 
-            <div className="gf-spotlight-outcome">
-              <strong>RESULT:</strong> {spotlight.outcome}
-            </div>
+            {!spotlight.targets.some(t => t.effect) && (
+              <div className="gf-spotlight-outcome">
+                <strong>RESULT:</strong> {spotlight.outcome}
+              </div>
+            )}
 
             <div className={`gf-spotlight-skip-bar ${hoverPaused ? 'is-paused' : ''}`}>
               <div

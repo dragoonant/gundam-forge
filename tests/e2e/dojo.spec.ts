@@ -18,7 +18,7 @@ const FIELD = '[data-board-zone="midline"]';
 
 /** Close any announcement that is covering the board, the way an impatient player would. */
 async function skipCallouts(page: Page) {
-  for (let i = 0; i < 12 && (await page.locator('.gf-spotlight-backdrop').count()) > 0; i++) {
+  for (let i = 0; i < 12 && (await page.locator('.gf-spotlight-backdrop, .gf-beat-skip').count()) > 0; i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(60);
   }

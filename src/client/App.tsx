@@ -18,6 +18,7 @@ import {
   type Seat,
 } from '../engine/index.ts';
 import { BattleArena } from './BattleArena.tsx';
+import { useBattleStage } from './battleBeats.ts';
 import { CardZoomProvider } from './CardZoom.tsx';
 import { CupBracket } from './CupBracket.tsx';
 import { DeckBuilder } from './DeckBuilder.tsx';
@@ -74,7 +75,6 @@ export function App() {
   const [battleMode, setBattleMode] = useState<'duel' | 'cup'>('duel');
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal');
   const [aiThinking, setAiThinking] = useState(false);
-  const [spotlightBusy, setSpotlightBusy] = useState(false);
   const [autoBothSeats, setAutoBothSeats] = useState(false);
   const [fastAuto, setFastAuto] = useState(false);
 
@@ -157,25 +157,30 @@ export function App() {
     }
   }, []);
 
-  // Music & log-driven SFX sync
+  // The board plays each update out in order (attack, block, card notice, impact); sound follows what is on screen
+  const stage = useBattleStage(gameState, fastAuto ? 'instant' : prefs.speed, 0);
+  const onStage = stage.shown;
+  // The coach moves on once the board has shown what just happened, not while it is still playing out
+  const [coachStep, setCoachStep] = useState(0);
+  if (lessonRun && !stage.behind && coachStep !== lessonRun.step) setCoachStep(lessonRun.step);
   useEffect(() => {
-    if (screen !== 'battle' || !gameState) {
+    if (screen !== 'battle' || !onStage) {
       void soundDirector.playMusic('title');
       return;
     }
-    if (gameState.winner !== null) {
-      void soundDirector.playMusic(gameState.winner === 0 ? 'victory' : 'defeat');
+    if (onStage.winner !== null) {
+      void soundDirector.playMusic(onStage.winner === 0 ? 'victory' : 'defeat');
     } else {
-      const minShields = Math.min(gameState.players[0].shields.length, gameState.players[1].shields.length);
+      const minShields = Math.min(onStage.players[0].shields.length, onStage.players[1].shields.length);
       void soundDirector.playMusic(minShields <= 2 ? 'tense' : 'battle');
     }
 
-    const fresh = gameState.log.filter(ev => ev.seq > lastAudioSeqRef.current);
+    const fresh = onStage.log.filter(ev => ev.seq > lastAudioSeqRef.current);
     if (fresh.length > 0) {
       lastAudioSeqRef.current = fresh[fresh.length - 1].seq;
       if (!fastAuto) soundDirector.playLogEvents(fresh);
     }
-  }, [screen, gameState, fastAuto]);
+  }, [screen, onStage, fastAuto]);
 
   // Persist autosave after every accepted action (Rule 22)
   const commitNewState = useCallback(
@@ -258,13 +263,13 @@ export function App() {
     // Tutorial Dojo: the enemy follows the lesson's script, and waits once the lesson is finished
     if (coached && lesson) {
       setAiThinking(false);
-      if (spotlightBusy || lessonRun!.step >= lesson.steps.length) return;
+      if (stage.busy || lessonRun!.step >= lesson.steps.length) return;
       const timer = window.setTimeout(() => commitLessonState(apply(gameState, enemyMove(lesson, gameState))), 900);
       return () => window.clearTimeout(timer);
     }
 
     const aiCompletingTarget = Boolean(gameState.pending && (autoBothSeats || gameState.pending.seat === 1));
-    if (spotlightBusy && !fastAuto && !aiCompletingTarget) {
+    if (stage.busy && !fastAuto && !aiCompletingTarget) {
       setAiThinking(false);
       return;
     }
@@ -309,7 +314,7 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, spotlightBusy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
+  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, stage.busy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
 
   const startMatch = (
     cfg: MatchConfig,
@@ -318,7 +323,6 @@ export function App() {
   ) => {
     const st = createMatch(cfg);
     lastAudioSeqRef.current = 0;
-    setSpotlightBusy(false);
     setMatchConfig(cfg);
     setBattleMode(mode);
     setDifficulty(diff);
@@ -332,7 +336,6 @@ export function App() {
     const l = LESSONS.find(x => x.id === id);
     if (!l) return;
     lastAudioSeqRef.current = 0;
-    setSpotlightBusy(false);
     setMatchConfig(l.config);
     setGameState(l.build());
     setBattleMode('duel');
@@ -491,7 +494,7 @@ export function App() {
       {screen === 'battle' && gameState && matchConfig && (
         <BattleArena
           key={lessonRun ? `lesson-${lessonRun.attempt}` : 'match'}
-          state={gameState}
+          state={stage.shown ?? gameState}
           humanSeat={0}
           difficulty={difficulty}
           aiThinking={aiThinking}
@@ -499,7 +502,7 @@ export function App() {
           speed={fastAuto ? 'instant' : prefs.speed}
           storageError={storageError}
           mode={battleMode}
-          onSpotlightBusyChange={setSpotlightBusy}
+          stage={stage}
           onDispatch={handleDispatch}
           onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
           onCycleSpeed={() =>
@@ -514,9 +517,9 @@ export function App() {
             coached && lesson ? (
               <LessonCoach
                 lesson={lesson}
-                step={lessonRun!.step}
+                step={coachStep}
                 nudge={lessonRun!.nudge}
-                quiet={spotlightBusy}
+                quiet={stage.behind}
                 onExit={leaveLesson}
                 onReplay={() => startLesson(lesson.id)}
                 onNext={nextLessonId ? () => startLesson(nextLessonId) : leaveLesson}
