@@ -88,6 +88,8 @@ export function CardFace({
     showZoom({
       cardId,
       rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+      pointerX: e.clientX,
+      pointerY: e.clientY,
       pilotCardId,
       unitStats,
       pointerType: 'mouse',
@@ -138,6 +140,8 @@ export function CardFace({
         showZoom({
           cardId,
           rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+          pointerX: startX,
+          pointerY: startY,
           pilotCardId,
           unitStats,
           pointerType: 'touch',
