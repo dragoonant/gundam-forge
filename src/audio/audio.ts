@@ -435,6 +435,94 @@ class SoundDirector {
       }, d);
     }
   }
+
+  /**
+   * Layered audio climax for the end-of-match anime finisher:
+   * combines existing mecha SFX with synthesized sub-bass impact, victory shimmer, or cockpit power-down.
+   */
+  playFinaleStinger(kind: 'impact-win' | 'impact-loss' | 'deck-out'): void {
+    if (this.muted) return;
+    if (kind === 'impact-win') {
+      void this.playSfx('beam-impact');
+      window.setTimeout(() => void this.playSfx('unit-explode'), 140);
+      window.setTimeout(() => void this.playSfx('shield-break'), 290);
+    } else if (kind === 'impact-loss') {
+      void this.playSfx('unit-explode');
+      window.setTimeout(() => void this.playSfx('shield-break'), 160);
+    } else {
+      void this.playSfx('shield-break');
+      window.setTimeout(() => void this.playSfx('unit-explode'), 200);
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    if (kind === 'impact-win') {
+      // Sub-bass shockwave boom
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(105, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+      subGain.gain.setValueAtTime(0.45, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      sub.connect(subGain);
+      subGain.connect(this.sfxGain);
+      sub.start(now);
+      sub.stop(now + 0.68);
+
+      // Rising Gundam heroic synth triad shimmer
+      const freqs = [523.25, 659.25, 783.99, 1046.5];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t0 = now + 0.22 + idx * 0.06;
+        osc.frequency.setValueAtTime(f, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.11, t0 + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.95);
+        osc.connect(g);
+        g.connect(this.sfxGain!);
+        osc.start(t0);
+        osc.stop(t0 + 1.0);
+      });
+    } else {
+      // Cockpit alarm klaxon + pitch-down power-off sweep
+      if (kind === 'deck-out') {
+        [0, 0.22].forEach(offset => {
+          const beep = ctx.createOscillator();
+          const bg = ctx.createGain();
+          beep.type = 'square';
+          beep.frequency.setValueAtTime(880, now + offset);
+          bg.gain.setValueAtTime(0.1, now + offset);
+          bg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+          beep.connect(bg);
+          bg.connect(this.sfxGain!);
+          beep.start(now + offset);
+          beep.stop(now + offset + 0.15);
+        });
+      }
+
+      const down = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const downGain = ctx.createGain();
+      down.type = 'sawtooth';
+      down.frequency.setValueAtTime(280, now + 0.06);
+      down.frequency.exponentialRampToValueAtTime(36, now + 0.95);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, now + 0.06);
+      filter.frequency.exponentialRampToValueAtTime(110, now + 0.95);
+      downGain.gain.setValueAtTime(0.24, now + 0.06);
+      downGain.gain.exponentialRampToValueAtTime(0.001, now + 1.02);
+      down.connect(filter);
+      filter.connect(downGain);
+      downGain.connect(this.sfxGain);
+      down.start(now + 0.06);
+      down.stop(now + 1.05);
+    }
+  }
 }
 
 export const soundDirector = new SoundDirector();

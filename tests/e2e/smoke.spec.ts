@@ -678,4 +678,148 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(pops.filter({ hasText: /-\d BASE/ })).toBeVisible();
     await page.screenshot({ path: 'e2e-out/callouts.png' });
   });
+
+  test('Anime Finisher End-of-Match: lethal climax, Ace showcase Victory, View Final Board toggle, & shattered-visor Defeat', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    // 1. Seed a lethal Victory strike: Wing Gundam (ST02-001) + Heero Yuy (ST02-010, LINKED) vs undefended enemy with 0 shields
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 7, winner: null, winReason: null });
+      s.players[1].base = null;
+      s.players[1].shields = [];
+      s.players[1].units = [];
+      s.players[1].hand = [];
+      s.players[0].hand = [];
+      s.players[0].units = [
+        {
+          uid: 'fin-att', cardId: 'ST02-001', owner: 0, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: { uid: 'fin-pilot', cardId: 'ST02-010', owner: 0 },
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Deliver finishing blow
+    await page.locator('[data-board-slot="s0-2"]').click();
+    await page.locator('[data-attack-zone="enemy-player"]').click();
+
+    // Let attack beat finish or skip it so we enter the Lethal Blow Climax cleanly
+    const beatSkip = page.getByTestId('beat-skip');
+    const climax = page.getByTestId('match-end-climax');
+    await Promise.race([
+      beatSkip.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+      climax.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+    ]);
+    if (await beatSkip.isVisible()) {
+      await beatSkip.click();
+    }
+
+    // Verify Phase 1: Victory Climax plays before modal!
+    await expect(climax).toBeVisible({ timeout: 5_000 });
+    await expect(climax).toContainText('FINISHING BLOW!');
+    await expect(climax).toContainText('Wing Gundam');
+    await expect(page.getByTestId('match-end-modal')).toHaveCount(0);
+    await page.waitForTimeout(380);
+    await page.screenshot({ path: 'e2e-out/finale-victory-climax.png' });
+
+    // Click climax to advance immediately to Phase 2: Upgraded Victory Cockpit Modal
+    await climax.click();
+    const modal = page.getByTestId('match-end-modal');
+    await expect(modal).toBeVisible({ timeout: 3_000 });
+    await expect(modal).toContainText('VICTORY!');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('Wing Gundam');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('Heero Yuy');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('LINKED');
+    await expect(page.getByTestId('match-end-ace-video')).toBeVisible();
+    await expect(page.getByTestId('match-end-stats')).toContainText('TURNS');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'e2e-out/finale-victory-modal.png' });
+
+    // Verify Phase 3: View Final Board toggle hides modal cleanly & reopens it
+    await page.getByTestId('view-final-board-btn').click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId('match-end-inspect-bar')).toBeVisible();
+    await page.getByTestId('reopen-match-end-btn').click();
+    await expect(modal).toBeVisible();
+
+    // 2. Seed a lethal Defeat strike: enemy Sinanju (ST03-001) finishes undefended player
+    await page.getByRole('button', { name: 'Return to Title' }).click();
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 8, winner: null, winReason: null });
+      s.players[0].base = null;
+      s.players[0].shields = [];
+      s.players[0].units = [];
+      s.players[0].hand = [];
+      s.players[1].hand = [];
+      s.players[1].units = [
+        {
+          uid: 'enemy-fin', cardId: 'ST03-001', owner: 1, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: null,
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    // End turn -> AI immediately attacks with Sinanju for lethal
+    await page.getByTestId('end-turn-btn').click();
+
+    await Promise.race([
+      beatSkip.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {}),
+      climax.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {}),
+    ]);
+    if (await beatSkip.isVisible()) {
+      await beatSkip.click();
+    }
+
+    await expect(climax).toBeVisible({ timeout: 8_000 });
+    await expect(climax).toContainText('SIGNAL LOST');
+    await expect(page.locator('.gf-visor-crack-svg')).toBeVisible();
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: 'e2e-out/finale-defeat-climax.png' });
+
+    await climax.click();
+    await expect(modal).toBeVisible({ timeout: 3_000 });
+    await expect(modal).toContainText('DEFEAT');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('DEFEATED BY');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'e2e-out/finale-defeat-modal.png' });
+
+    expect(errors).toEqual([]);
+  });
 });

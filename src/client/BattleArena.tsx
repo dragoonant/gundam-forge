@@ -26,6 +26,7 @@ import { CoinFlipModal } from './CoinFlipModal.tsx';
 import { CombatArrows } from './CombatArrows.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
+import { MatchEndFinale, type FinalePhase } from './MatchEndFinale.tsx';
 import { getCardArtUrl, getPlaymatArtUrl } from './artManifest.ts';
 import { getAttackVideoUrl } from './attackVideos.ts';
 
@@ -126,6 +127,13 @@ export function BattleArena({
   const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
   const [attackPreview, setAttackPreview] = useState<{ attackerUid: string; defenderUid: string } | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
+  const [finaleVisual, setFinaleVisual] = useState<{ phase: FinalePhase; didWin: boolean } | null>(null);
+  const handleFinalePhaseChange = useCallback((phase: FinalePhase, didWin: boolean) => {
+    setFinaleVisual({ phase, didWin });
+  }, []);
+  useEffect(() => {
+    if (state.winner === null || coach) setFinaleVisual(null);
+  }, [state.winner, coach]);
   const suppressNextClickUntilRef = useRef<number>(0);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
@@ -816,9 +824,18 @@ export function BattleArena({
               ? 'END ACTION'
               : 'MATCH OVER';
 
+  const finaleArenaClass =
+    finaleVisual?.phase === 'climax'
+      ? finaleVisual.didWin
+        ? 'is-finale-climax is-finale-win'
+        : 'is-finale-climax is-finale-loss'
+      : finaleVisual && !finaleVisual.didWin && finaleVisual.phase === 'summary'
+        ? 'is-finale-loss-dim'
+        : '';
+
   return (
     <div
-      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''} ${cutIn ? 'is-cinema' : ''}`}
+      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''} ${cutIn ? 'is-cinema' : ''} ${finaleArenaClass}`}
       data-beat={stage.beat?.kind ?? 'none'}
       data-testid="battle-arena"
     >
@@ -1896,37 +1913,20 @@ export function BattleArena({
         );
       })()}
 
-      {/* VICTORY / DEFEAT OVERLAY */}
+      {/* ANIME FINISHER END-OF-MATCH SEQUENCE & COCKPIT FINALE */}
       {state.winner !== null && !coach && (
-        <div className="gf-modal-backdrop">
-          <div className="gf-modal-panel gf-victory-panel" data-testid="match-end-modal">
-            <div className="gf-victory-badge">{state.winner === humanSeat ? 'MISSION COMPLETE' : 'SIGNAL LOST'}</div>
-            <h2 className="gf-modal-title">{state.winner === humanSeat ? 'VICTORY!' : 'DEFEAT'}</h2>
-            <p className="gf-modal-sub">{state.winReason}</p>
-            <div className="gf-victory-stats">
-              <span>Turns: {state.turn}</span>
-              <span>Your Shields: {me.shields.length}</span>
-              <span>Enemy Shields: {opp.shields.length}</span>
-            </div>
-            <div className="gf-modal-actions">
-              {mode === 'cup' && onCupContinue ? (
-                <button className="gf-btn-primary" onClick={onCupContinue}>
-                  Continue Orbital Cup
-                </button>
-              ) : (
-                <button className="gf-btn-primary" onClick={onRematch}>
-                  Rematch
-                </button>
-              )}
-              <button className="gf-btn-secondary" onClick={onCopyReplay}>
-                Copy Replay Trace
-              </button>
-              <button className="gf-btn-secondary" onClick={onExitToMenu}>
-                Return to Title
-              </button>
-            </div>
-          </div>
-        </div>
+        <MatchEndFinale
+          key={`${state.seed}-${state.winner}-${state.turn}`}
+          state={state}
+          humanSeat={humanSeat}
+          speed={speed}
+          mode={mode}
+          onRematch={onRematch}
+          onCupContinue={onCupContinue}
+          onCopyReplay={onCopyReplay}
+          onExitToMenu={onExitToMenu}
+          onFinalePhaseChange={handleFinalePhaseChange}
+        />
       )}
     </div>
   );

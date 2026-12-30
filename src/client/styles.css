@@ -2584,26 +2584,644 @@ button {
   cursor: pointer;
 }
 
+/* ============================================================================
+   ANIME FINISHER END-OF-MATCH CLIMAX & GUNDAM COCKPIT FINALE
+   ============================================================================ */
+
+/* Arena-wide heavy shake, defeated-side dissolve & cockpit desaturation */
+.gf-arena.is-finale-climax {
+  animation: gf-finale-shake 0.52s cubic-bezier(0.22, 0.61, 0.36, 1) 0.14s 1;
+}
+
+.gf-arena.is-finale-win .gf-opp-row .gf-card,
+.gf-arena.is-finale-win .gf-opp-shield-zone .gf-card {
+  animation: gf-finale-dissolve 1.6s ease-in 0.38s forwards;
+}
+
+.gf-arena.is-finale-loss .gf-field,
+.gf-arena.is-finale-loss .gf-hand-tray,
+.gf-arena.is-finale-loss .gf-topbar {
+  animation: gf-finale-powerdown 1.8s ease-out 0.12s forwards;
+}
+
+.gf-arena.is-finale-loss-dim .gf-field,
+.gf-arena.is-finale-loss-dim .gf-hand-tray {
+  filter: saturate(0.28) brightness(0.68) contrast(1.1);
+  transition: filter 0.45s ease;
+}
+
+@keyframes gf-finale-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-11px, 7px, 0) rotate(-0.6deg); }
+  26% { transform: translate3d(10px, -8px, 0) rotate(0.6deg); }
+  42% { transform: translate3d(-8px, -5px, 0) rotate(-0.4deg); }
+  58% { transform: translate3d(7px, 6px, 0) rotate(0.35deg); }
+  74% { transform: translate3d(-4px, 3px, 0); }
+  88% { transform: translate3d(3px, -2px, 0); }
+}
+
+@keyframes gf-finale-dissolve {
+  0% { opacity: 1; filter: brightness(1); transform: scale(1); }
+  25% { opacity: 1; filter: brightness(2.4) saturate(1.8) drop-shadow(0 0 18px #facc15); transform: scale(1.05); }
+  100% { opacity: 0.18; filter: brightness(0.45) blur(3px) saturate(0.2); transform: scale(0.92) translateY(-10px); }
+}
+
+@keyframes gf-finale-powerdown {
+  0% { filter: brightness(1) saturate(1); }
+  16% { filter: brightness(1.8) saturate(2) hue-rotate(-18deg); }
+  35% { filter: brightness(0.85) contrast(1.3) saturate(0.5); }
+  100% { filter: brightness(0.58) contrast(1.15) saturate(0.22); }
+}
+
+/* PHASE 1: LETHAL BLOW CLIMAX OVERLAY */
+.gf-finale-climax {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  background: radial-gradient(circle at 50% 45%, rgba(8, 16, 36, 0.25), rgba(4, 7, 16, 0.72));
+}
+
+.gf-finale-climax.is-loss {
+  background: radial-gradient(circle at 50% 50%, rgba(127, 29, 29, 0.28), rgba(6, 5, 10, 0.82));
+}
+
+.gf-finale-bg-video-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gf-finale-bg-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+  filter: saturate(1.22) contrast(1.12);
+  transform: scale(1.04);
+  animation: gf-finale-vid-zoom 2.5s ease-out forwards;
+}
+
+@keyframes gf-finale-vid-zoom {
+  from { transform: scale(1.12); opacity: 0.3; }
+  20% { opacity: 0.68; }
+  to { transform: scale(1.02); opacity: 0.56; }
+}
+
+.gf-finale-speedlines {
+  position: absolute;
+  inset: -20%;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(250, 204, 21, 0.14) 0deg 2deg,
+    transparent 2deg 9deg,
+    rgba(56, 189, 248, 0.12) 9deg 11deg,
+    transparent 11deg 18deg
+  );
+  mix-blend-mode: screen;
+  animation: gf-finale-lines-spin 8s linear infinite;
+}
+
+@keyframes gf-finale-lines-spin {
+  from { transform: rotate(0deg) scale(1.05); }
+  to { transform: rotate(22deg) scale(1.15); }
+}
+
+/* Hitstop Impact Flash */
+.gf-finale-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fef08a 38%, rgba(56, 189, 248, 0.55) 75%, transparent 100%);
+  animation: gf-finale-hitstop 0.55s ease-out forwards;
+}
+
+.gf-finale-climax.is-loss .gf-finale-flash {
+  background: radial-gradient(circle at 50% 50%, #fff1f2 0%, #fb7185 32%, rgba(220, 38, 38, 0.72) 72%, transparent 100%);
+}
+
+@keyframes gf-finale-hitstop {
+  0% { opacity: 0; }
+  12% { opacity: 0.92; }
+  32% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+
+/* Victory Chain-Reaction Detonations on Enemy Side */
+.gf-finale-detonations {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gf-finale-burst {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.1);
+  opacity: 0;
+  background: radial-gradient(circle, #ffffff 0%, #fde047 28%, #f97316 58%, rgba(239, 68, 68, 0) 76%);
+  box-shadow: 0 0 60px rgba(250, 204, 21, 0.7);
+}
+
+.gf-finale-burst.b1 {
+  left: 22%;
+  top: 26%;
+  animation: gf-finale-boom 0.95s ease-out 0.16s forwards;
+}
+
+.gf-finale-burst.b2 {
+  left: 52%;
+  top: 22%;
+  width: 300px;
+  height: 300px;
+  animation: gf-finale-boom 1.05s ease-out 0.34s forwards;
+}
+
+.gf-finale-burst.b3 {
+  left: 78%;
+  top: 28%;
+  animation: gf-finale-boom 0.95s ease-out 0.52s forwards;
+}
+
+.gf-finale-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 6px solid #fef08a;
+  box-shadow: 0 0 36px #38bdf8, inset 0 0 24px #facc15;
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  animation: gf-finale-ring 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.18s forwards;
+}
+
+@keyframes gf-finale-boom {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.15); }
+  22% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.75); }
+}
+
+@keyframes gf-finale-ring {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(7.2); border-width: 1px; }
+}
+
+/* Defeat Shattered Visor + CRT Glitch */
+.gf-visor-crack-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px rgba(251, 113, 133, 0.65));
+  animation: gf-visor-appear 0.24s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+
+@keyframes gf-visor-appear {
+  from { opacity: 0; transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.gf-finale-crt-glitch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(239, 68, 68, 0.08) 0px,
+    rgba(239, 68, 68, 0.08) 2px,
+    rgba(0, 0, 0, 0.18) 2px,
+    rgba(0, 0, 0, 0.18) 5px
+  );
+  animation: gf-crt-flicker 0.9s steps(4, end) infinite;
+}
+
+@keyframes gf-crt-flicker {
+  0%, 100% { opacity: 0.65; }
+  30% { opacity: 0.92; }
+  65% { opacity: 0.48; }
+}
+
+/* Kinetic Diagonal Slash Callout */
+.gf-finale-slash-banner {
+  position: relative;
+  z-index: 2;
+  width: min(760px, 94vw);
+  padding: 20px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  background: linear-gradient(100deg, rgba(10, 21, 46, 0.94), rgba(15, 31, 68, 0.92), rgba(10, 21, 46, 0.94));
+  border-top: 4px solid var(--gold);
+  border-bottom: 4px solid var(--cyan);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 42px rgba(56, 189, 248, 0.35);
+  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+  animation: gf-finale-banner-slam 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.gf-finale-climax.is-loss .gf-finale-slash-banner {
+  background: linear-gradient(100deg, rgba(32, 10, 16, 0.95), rgba(56, 13, 22, 0.93), rgba(24, 8, 13, 0.95));
+  border-top-color: #fb7185;
+  border-bottom-color: #dc2626;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8), 0 0 42px rgba(239, 68, 68, 0.42);
+}
+
+@keyframes gf-finale-banner-slam {
+  0% { opacity: 0; transform: scale(1.32) skewX(-8deg); }
+  70% { opacity: 1; transform: scale(0.98) skewX(-2deg); }
+  100% { opacity: 1; transform: scale(1) skewX(0deg); }
+}
+
+.gf-finale-kicker {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+
+.gf-finale-climax.is-loss .gf-finale-kicker {
+  color: #fda4af;
+}
+
+.gf-finale-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 6vw, 58px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.02;
+  color: #fef08a;
+  text-shadow: 0 4px 0 #091124, 0 0 28px rgba(250, 204, 21, 0.55);
+}
+
+.gf-finale-climax.is-loss .gf-finale-headline {
+  color: #fecdd3;
+  text-shadow: 0 4px 0 #1f070c, 0 0 26px rgba(239, 68, 68, 0.65);
+}
+
+.gf-finale-unit-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+
+.gf-finale-pilot-sub {
+  padding: 2px 9px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+  font-size: 12px;
+}
+
+.gf-finale-skip-hint {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  z-index: 3;
+  padding: 5px 12px;
+  background: rgba(7, 12, 26, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+/* PHASE 2: UPGRADED GUNDAM COCKPIT FINALE MODAL */
+.gf-finale-backdrop.is-win {
+  background: radial-gradient(circle at 50% 35%, rgba(12, 34, 68, 0.72), rgba(4, 8, 18, 0.88));
+}
+
+.gf-finale-backdrop.is-loss {
+  background: radial-gradient(circle at 50% 35%, rgba(56, 12, 20, 0.76), rgba(5, 5, 10, 0.92));
+}
+
 .gf-victory-panel {
+  position: relative;
+  overflow: hidden;
+  width: min(600px, 94vw);
   text-align: center;
   align-items: center;
+  gap: 12px;
+  animation: gf-victory-enter 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.gf-victory-panel.is-win {
+  border-color: var(--gold);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), 0 0 40px rgba(250, 204, 21, 0.25);
+}
+
+.gf-victory-panel.is-loss {
+  border-color: #ef4444;
+  background: linear-gradient(180deg, #1a0c12 0%, #10080d 100%);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.82), 0 0 38px rgba(239, 68, 68, 0.28);
+}
+
+@keyframes gf-victory-enter {
+  from { opacity: 0; transform: translateY(18px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.gf-victory-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(250, 204, 21, 0.16) 46%,
+    rgba(56, 189, 248, 0.18) 52%,
+    transparent 76%
+  );
+  transform: translateX(-110%);
+  animation: gf-victory-light-sweep 1.2s ease-out 0.1s forwards;
+}
+
+.gf-victory-panel.is-loss .gf-victory-sweep {
+  background: linear-gradient(115deg, transparent 25%, rgba(239, 68, 68, 0.18) 50%, transparent 75%);
+}
+
+@keyframes gf-victory-light-sweep {
+  to { transform: translateX(120%); }
 }
 
 .gf-victory-badge {
-  padding: 4px 12px;
+  padding: 4px 14px;
   background: var(--cyan);
   color: var(--ink);
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.18em;
 }
 
-.gf-victory-stats {
-  display: flex;
-  gap: 16px;
+.gf-victory-badge.is-loss {
+  background: #ef4444;
+  color: #fff1f2;
+}
+
+.gf-victory-title {
+  margin: 0;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.gf-victory-title.is-win {
+  color: #fef08a;
+  text-shadow: 0 3px 0 #0b142c, 0 0 22px rgba(250, 204, 21, 0.45);
+}
+
+.gf-victory-title.is-loss {
+  color: #fecdd3;
+  text-shadow: 0 3px 0 #26070d, 0 0 20px rgba(239, 68, 68, 0.5);
+}
+
+.gf-victory-reason {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+/* Winning Ace / Finisher Showcase */
+.gf-victory-showcase {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 156px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px;
+  text-align: left;
+  background: rgba(9, 17, 37, 0.85);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+}
+
+.gf-victory-showcase.is-loss {
+  background: rgba(28, 10, 16, 0.82);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.gf-victory-media {
+  position: relative;
+  width: 156px;
+  height: 92px;
+  overflow: hidden;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: #060b18;
+}
+
+.gf-victory-showcase.is-loss .gf-victory-media {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.gf-victory-video,
+.gf-victory-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gf-victory-media-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 55%, rgba(6, 11, 24, 0.55) 100%);
+}
+
+.gf-victory-showcase-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gf-victory-showcase-kicker {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
   color: var(--gold);
+}
+
+.gf-victory-showcase.is-loss .gf-victory-showcase-kicker {
+  color: #fb7185;
+}
+
+.gf-victory-showcase-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.15;
+}
+
+.gf-victory-showcase-pilot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #93c5fd;
+}
+
+.gf-victory-link-pill {
+  font-style: normal;
+  padding: 1px 6px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* 4-Tile Match Telemetry Grid */
+.gf-victory-stats-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gf-victory-stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  background: rgba(11, 20, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.gf-victory-panel.is-loss .gf-victory-stat-tile {
+  background: rgba(28, 11, 17, 0.76);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.gf-victory-stat-label {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.gf-victory-stat-val {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.gf-victory-stat-val small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.gf-victory-actions {
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* PHASE 3: INSPECT FINAL BOARD FLOATING BAR */
+.gf-finale-inspect-bar {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 88;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 24px);
+  padding: 7px 12px;
+  background: rgba(8, 15, 34, 0.94);
+  border: 2px solid var(--gold);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.gf-finale-inspect-bar.is-loss {
+  border-color: #ef4444;
+  background: rgba(28, 9, 14, 0.95);
+}
+
+.gf-finale-inspect-badge {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  padding: 0 4px;
+}
+
+.gf-finale-inspect-bar.is-loss .gf-finale-inspect-badge {
+  color: #fda4af;
+}
+
+.gf-btn-sm {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .gf-victory-showcase {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .gf-victory-media {
+    width: 100%;
+    height: 112px;
+  }
+  .gf-victory-showcase-meta {
+    align-items: center;
+  }
+  .gf-victory-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-arena.is-finale-climax,
+  .gf-arena.is-finale-win .gf-opp-row .gf-card,
+  .gf-arena.is-finale-loss .gf-field,
+  .gf-finale-slash-banner,
+  .gf-finale-flash,
+  .gf-finale-burst,
+  .gf-finale-shockwave,
+  .gf-victory-panel,
+  .gf-victory-sweep {
+    animation: none !important;
+  }
 }
 
 /* ============================================================================
