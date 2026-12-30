@@ -22,6 +22,7 @@ import { ArenaBackdrop, LeverHandle, PileStack } from './BoardParts.tsx';
 import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
+import { CoinFlipModal } from './CoinFlipModal.tsx';
 import { CombatArrows } from './CombatArrows.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
@@ -39,6 +40,8 @@ interface BattleArenaProps {
   mode: 'duel' | 'cup';
   /** What is being played out on the board right now, and how to move on from it. */
   stage: Stage;
+  coinFlipPending?: boolean;
+  onCoinFlipComplete?: () => void;
   onDispatch: (action: Action) => void;
   onToggleMute: () => void;
   onCycleSpeed: () => void;
@@ -91,6 +94,8 @@ export function BattleArena({
   storageError,
   mode,
   stage,
+  coinFlipPending = false,
+  onCoinFlipComplete,
   onDispatch,
   onToggleMute,
   onCycleSpeed,
@@ -1609,11 +1614,37 @@ export function BattleArena({
         </div>
       )}
 
-      {/* MULLIGAN MODAL (Rule 33: visual card faces!) */}
-      {isHumanTurn && state.phase === 'mulligan' && (
+      {/* PRE-MULLIGAN COIN FLIP MODAL (clearly shows who goes 1st / 2nd before starting hand!) */}
+      {coinFlipPending && state.phase === 'mulligan' && onCoinFlipComplete && (
+        <CoinFlipModal
+          playerGoesFirst={state.firstSeat === humanSeat}
+          playerDeckName={me.deckName}
+          oppDeckName={opp.deckName}
+          onComplete={onCoinFlipComplete}
+        />
+      )}
+
+      {/* MULLIGAN MODAL (Rule 33: visual card faces + clear 1st / 2nd turn order banner!) */}
+      {!coinFlipPending && isHumanTurn && state.phase === 'mulligan' && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel" data-testid="mulligan-modal">
             <h2 className="gf-modal-title">STARTING HAND — MULLIGAN</h2>
+            <div
+              className={`gf-mulligan-turn-banner ${state.firstSeat === humanSeat ? 'is-first' : 'is-second'}`}
+              data-testid="mulligan-turn-order"
+            >
+              {state.firstSeat === humanSeat ? (
+                <>
+                  <span className="gf-mulligan-order-pill">GOING FIRST</span>
+                  <span>You take Turn 1 (place 1 Resource &amp; draw 1 card first).</span>
+                </>
+              ) : (
+                <>
+                  <span className="gf-mulligan-order-pill">GOING SECOND • +1 EX RESOURCE</span>
+                  <span>Opponent goes first. You start with 1 bonus EX Resource!</span>
+                </>
+              )}
+            </div>
             <p className="gf-modal-sub">
               You may redraw your entire 5-card starting hand once (returns old hand to bottom, draws 5, then shuffles).
             </p>

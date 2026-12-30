@@ -170,16 +170,16 @@ export function TitleScreen({
 
         {/* Cel-Glass Mode Cards */}
         <div className="gf-mode-grid" data-testid="mode-grid">
+          <button className="gf-mode-card gf-mode-blue gf-mode-primary" data-testid="mode-duel" onClick={onOpenDuel}>
+            <span className="gf-mode-code">SORTIE 01</span>
+            <strong>Quick Duel vs AI</strong>
+            <span>{DECKS.length} live 2026 meta decks across all 5 colors • Easy / Normal / Hard</span>
+          </button>
+
           <button className="gf-mode-card gf-mode-gold" data-testid="mode-dojo" onClick={onOpenDojo}>
             <span className="gf-mode-code">{lessonsDone === 0 ? 'NEW? START HERE' : `${lessonsDone} OF ${lessonsTotal} DONE`}</span>
             <strong>Tutorial Dojo</strong>
             <span>{lessonsTotal} short hands-on lessons, from reading a card to winning a game</span>
-          </button>
-
-          <button className="gf-mode-card gf-mode-blue" data-testid="mode-duel" onClick={onOpenDuel}>
-            <span className="gf-mode-code">SORTIE 01</span>
-            <strong>Quick Duel vs AI</strong>
-            <span>{DECKS.length} live 2026 meta decks across all 5 colors • Easy / Normal / Hard</span>
           </button>
 
           <button className="gf-mode-card gf-mode-red" data-testid="mode-cup" onClick={onOpenCup}>

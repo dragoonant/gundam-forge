@@ -75,6 +75,7 @@ export function App() {
   const [battleMode, setBattleMode] = useState<'duel' | 'cup'>('duel');
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal');
   const [aiThinking, setAiThinking] = useState(false);
+  const [coinFlipPending, setCoinFlipPending] = useState(false);
   const [autoBothSeats, setAutoBothSeats] = useState(false);
   const [fastAuto, setFastAuto] = useState(false);
 
@@ -249,7 +250,7 @@ export function App() {
 
   // AI Turn Driver (runs in Web Worker with synchronous fallback; pauses during 3s card spotlight unless AI is completing its own target choice!)
   useEffect(() => {
-    if (screen !== 'battle' || !gameState || !matchConfig || gameState.winner !== null) {
+    if (screen !== 'battle' || !gameState || !matchConfig || gameState.winner !== null || coinFlipPending) {
       setAiThinking(false);
       return;
     }
@@ -314,7 +315,7 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, stage.busy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
+  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, coinFlipPending, stage.busy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
 
   const startMatch = (
     cfg: MatchConfig,
@@ -328,6 +329,7 @@ export function App() {
     setDifficulty(diff);
     setAutoBothSeats(false);
     setFastAuto(false);
+    setCoinFlipPending(st.phase === 'mulligan');
     commitNewState(st, cfg, mode, diff);
     setScreen('battle');
   };
@@ -342,6 +344,7 @@ export function App() {
     setDifficulty('easy');
     setAutoBothSeats(false);
     setFastAuto(false);
+    setCoinFlipPending(false);
     setLessonRun(run => ({ id, step: 0, attempt: (run?.attempt ?? 0) + 1, free: false, nudge: null }));
     setScreen('battle');
   };
@@ -364,6 +367,7 @@ export function App() {
     setDifficulty(savedMatch.difficulty);
     setAutoBothSeats(false);
     setFastAuto(false);
+    setCoinFlipPending(false);
     setScreen('battle');
   };
 
@@ -503,6 +507,8 @@ export function App() {
           storageError={storageError}
           mode={battleMode}
           stage={stage}
+          coinFlipPending={coinFlipPending}
+          onCoinFlipComplete={() => setCoinFlipPending(false)}
           onDispatch={handleDispatch}
           onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
           onCycleSpeed={() =>
@@ -512,7 +518,14 @@ export function App() {
             }))
           }
           onOpenHelp={() => setHelpOpen(true)}
-          onExitToMenu={lessonRun ? leaveLesson : () => setScreen('title')}
+          onExitToMenu={
+            lessonRun
+              ? leaveLesson
+              : () => {
+                  setCoinFlipPending(false);
+                  setScreen('title');
+                }
+          }
           coach={
             coached && lesson ? (
               <LessonCoach

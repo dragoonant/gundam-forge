@@ -4145,3 +4145,261 @@ button {
   0%, 100% { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(250, 204, 21, 0.5); }
   50% { box-shadow: 0 0 0 3px #fef08a, 0 0 26px rgba(250, 204, 21, 0.9); }
 }
+
+/* ============================================================
+   PRE-MULLIGAN COIN FLIP & MULLIGAN TURN ORDER BANNER
+   ============================================================ */
+.gf-coin-backdrop {
+  z-index: 96;
+}
+
+.gf-coin-panel {
+  width: min(490px, 94vw);
+  text-align: center;
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 5px solid var(--gold);
+}
+
+.gf-coin-title {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+
+.gf-coin-panel.is-landed.is-first .gf-coin-title { color: #38bdf8; }
+.gf-coin-panel.is-landed.is-second .gf-coin-title { color: #facc15; }
+
+.gf-coin-stage {
+  position: relative;
+  width: 146px;
+  height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 800px;
+  margin: 4px 0;
+}
+
+.gf-coin-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 3px solid rgba(250, 204, 21, 0.35);
+  pointer-events: none;
+}
+
+.gf-coin-ring.is-burst {
+  animation: gfCoinBurst 0.65s ease-out forwards;
+}
+
+@keyframes gfCoinBurst {
+  0% { transform: scale(0.85); opacity: 1; border-color: #facc15; }
+  100% { transform: scale(1.45); opacity: 0; border-color: #38bdf8; }
+}
+
+.gf-coin-disc {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  transform-style: preserve-3d;
+}
+
+.gf-coin-disc.is-spinning.land-first {
+  animation: gfCoinSpinFirst 1.2s cubic-bezier(0.22, 0.82, 0.32, 1) forwards;
+}
+
+.gf-coin-disc.is-spinning.land-second {
+  animation: gfCoinSpinSecond 1.2s cubic-bezier(0.22, 0.82, 0.32, 1) forwards;
+}
+
+.gf-coin-disc.is-landed.land-first {
+  transform: rotateY(0deg) scale(1.06);
+  transition: transform 0.25s ease-out;
+}
+
+.gf-coin-disc.is-landed.land-second {
+  transform: rotateY(180deg) scale(1.06);
+  transition: transform 0.25s ease-out;
+}
+
+@keyframes gfCoinSpinFirst {
+  0% { transform: translateY(0) scale(0.95) rotateY(0deg); }
+  40% { transform: translateY(-28px) scale(1.16) rotateY(1080deg); }
+  85% { transform: translateY(2px) scale(1.02) rotateY(1760deg); }
+  100% { transform: translateY(0) scale(1.06) rotateY(1800deg); }
+}
+
+@keyframes gfCoinSpinSecond {
+  0% { transform: translateY(0) scale(0.95) rotateY(0deg); }
+  40% { transform: translateY(-28px) scale(1.16) rotateY(1080deg); }
+  85% { transform: translateY(2px) scale(1.02) rotateY(1940deg); }
+  100% { transform: translateY(0) scale(1.06) rotateY(1980deg); }
+}
+
+.gf-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  border: 4px solid #fef08a;
+  box-shadow:
+    inset 0 0 0 4px var(--ink),
+    0 6px 20px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  line-height: 1;
+}
+
+.gf-coin-front {
+  background: radial-gradient(circle at 32% 28%, #38bdf8 0%, #0369a1 58%, #0c4a6e 100%);
+  color: #f8fafc;
+}
+
+.gf-coin-back {
+  transform: rotateY(180deg);
+  background: radial-gradient(circle at 32% 28%, #f59e0b 0%, #b45309 58%, #78350f 100%);
+  color: #fffbeb;
+}
+
+.gf-coin-crest {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 1px 1px 0 var(--ink);
+}
+
+.gf-coin-face strong {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.gf-coin-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fef08a;
+}
+
+.gf-coin-matchup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.gf-coin-matchup .is-winner {
+  color: #fef08a;
+  font-weight: 800;
+}
+
+.gf-coin-vs {
+  padding: 1px 6px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.gf-coin-result-banner {
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  background: rgba(15, 23, 42, 0.92);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.gf-coin-result-banner.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.gf-coin-result-banner.is-first {
+  border-left: 5px solid #38bdf8;
+  background: rgba(12, 74, 110, 0.42);
+}
+
+.gf-coin-result-banner.is-second {
+  border-left: 5px solid #facc15;
+  background: rgba(120, 53, 15, 0.42);
+}
+
+.gf-coin-result-banner strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+}
+
+.gf-coin-result-banner span {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+/* Clear 1st / 2nd Turn Order Banner inside Mulligan Modal */
+.gf-mulligan-turn-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 13px;
+  color: #f1f5f9;
+}
+
+.gf-mulligan-turn-banner.is-first {
+  background: linear-gradient(90deg, rgba(14, 116, 144, 0.48) 0%, rgba(15, 23, 42, 0.92) 100%);
+  border-left: 5px solid #38bdf8;
+}
+
+.gf-mulligan-turn-banner.is-second {
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.5) 0%, rgba(15, 23, 42, 0.92) 100%);
+  border-left: 5px solid #facc15;
+}
+
+.gf-mulligan-order-pill {
+  padding: 3px 10px;
+  border: 2px solid var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.gf-mulligan-turn-banner.is-first .gf-mulligan-order-pill {
+  background: #38bdf8;
+  color: var(--ink);
+}
+
+.gf-mulligan-turn-banner.is-second .gf-mulligan-order-pill {
+  background: #facc15;
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-coin-disc.is-spinning.land-first,
+  .gf-coin-disc.is-spinning.land-second {
+    animation: none;
+  }
+}

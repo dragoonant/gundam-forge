@@ -25,6 +25,21 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
     await page.goto('/');
     await expect(page.getByTestId('title-screen')).toBeVisible();
+    // Quick Duel vs AI must be the first and largest mode button (ahead of Tutorial Dojo)
+    const titleOrder = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('[data-testid="mode-grid"] button')];
+      const duel = document.querySelector('[data-testid="mode-duel"]')?.getBoundingClientRect();
+      const dojo = document.querySelector('[data-testid="mode-dojo"]')?.getBoundingClientRect();
+      return {
+        firstId: buttons[0]?.getAttribute('data-testid'),
+        secondId: buttons[1]?.getAttribute('data-testid'),
+        duelWidth: duel?.width ?? 0,
+        dojoWidth: dojo?.width ?? 0,
+      };
+    });
+    expect(titleOrder.firstId).toBe('mode-duel');
+    expect(titleOrder.secondId).toBe('mode-dojo');
+    expect(titleOrder.duelWidth).toBeGreaterThan(titleOrder.dojoWidth);
     await page.screenshot({ path: 'e2e-out/title-desktop.png' });
 
     // Start a duel briefly so gf-save is created (Rule 22 Continue banner active on Title!)
@@ -53,7 +68,13 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('deck-peek-modal')).toHaveCount(0);
 
     await page.getByTestId('start-duel-btn').click();
-    await expect(page.getByTestId('mulligan-modal')).toBeVisible();
+    // Pre-mulligan coin flip reveals who goes first before moving into mulligan
+    await expect(page.getByTestId('coin-flip-modal')).toBeVisible();
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: 'e2e-out/coin-flip.png' });
+    await expect(page.getByTestId('mulligan-modal')).toBeVisible({ timeout: 6_000 });
+    await expect(page.getByTestId('mulligan-turn-order')).toContainText(/GOING (FIRST|SECOND)/);
+    await page.screenshot({ path: 'e2e-out/mulligan-order.png' });
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await page.waitForTimeout(250);
@@ -574,13 +595,17 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.mouse.move(baseBox!.x + baseBox!.width / 2, baseBox!.y + baseBox!.height / 2, { steps: 6 });
     await expect(page.getByTestId('attack-drag-laser')).toBeVisible();
     await page.mouse.up();
-    // If human has an Action Command in hand (Combat Action window), pass Action Step to resolve damage
+    // If human has an Action Command in hand (Combat Action window appears after the attack beat), pass Action Step to resolve damage
     const passActionBtn = page.getByRole('button', { name: 'PASS ACTION' });
-    await page.waitForTimeout(250);
-    if ((await passActionBtn.count()) > 0 && (await passActionBtn.isVisible())) {
+    const oppBaseEmpty = page.locator('.gf-opp-shield-zone .gf-base-empty');
+    await Promise.race([
+      passActionBtn.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+      oppBaseEmpty.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+    ]);
+    if (await passActionBtn.isVisible()) {
       await passActionBtn.click();
     }
-    await expect(page.locator('.gf-opp-shield-zone .gf-base-empty')).toBeVisible({ timeout: 5_000 });
+    await expect(oppBaseEmpty).toBeVisible({ timeout: 5_000 });
 
     expect(errors).toEqual([]);
   });
