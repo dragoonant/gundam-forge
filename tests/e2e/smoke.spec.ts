@@ -822,4 +822,123 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
     expect(errors).toEqual([]);
   });
+
+  test('Pilot Commlink Callout Boxes on Pilot deploy/link & 2-beat Rival Clash Banter (Amuro vs Char)', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    // Seed: Player has Gundam (ST01-001) on board + Amuro Ray (ST01-010) in hand; Enemy has rested Char's Zaku II (ST03-002) piloted by Char Aznable (ST03-011)
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 5, winner: null, winReason: null });
+      s.players[0].resources = [
+        { uid: 'pr1', isEx: false, rested: false },
+        { uid: 'pr2', isEx: false, rested: false },
+        { uid: 'pr3', isEx: false, rested: false },
+        { uid: 'pr4', isEx: false, rested: false },
+        { uid: 'pr5', isEx: false, rested: false },
+      ];
+      s.players[0].hand = [{ uid: 'amuro-hand', cardId: 'ST01-010', owner: 0 }];
+      s.players[0].units = [
+        {
+          uid: 'gundam-u', cardId: 'ST01-001', owner: 0, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: null,
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      s.players[1].hand = [];
+      s.players[1].units = [
+        {
+          uid: 'char-zaku', cardId: 'ST03-002', owner: 1, slotIndex: 2, rested: true, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: { uid: 'char-pilot', cardId: 'ST03-011', owner: 1 },
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // 1. Drag Amuro Ray from hand onto Gundam (s0-2) -> LINK SYNC Pilot Callout Box appears!
+    const handCard = page.locator('[data-testid="player-hand"] .gf-hand-card-wrap').first();
+    const gundamSlot = page.locator('[data-board-slot="s0-2"]');
+    const hBox = (await handCard.boundingBox())!;
+    const gBox = (await gundamSlot.boundingBox())!;
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gBox.x + gBox.width / 2, gBox.y + gBox.height / 2, { steps: 6 });
+    await page.mouse.up();
+
+    // Skip any card spotlight if shown so link settles cleanly
+    const spot = page.getByTestId('card-play-spotlight');
+    if (await spot.isVisible().catch(() => false)) {
+      await page.mouse.click(40, 220);
+    }
+
+    const deployCallout = page.getByTestId('pilot-callout');
+    await expect(deployCallout).toBeVisible({ timeout: 5_000 });
+    await expect(deployCallout).toContainText('Amuro Ray');
+    await expect(deployCallout).toContainText('LINK SYNC');
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: 'e2e-out/pilot-callout-deploy.png' });
+
+    // Click to dismiss deploy callout cleanly
+    await deployCallout.click();
+    await expect(deployCallout).toHaveCount(0);
+
+    // Clear Amuro's "rest an enemy unit" Option A on-board target prompt (select enemy + Confirm)
+    const boardBar = page.getByTestId('board-target-bar');
+    if (await boardBar.isVisible().catch(() => false)) {
+      await page.locator('[data-board-slot="s1-2"]').click();
+      await page.getByTestId('board-target-confirm').click();
+      await expect(boardBar).toHaveCount(0);
+    }
+    if (await spot.isVisible({ timeout: 1_500 }).catch(() => false)) {
+      await page.mouse.click(40, 220);
+      await expect(spot).toHaveCount(0);
+    }
+
+    // 2. Attack Char's Zaku II (s1-2) with Amuro's Gundam (s0-2) -> confirm Combat Forecast -> 2-beat Rival Clash Banter!
+    await gundamSlot.click();
+    await page.locator('[data-board-slot="s1-2"]').click();
+    const forecast = page.getByTestId('combat-forecast-modal');
+    if (await forecast.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await page.getByTestId('combat-forecast-proceed').click();
+    }
+
+    // Beat 1: Amuro Ray speaks first (RIVAL CLASH), Beat 2 (~1.05s later): Char Aznable replies (RIVAL COUNTER)
+    const attCallout = page.getByTestId('rival-callout-attacker');
+    const defCallout = page.getByTestId('rival-callout-defender');
+    await expect(attCallout).toBeVisible({ timeout: 5_000 });
+    await expect(attCallout).toContainText('Amuro Ray');
+    await expect(attCallout).toContainText('RIVAL CLASH');
+    await expect(defCallout).toBeVisible({ timeout: 4_000 });
+    await expect(defCallout).toContainText('Char Aznable');
+    await expect(defCallout).toContainText('RIVAL COUNTER');
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: 'e2e-out/pilot-callout-rival.png' });
+
+    // Clicking either rival callout dismisses the exchange cleanly
+    await defCallout.click();
+    await expect(page.getByTestId('rival-callout')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -27,6 +27,7 @@ import { CombatArrows } from './CombatArrows.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
 import { MatchEndFinale, type FinalePhase } from './MatchEndFinale.tsx';
+import { PilotCalloutOverlay } from './PilotCalloutOverlay.tsx';
 import { getCardArtUrl, getPlaymatArtUrl } from './artManifest.ts';
 import { getAttackVideoUrl } from './attackVideos.ts';
 
@@ -1611,6 +1612,9 @@ export function BattleArena({
         onNoticesDone={stage.advance}
         onBoardShake={triggerBoardShake}
       />
+
+      {/* ANIME PILOT COMMLINK CALLOUTS & RIVAL CLASH BANTER */}
+      <PilotCalloutOverlay state={state} humanSeat={humanSeat} speed={speed} disabled={Boolean(coinFlip)} />
 
       {/* SLIDING LOG DRAWER (Rule 30 + interactive underlined card & target refs!) */}
       {logOpen && (
