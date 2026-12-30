@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resolveCoinFlip } from './helpers.ts';
 
 const SIZES = [
   { width: 3440, height: 1440 },
@@ -221,6 +222,7 @@ test.describe('Tutorial Dojo (Rule 38)', () => {
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
     await page.waitForTimeout(400);

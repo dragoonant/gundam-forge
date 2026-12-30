@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resolveCoinFlip } from './helpers.ts';
 
 /** Attacks, blocks and Commands must be seen: the video, who attacks whom, and what a card was aimed at. */
 
@@ -18,6 +19,7 @@ async function openBoard(page: Page, setup: Setup) {
   await page.goto('/');
   await page.getByTestId('mode-duel').click();
   await page.getByTestId('start-duel-btn').click();
+  await resolveCoinFlip(page);
   await page.getByTestId('mulligan-keep').click();
   await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
   await page.evaluate(cfg => {

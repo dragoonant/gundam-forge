@@ -40,8 +40,8 @@ interface BattleArenaProps {
   mode: 'duel' | 'cup';
   /** What is being played out on the board right now, and how to move on from it. */
   stage: Stage;
-  coinFlipPending?: boolean;
-  onCoinFlipComplete?: () => void;
+  coinFlip?: { playerWonFlip: boolean; aiChosenFirstSeat: Seat } | null;
+  onChooseFirstSeat?: (firstSeat: Seat) => void;
   onDispatch: (action: Action) => void;
   onToggleMute: () => void;
   onCycleSpeed: () => void;
@@ -94,8 +94,8 @@ export function BattleArena({
   storageError,
   mode,
   stage,
-  coinFlipPending = false,
-  onCoinFlipComplete,
+  coinFlip = null,
+  onChooseFirstSeat,
   onDispatch,
   onToggleMute,
   onCycleSpeed,
@@ -1455,13 +1455,17 @@ export function BattleArena({
                 className={`gf-hand-card-wrap ${isBeingDragged ? 'is-dragging-source' : ''}`}
               >
                 <div className="gf-hand-card">
-                  <CardFace
-                    cardId={c.cardId}
-                    size="slot"
-                    playable={isPlayable}
-                    dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
-                    onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
-                  />
+                  {coinFlip ? (
+                    <CardBack />
+                  ) : (
+                    <CardFace
+                      cardId={c.cardId}
+                      size="slot"
+                      playable={isPlayable}
+                      dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
+                      onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -1614,18 +1618,19 @@ export function BattleArena({
         </div>
       )}
 
-      {/* PRE-MULLIGAN COIN FLIP MODAL (clearly shows who goes 1st / 2nd before starting hand!) */}
-      {coinFlipPending && state.phase === 'mulligan' && onCoinFlipComplete && (
+      {/* PRE-MULLIGAN COIN FLIP MODAL (Official Bandai GCG Q9: winner chooses 1st or 2nd before looking at starting hand!) */}
+      {coinFlip && state.phase === 'mulligan' && onChooseFirstSeat && (
         <CoinFlipModal
-          playerGoesFirst={state.firstSeat === humanSeat}
+          playerWonFlip={coinFlip.playerWonFlip}
+          aiChosenFirstSeat={coinFlip.aiChosenFirstSeat}
           playerDeckName={me.deckName}
           oppDeckName={opp.deckName}
-          onComplete={onCoinFlipComplete}
+          onChooseFirstSeat={onChooseFirstSeat}
         />
       )}
 
       {/* MULLIGAN MODAL (Rule 33: visual card faces + clear 1st / 2nd turn order banner!) */}
-      {!coinFlipPending && isHumanTurn && state.phase === 'mulligan' && (
+      {!coinFlip && isHumanTurn && state.phase === 'mulligan' && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel" data-testid="mulligan-modal">
             <h2 className="gf-modal-title">STARTING HAND — MULLIGAN</h2>

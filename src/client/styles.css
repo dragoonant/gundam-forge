@@ -4353,6 +4353,103 @@ button {
   color: #cbd5e1;
 }
 
+.gf-coin-choice-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.gf-coin-choice-wrap.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.gf-coin-choice-prompt {
+  margin: 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.gf-coin-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.gf-coin-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  background: rgba(15, 23, 42, 0.96);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.gf-coin-choice-btn.is-first {
+  border-top: 4px solid #38bdf8;
+}
+
+.gf-coin-choice-btn.is-second {
+  border-top: 4px solid #facc15;
+}
+
+.gf-coin-choice-btn:hover {
+  transform: translateY(-2px);
+  background: rgba(30, 41, 59, 0.98);
+  box-shadow: 5px 5px 0 var(--ink), 0 0 16px rgba(250, 204, 21, 0.35);
+}
+
+.gf-coin-choice-badge {
+  padding: 2px 7px;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.gf-coin-choice-btn.is-first .gf-coin-choice-badge {
+  background: #38bdf8;
+  color: var(--ink);
+}
+
+.gf-coin-choice-btn.is-second .gf-coin-choice-badge {
+  background: #facc15;
+  color: var(--ink);
+}
+
+.gf-coin-choice-btn strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.gf-coin-choice-btn span:last-child {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+@media (max-width: 480px) {
+  .gf-coin-choice-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Clear 1st / 2nd Turn Order Banner inside Mulligan Modal */
 .gf-mulligan-turn-banner {
   display: flex;

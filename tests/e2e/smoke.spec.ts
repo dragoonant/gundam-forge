@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DECKS } from '../../src/data/decks.ts';
+import { resolveCoinFlip } from './helpers.ts';
 import { RELEASE_LABEL } from '../../src/release.ts';
 
 test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () => {
@@ -68,10 +69,11 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('deck-peek-modal')).toHaveCount(0);
 
     await page.getByTestId('start-duel-btn').click();
-    // Pre-mulligan coin flip reveals who goes first before moving into mulligan
+    // Official GCG Q9: Pre-mulligan coin flip hides hand face-down until winner chooses 1st/2nd
     await expect(page.getByTestId('coin-flip-modal')).toBeVisible();
-    await page.waitForTimeout(1300);
-    await page.screenshot({ path: 'e2e-out/coin-flip.png' });
+    await expect(page.locator('[data-testid="player-hand"] .gf-hand-fan .gf-card-back-svg')).toHaveCount(5);
+    await expect(page.locator('[data-testid="player-hand"] .gf-hand-fan .gf-card')).toHaveCount(0);
+    await resolveCoinFlip(page, { prefer: 'second', screenshotPath: 'e2e-out/coin-flip.png' });
     await expect(page.getByTestId('mulligan-modal')).toBeVisible({ timeout: 6_000 });
     await expect(page.getByTestId('mulligan-turn-order')).toContainText(/GOING (FIRST|SECOND)/);
     await page.screenshot({ path: 'e2e-out/mulligan-order.png' });
@@ -139,6 +141,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
 
@@ -169,6 +172,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').tap();
     await page.getByTestId('start-duel-btn').tap();
+    await resolveCoinFlip(page, { useTap: true });
     await page.getByTestId('mulligan-keep').tap();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     // Wait until it is the human player's Main Phase (END TURN enabled)
@@ -342,9 +346,13 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.getByRole('button', { name: 'CLOSE' }).click();
     const kwCard = page.locator('.gf-card:has(.gf-kw-pill)').first();
     if ((await kwCard.count()) > 0) {
-      await kwCard.hover();
-      await expect(page.getByTestId('card-zoom-overlay')).toBeVisible();
-      await expect(page.getByTestId('card-zoom-keywords')).toBeVisible();
+      // ?auto may advance a log entry mid-hover (which intentionally clears unpinned zoom), so re-hover cleanly if needed
+      await expect(async () => {
+        await page.mouse.move(10, 10);
+        await kwCard.hover();
+        await expect(page.getByTestId('card-zoom-overlay')).toBeVisible({ timeout: 800 });
+        await expect(page.getByTestId('card-zoom-keywords')).toBeVisible({ timeout: 800 });
+      }).toPass({ timeout: 8_000 });
       const kwBox = await page.getByTestId('card-zoom-keywords').boundingBox();
       expect(kwBox).not.toBeNull();
       if (kwBox) {
@@ -404,6 +412,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
@@ -486,6 +495,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
@@ -633,6 +643,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
