@@ -69,6 +69,18 @@ const ARCHETYPE_BY_ID: Record<string, string> = {
   'zaft-le-creuset-red': 'Mono-Red Support',
   'gjallarhorn-bael-kimaris': 'Knightly Aggro',
   'gundam-age-generations': 'Generational Taunt',
+  'aquatic-assault': 'Marine Swarm',
+  'maxter-fighters': 'Fighter Spells',
+  'gyan-neo-zeon': 'Sacrifice Engine',
+  'tekkadan-heavy': 'Small-Unit Hunter',
+  'aerial-rick-dias': 'Effect Damage',
+  'league-militaire': 'Rest and Breach',
+  'banshee-throne': 'Trash Fuel',
+  'orb-akatsuki': 'Orb Ramp',
+  'endless-waltz-team': 'Team Tactics',
+  'federation-swarm': 'Low-Cost Swarm',
+  'titans-jupitris': 'Repair Wall',
+  'phantom-pain': 'Hand Pressure',
 };
 
 function clampStat(v: number): number {
@@ -112,7 +124,7 @@ function analyzeDeckCards(cards: string[]): {
     if (c.type === 'COMMAND' && c.timings.includes('Action')) actionCommands += 1;
 
     const sum = c.summary.toLowerCase();
-    if (/deal \d+ damage|destroy|return .* to .* hand|rest \d|ap-/.test(sum)) {
+    if (/deal \d+ damage|\bhit an? |for 4\b|destroy|(?:return|send) .* to hand|return .* to .* hand|rest \d|rest an(?:y| enemy)|ap-/.test(sum)) {
       removalScore += c.type === 'COMMAND' ? 2.2 : 1.1;
     }
 

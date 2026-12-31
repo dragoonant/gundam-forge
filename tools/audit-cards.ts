@@ -32,7 +32,7 @@ if (fs.existsSync(RAW_PATH)) {
       errors.push(`${c.id}: missing from docs/sources/cards.json`);
       continue;
     }
-    if (c.name !== raw.name) errors.push(`${c.id}: name mismatch (${c.name} vs ${raw.name})`);
+    if (c.name !== String(raw.name).replace(/\u200b/g, '')) errors.push(`${c.id}: name mismatch (${c.name} vs ${raw.name})`);
     if (c.type !== raw.card_type) errors.push(`${c.id}: type mismatch (${c.type} vs ${raw.card_type})`);
     if (c.color !== raw.color) errors.push(`${c.id}: color mismatch (${c.color} vs ${raw.color})`);
     if (c.level !== Number(raw.level ?? 0)) errors.push(`${c.id}: level mismatch (${c.level} vs ${raw.level})`);

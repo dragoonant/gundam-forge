@@ -20,6 +20,13 @@ export type { AiDifficulty };
 
 // High-impact engine/boss cards whose continued presence snowballs the board
 const HIGH_PRIORITY_THREAT_IDS = new Set<string>([
+  'GD03-035', // burns every enemy Unit
+  'GD04-006', // rests a target each turn, Breach 3
+  'GD05-004', // bounce on link
+  'GD05-060', // destroys a small Unit each attack
+  'ST12-006', // First Strike / Suppression from trash
+  'ST13-001', // funnels every turn
+  'ST13-006', // 2 dmg on attack + action ping
   'GD01-002', // Unicorn Destroy Mode (rests blocker on attack)
   'GD01-024', // Wing Gundam Zero (board wipe)
   'GD01-029', // Shenlong (destroys blocker on attack)
@@ -70,6 +77,11 @@ const DEFENSIVE_COUNTER_IDS = new Set<string>([
   'GD01-099', // Intercept Orders (rest 1-2 enemy units)
   'ST09-009', // Giant Killing (destroy active enemy unit AP<=4)
   'GD06-110', // Familial Love (defensive counter)
+  'GD04-109', // Overwhelming Pressure (4 dmg)
+  'GD04-117', // Graceful Demeanor (bounce up to 2)
+  'GD05-105', // bounce Lv<=3
+  'GD05-120', // Shining Finger (rest HP<=4)
+  'GD06-120', // Hoping for Peace (rest any enemy Unit)
 ]);
 
 // Combat-trick AP buff Commands (also strong when defending with an active Blocker)
@@ -467,6 +479,12 @@ function actionPrior(state: GameState, seat: Seat, act: Action, tacticalHard = f
       const def = c ? CARDS[c.cardId] : null;
       // Gate draw commands when deck is low
       if (def?.id === 'GD01-100' && me.deck.length <= 7) return -180;
+      if ((def?.id === 'GD01-118' || def?.id === 'GD05-111') && me.deck.length <= 7) return -180;
+      if (def?.id === 'GD05-114' && !act.asPilotTargetUid) {
+        // Clears both sides: only worth it when the enemy loses more
+        const small = (s: Seat) => state.players[s].units.filter(u => getEffectiveStats(state, s, u).level <= 4).length;
+        if (small(otherSeat(seat)) <= small(seat)) return -200;
+      }
 
       if (tacticalHard && def && state.phase === 'main' && !act.asPilotTargetUid) {
         // Never waste Unforeseen Incident (AP-3 this turn) in Main Phase unless we are actively battling a rested enemy!

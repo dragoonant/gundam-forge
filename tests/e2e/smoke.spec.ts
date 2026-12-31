@@ -215,7 +215,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('launch-cup-round-btn')).toBeVisible();
   });
 
-  test('Live browser ?auto&fast sweep across all 22 competitive decks (11 full pairings)', async ({ page }) => {
+  test('Live browser ?auto&fast sweep across every competitive deck', async ({ page }) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -419,6 +419,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
       env.state.players[0].units = [{ ...baseUnit, uid: 'cf-att', cardId: 'ST01-001', owner: 0, rested: false }];
       env.state.players[1].units = [{ ...baseUnit, uid: 'cf-def', cardId: 'ST03-008', owner: 1, rested: true }];
       localStorage.setItem('gf-save', JSON.stringify(env));
+    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+    Storage.prototype.setItem = () => {};
     });
 
     await page.reload();
@@ -525,6 +527,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
         continuation: { handler: 'DEAL_ENEMY_DAMAGE', data: { amount: 1, via: 'ST08-002' } },
       };
       localStorage.setItem('gf-save', JSON.stringify(env));
+    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+    Storage.prototype.setItem = () => {};
     });
 
     await page.reload();
@@ -632,6 +636,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
         },
       ];
       localStorage.setItem('gf-save', JSON.stringify(env));
+    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+    Storage.prototype.setItem = () => {};
     });
     await page.reload();
     await page.getByTestId('continue-match-btn').click();

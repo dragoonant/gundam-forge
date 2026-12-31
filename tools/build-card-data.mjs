@@ -5,6 +5,7 @@
  * Every printed number (level, cost, ap, hp, color, traits, link, keywords) is sourced
  * verbatim from docs/sources/cards.json so audit-cards.ts can verify 100% fidelity.
  */
+import { CARD_SUMMARIES } from './card-summaries.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,7 +19,7 @@ for (const c of rawAll) {
 }
 
 /**
- * 12 Authentic 2026 Competitive Meta Decks (exactly 50 cards each, <= 2 colors, <= 4 copies per card number).
+ * 34 Authentic 2026 Competitive Meta Decks (exactly 50 cards each, <= 2 colors, <= 4 copies per card number).
  */
 const DECK_SPECS = [
   {
@@ -566,6 +567,310 @@ const DECK_SPECS = [
       ['GD02-124', 3], // Diva
     ],
   },
+  {
+    // Source: Milwaukee Regional 2026, 1st (500 players)
+    id: 'aquatic-assault',
+    name: 'Aquatic Assault',
+    tagline: "Blue / Purple • Marine mobile suits that bottom-deck small Units, hide Z'Gok and block in packs",
+    colors: ['Blue', 'Purple'],
+    featuredCardId: 'ST11-001',
+    cards: [
+      ['ST11-001', 4], // Char's Z'Gok
+      ['ST11-003', 4], // Zock
+      ['ST11-009', 4], // Kapool
+      ['ST11-007', 4], // Gundam Leopard
+      ['GD01-008', 4], // Guntank
+      ['GD05-050', 4], // Gundam Exia Repair
+      ['ST01-001', 4], // Gundam
+      ['GD03-056', 4], // Gundam Barbatos Adapt
+      ['ST11-008', 4], // Daughseat
+      ['GD03-001', 1], // Gundam NT-1
+      ['ST11-011', 4], // Char Aznable
+      ['ST01-010', 4], // Amuro Ray
+      ['GD01-100', 2], // A Show of Resolve
+      ['ST02-016', 2], // Corsica Base
+      ['ST01-015', 1], // White Base
+    ],
+  },
+  {
+    // Source: China Final 2026, 1st
+    id: 'maxter-fighters',
+    name: 'Gundam Maxter Fighters',
+    tagline: 'Red / White • Special Move Commands fired mid-attack by Maxter, Master and Shining',
+    colors: ['Red', 'White'],
+    featuredCardId: 'GD05-069',
+    cards: [
+      ['GD05-069', 3], // Gundam Maxter
+      ['GD06-064', 3], // Altron Gundam (EW)
+      ['GD05-066', 4], // Shining Gundam
+      ['GD05-072', 3], // Rising Gundam
+      ['GD01-067', 2], // Gundam Aerial Rebuild
+      ['GD05-036', 1], // Haow Gundam
+      ['GD05-033', 4], // Master Gundam
+      ['ST01-011', 1], // Suletta Mercury
+      ['GD05-097', 4], // Domon Kasshu
+      ['GD05-100', 1], // Quatre Raberba Winner
+      ['GD05-089', 3], // Master Asia
+      ['GD05-111', 4], // Airframe Seizure
+      ['GD01-118', 4], // Overflowing Affection
+      ['ST01-014', 1], // Unforeseen Incident
+      ['GD05-110', 4], // Darkness Finger
+      ['GD05-120', 2], // Shining Finger
+      ['GD01-128', 4], // Mining Asteroid Palau
+      ['GD02-129', 2], // Argama
+    ],
+  },
+  {
+    // Source: Indonesia Final 2026, 1st
+    id: 'gyan-neo-zeon',
+    name: 'Gyan & Neo Zeon',
+    tagline: 'Green / Purple • Funnel tokens from Qubeley, Sazabi removal and sturdy Gyan bodies',
+    colors: ['Green', 'Purple'],
+    featuredCardId: 'ST13-001',
+    cards: [
+      ['ST03-008', 4], // Zaku Ⅱ
+      ['ST03-006', 4], // Char's Zaku Ⅱ
+      ['GD02-054', 2], // Gundam Barbatos 1st Form
+      ['GD06-062', 4], // Gyan Hakuji-Packs (GQ)
+      ['GD03-056', 4], // Gundam Barbatos Adapt
+      ['GD02-055', 4], // Gundam Gusion Rebake
+      ['GD06-053', 2], // Xavier's Gyan Hakuji-Packs (GQ)
+      ['GD04-017', 1], // Zeong
+      ['GD06-050', 1], // Legend Gundam
+      ['GD05-049', 4], // Sazabi
+      ['ST13-001', 4], // Qubeley
+      ['ST05-010', 4], // Mikazuki Augus
+      ['GD05-093', 4], // Char Aznable
+      ['ST13-011', 3], // Haman Karn
+      ['GD05-114', 1], // Widespread Annihilation
+      ['GD05-129', 4], // Axis
+    ],
+  },
+  {
+    // Source: Milwaukee Regional 2026, 2nd (500 players)
+    id: 'tekkadan-heavy',
+    name: 'Tekkadan Heavy',
+    tagline: 'Blue / Purple • Barbatos and Flauros clear small Units while Strike Freedom closes',
+    colors: ['Blue', 'Purple'],
+    featuredCardId: 'GD05-060',
+    cards: [
+      ['ST05-004', 4], // Graze Custom
+      ['ST05-006', 4], // Hyakuren
+      ['GD02-054', 4], // Gundam Barbatos 1st Form
+      ['GD03-056', 4], // Gundam Barbatos Adapt
+      ['GD03-050', 3], // Gundam Barbatos Lupus
+      ['GD05-005', 4], // Strike Rouge (Ootori)
+      ['GD05-002', 4], // Strike Freedom Gundam
+      ['GD05-058', 2], // Shiden Custom (Ryusei-Go)
+      ['GD05-060', 2], // Gundam Flauros (Ryusei-Go)
+      ['GD02-055', 4], // Gundam Gusion Rebake
+      ['GD05-081', 4], // Kira Yamato
+      ['ST05-010', 4], // Mikazuki Augus
+      ['GD05-114', 2], // Widespread Annihilation
+      ['GD01-100', 1], // A Show of Resolve
+      ['GD05-129', 3], // Axis
+      ['ST05-015', 1], // Isaribi
+    ],
+  },
+  {
+    // Source: Brisbane Regional 2026, 1st (166 players)
+    id: 'aerial-rick-dias',
+    name: 'Aerial & Rick Dias',
+    tagline: 'Red / White • Aerial burns the board on every attack behind a wall of Blockers',
+    colors: ['Red', 'White'],
+    featuredCardId: 'ST13-006',
+    cards: [
+      ['GD04-068', 4], // Silver Bullet
+      ['ST13-006', 4], // Gundam Aerial
+      ['GD01-086', 4], // Gundam Lfrith
+      ['GD02-079', 4], // Rick Dias
+      ['ST04-006', 3], // Aegis Gundam
+      ['GD03-035', 1], // GFreD
+      ['GD01-066', 4], // Justice Gundam
+      ['ST13-012', 4], // Suletta Mercury
+      ['ST04-011', 4], // Athrun Zala
+      ['GD01-118', 4], // Overflowing Affection
+      ['GD05-110', 4], // Darkness Finger
+      ['ST03-013', 3], // Close Combat
+      ['ST04-012', 2], // Striker Pack
+      ['GD04-109', 2], // Overwhelming Pressure
+      ['GD02-126', 3], // Shuji's Hideout
+    ],
+  },
+  {
+    // Source: Utrecht Regional 2026, 2nd
+    id: 'league-militaire',
+    name: 'League Militaire',
+    tagline: 'Blue / White • V-Dash rests enemies with help from its squad, then breaches the shields',
+    colors: ['Blue', 'White'],
+    featuredCardId: 'GD04-006',
+    cards: [
+      ['GD04-016', 4], // Zoloat (League Militaire)
+      ['GD02-079', 4], // Rick Dias
+      ['GD06-064', 4], // Altron Gundam (EW)
+      ['GD04-003', 4], // Victory Gundam
+      ['ST04-001', 4], // Aile Strike Gundam
+      ['GD04-006', 4], // V-Dash Gundam
+      ['GD05-002', 4], // Strike Freedom Gundam
+      ['ST04-010', 4], // Kira Yamato
+      ['GD04-081', 4], // Üso Ewin
+      ['GD05-081', 4], // Kira Yamato
+      ['GD01-118', 4], // Overflowing Affection
+      ['ST01-014', 1], // Unforeseen Incident
+      ['GD04-117', 1], // Graceful Demeanor
+      ['GD04-121', 4], // Reineforce Jr.
+    ],
+  },
+  {
+    // Source: Egman Events Triple Win-A-Box, 3rd
+    id: 'banshee-throne',
+    name: 'Banshee & Throne',
+    tagline: 'Purple / Red • Fills the trash, then spends it on First Strike and Suppression',
+    colors: ['Purple', 'Red'],
+    featuredCardId: 'ST12-006',
+    cards: [
+      ['ST12-006', 4], // Unicorn Gundam 02 Banshee (Destroy Mode)
+      ['GD03-056', 4], // Gundam Barbatos Adapt
+      ['GD01-051', 4], // Kshatriya
+      ['GD03-063', 4], // 0 Gundam
+      ['GD05-050', 4], // Gundam Exia Repair
+      ['GD02-055', 2], // Gundam Gusion Rebake
+      ['GD01-044', 4], // Kshatriya
+      ['ST13-008', 4], // Gundam Throne Zwei
+      ['GD02-054', 4], // Gundam Barbatos 1st Form
+      ['ST12-012', 4], // Ple-Twelve
+      ['ST05-010', 4], // Mikazuki Augus
+      ['GD01-093', 4], // Marida Cruz
+      ['ST04-016', 4], // Vesalius
+    ],
+  },
+  {
+    // Source: 3v3 ArkCS, 1 November 2026, 1st (7-1)
+    id: 'orb-akatsuki',
+    name: 'Orb Akatsuki',
+    tagline: 'Blue / White • Orb Units discount Akatsuki, slip past Blockers and shrug off small hits',
+    colors: ['Blue', 'White'],
+    featuredCardId: 'GD05-004',
+    cards: [
+      ['GD05-015', 4], // M1 Astray Shrike
+      ['GD05-003', 4], // Waldfeld's Murasame
+      ['GD05-016', 4], // Murasame
+      ['GD06-016', 4], // Dom Trooper
+      ['GD06-064', 1], // Altron Gundam (EW)
+      ['GD05-010', 4], // Kira's Strike Rouge
+      ['GD05-004', 4], // Akatsuki (Oowashi)
+      ['GD01-066', 2], // Justice Gundam
+      ['GD06-002', 1], // Infinite Justice Gundam
+      ['GD05-002', 2], // Strike Freedom Gundam
+      ['GD05-082', 4], // Andrew Waldfeld
+      ['GD05-081', 4], // Kira Yamato
+      ['GD06-082', 3], // Athrun Zala
+      ['GD01-118', 4], // Overflowing Affection
+      ['GD01-100', 1], // A Show of Resolve
+      ['GD05-123', 3], // Archangel
+      ['GD01-129', 1], // Kusanagi
+    ],
+  },
+  {
+    // Source: BANDAI Card Games Fest Hong Kong 2026, 3rd
+    id: 'endless-waltz-team',
+    name: 'Endless Waltz Team',
+    tagline: 'Green / White • The five G Team Gundams rest and weaken enemies, then strike together',
+    colors: ['Green', 'White'],
+    featuredCardId: 'GD05-079',
+    cards: [
+      ['GD05-077', 4], // Leo
+      ['ST03-008', 4], // Zaku Ⅱ
+      ['GD01-030', 3], // Rick Dom
+      ['GD05-079', 4], // Gundam Heavyarms Custom (EW)
+      ['GD06-064', 2], // Altron Gundam (EW)
+      ['GD06-073', 3], // Wing Gundam Zero (EW)
+      ['GD05-071', 3], // Gundam Sandrock Custom (EW)
+      ['GD06-068', 3], // Gundam Heavyarms Custom (EW)
+      ['ST02-001', 4], // Wing Gundam
+      ['GD05-067', 3], // Wing Gundam Zero (EW)
+      ['GD05-098', 2], // Heero Yuy
+      ['GD05-100', 4], // Quatre Raberba Winner
+      ['ST02-010', 4], // Heero Yuy
+      ['GD06-120', 2], // Hoping for Peace
+      ['GD01-109', 2], // The Path to Victory or Defeat
+      ['GD01-126', 3], // Underground Desert Base
+    ],
+  },
+  {
+    // Source: BANDAI Card Games Fest Hong Kong 2026, 4th
+    id: 'federation-swarm',
+    name: 'Federation Swarm',
+    tagline: 'Blue / Green • Cheap Federation suits in numbers, backed by the original Gundam',
+    colors: ['Blue', 'Green'],
+    featuredCardId: 'GD06-009',
+    cards: [
+      ['GD01-015', 4], // Ball
+      ['GD06-013', 4], // Zaku Ⅱ F2 (EFSF)
+      ['GD01-008', 4], // Guntank
+      ['GD05-027', 4], // Jegan
+      ['GD06-014', 4], // GM Type C
+      ['ST03-008', 4], // Zaku Ⅱ
+      ['GD01-016', 4], // Jegan
+      ['GD01-018', 4], // ReZEL
+      ['GD06-009', 2], // GM Custom
+      ['ST01-001', 4], // Gundam
+      ['ST01-010', 4], // Amuro Ray
+      ['GD05-105', 4], // Exclusively Defense-Oriented Policy
+      ['GD04-122', 4], // Jaburo
+    ],
+  },
+  {
+    // Source: Local Newtype Challenge 2026, 1st (4-0)
+    id: 'titans-jupitris',
+    name: 'Titans of Jupitris',
+    tagline: 'Blue / White • The-O and Messala hold the line while Scirocco drains enemy AP',
+    colors: ['Blue', 'White'],
+    featuredCardId: 'GD03-003',
+    cards: [
+      ['GD01-086', 3], // Gundam Lfrith
+      ['GD02-079', 3], // Rick Dias
+      ['GD06-064', 3], // Altron Gundam (EW)
+      ['ST01-001', 3], // Gundam
+      ['GD03-008', 4], // Bolinoak Sammahn
+      ['GD03-003', 4], // Messala
+      ['GD03-002', 4], // The-O
+      ['ST14-005', 2], // G-Falcon DX
+      ['ST01-010', 4], // Amuro Ray
+      ['ST14-011', 4], // Paptimus Scirocco
+      ['GD03-084', 3], // Paptimus Scirocco
+      ['GD01-118', 4], // Overflowing Affection
+      ['ST01-014', 2], // Unforeseen Incident
+      ['GD04-117', 1], // Graceful Demeanor
+      ['GD06-120', 2], // Hoping for Peace
+      ['GD02-129', 2], // Argama
+      ['ST14-016', 2], // Gryphios 2
+    ],
+  },
+  {
+    // Source: Store event 2026, 1st
+    id: 'phantom-pain',
+    name: 'Phantom Pain',
+    tagline: 'Red / Purple • Stolen Gundams that force discards, then flood in at a discount',
+    colors: ['Red', 'Purple'],
+    featuredCardId: 'GD05-034',
+    cards: [
+      ['ST11-009', 4], // Kapool
+      ['GD05-050', 4], // Gundam Exia Repair
+      ['GD06-047', 4], // Windam
+      ['GD05-034', 4], // Gaia Gundam
+      ['GD05-039', 2], // Chaos Gundam
+      ['GD05-040', 4], // Abyss Gundam
+      ['GD05-047', 4], // Exass
+      ['GD05-041', 2], // Gaia Gundam (MA Mode)
+      ['GD05-046', 4], // Abyss Gundam (MA Mode)
+      ['ST11-010', 2], // Abyss Gundam
+      ['GD06-041', 4], // Neo Lorrnoke's Windam (Jet Striker)
+      ['GD05-090', 4], // Stellar Loussier
+      ['GD05-092', 4], // Auel Neider
+      ['GD06-092', 4], // Neo Lorrnoke
+    ],
+  },
 ];
 
 // Validate deck specs & collect unique card IDs
@@ -657,7 +962,7 @@ const cardRecords = [...uniqueIds].sort().map(id => {
   const pilotName = extractCommandPilotName(raw);
   return {
     id: raw.card_number,
-    name: raw.name,
+    name: raw.name.replace(/\u200b/g, ''),
     setCode: raw.set_code,
     rarity: raw.rarity,
     type: raw.card_type, // UNIT | PILOT | COMMAND | BASE
@@ -673,7 +978,7 @@ const cardRecords = [...uniqueIds].sort().map(id => {
     timings: raw.timing_markers || [],
     commandPilotName: pilotName,
     sourceTitle: raw.source_title || '',
-    summary: cleanRulesSummary(raw),
+    summary: CARD_SUMMARIES[id] ?? cleanRulesSummary(raw),
   };
 });
 
@@ -871,10 +1176,64 @@ export const TOKENS: Record<string, TokenDef> = {
     traits: ['Zeon'],
     keywords: [],
   },
+  'T-TALLGEESE': {
+    id: 'T-TALLGEESE',
+    name: 'Tallgeese',
+    kind: 'UNIT_TOKEN',
+    ap: 4,
+    hp: 2,
+    traits: ['OZ'],
+    keywords: [],
+  },
+  'T-LEO': {
+    id: 'T-LEO',
+    name: 'Leo',
+    kind: 'UNIT_TOKEN',
+    ap: 1,
+    hp: 1,
+    traits: ['OZ'],
+    keywords: [],
+  },
+  'T-AILE-STRIKE': {
+    id: 'T-AILE-STRIKE',
+    name: 'Aile Strike Gundam',
+    kind: 'UNIT_TOKEN',
+    ap: 3,
+    hp: 3,
+    traits: ['Earth Alliance'],
+    keywords: [{ name: 'Blocker' }],
+  },
+  'T-SWORD-STRIKE': {
+    id: 'T-SWORD-STRIKE',
+    name: 'Sword Strike Gundam',
+    kind: 'UNIT_TOKEN',
+    ap: 4,
+    hp: 2,
+    traits: ['Earth Alliance'],
+    keywords: [{ name: 'Blocker' }],
+  },
+  'T-LAUNCHER-STRIKE': {
+    id: 'T-LAUNCHER-STRIKE',
+    name: 'Launcher Strike Gundam',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 4,
+    traits: ['Earth Alliance'],
+    keywords: [{ name: 'Blocker' }],
+  },
+  'T-FUNNEL': {
+    id: 'T-FUNNEL',
+    name: 'Bit / Funnel',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 2,
+    traits: ['Long-Range Weapon'],
+    keywords: [],
+  },
 };
 `;
 
-const decksTs = `// 22 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+const decksTs = `// 34 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
 import type { CardColor } from './cards.ts';
 
 export interface DeckEntry {

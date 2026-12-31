@@ -46,6 +46,10 @@ export interface ExpansionHelpers {
     filter: (c: CardDef) => boolean,
     restDestination?: 'bottom' | 'trash'
   ) => void;
+  /** Runs a Command's 【Main】 effect without playing the card. */
+  resolveCommand: (state: GameState, seat: Seat, cardId: string) => void;
+  /** Runs one of the shared follow-up handlers straight away on the given targets. */
+  resolveShared: (state: GameState, seat: Seat, handler: string, data: Record<string, unknown>, ids: string[]) => void;
 }
 
 // ============================================================
@@ -748,7 +752,7 @@ export function onExpansionBaseDeployed(
           min: 1,
           max: 1,
           options: opts,
-          continuation: { handler: 'DESTROY_ENEMY_UNITS', data: { via: cardId } },
+          continuation: { handler: 'DESTROY_ENEMY_UNIT', data: { via: cardId } },
         });
       }
     }
@@ -1571,7 +1575,7 @@ export function handleExpansionTrigger(
             min: 1,
             max: 1,
             options: opts,
-            continuation: { handler: 'DESTROY_ENEMY_UNITS', data: { via: 'GD03-049' } },
+            continuation: { handler: 'DESTROY_ENEMY_UNIT', data: { via: 'GD03-049' } },
           });
         }
       }
@@ -2088,7 +2092,7 @@ export function resolveExpansionPendingChoice(
             min: 1,
             max: 1,
             options: opts,
-            continuation: { handler: 'DESTROY_ENEMY_UNITS', data: { via: 'GD03-054' } },
+            continuation: { handler: 'DESTROY_ENEMY_UNIT', data: { via: 'GD03-054' } },
           });
         }
       }

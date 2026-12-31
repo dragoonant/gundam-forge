@@ -48,6 +48,24 @@ import {
   resolveExpansionPendingChoice,
   type ExpansionHelpers,
 } from './effectsExpansion.ts';
+import {
+  executeTournamentActivate,
+  getTournamentActivates,
+  handleTournamentBurst,
+  handleTournamentTrigger,
+  observeUnitDeployed,
+  observeUnitPaired,
+  onTournamentAttack,
+  onTournamentBaseDeployed,
+  onTournamentBattleKo,
+  onTournamentPilotAttack,
+  onTournamentPilotPaired,
+  onTournamentUnitDeployed,
+  onTournamentUnitDestroyed,
+  onTournamentUnitPaired,
+  resolveTournamentChoice,
+  resolveTournamentCommand,
+} from './effectsTournament.ts';
 
 export interface ActivateOption {
   sourceUid: string;
@@ -200,7 +218,7 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
   const isMain = state.phase === 'main' && state.activeSeat === seat;
 
   // Expansion activated abilities (supports both Main and Battle Action windows)
-  out.push(...getExpansionActivates(state, seat));
+  out.push(...getExpansionActivates(state, seat), ...getTournamentActivates(state, seat));
   if (!isMain) return out;
 
   // Units
@@ -386,6 +404,7 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
 
 function runActivateAbility(state: GameState, seat: Seat, sourceUid: string, abilityKey: string): void {
   if (executeExpansionActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
+  if (executeTournamentActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
 
@@ -801,6 +820,7 @@ function runCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst
       return;
     }
     default:
+      if (resolveTournamentCommand(state, seat, cardId, EXP_HELPERS)) return;
       resolveExpansionCommand(state, seat, cardId, viaBurst, EXP_HELPERS);
       return;
   }
@@ -1067,6 +1087,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onTournamentBaseDeployed(state, seat, cardId);
           onExpansionBaseDeployed(state, seat, cardId, EXP_HELPERS);
           return;
       }
@@ -1079,6 +1100,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
       const fromZone = data.fromZone as 'hand' | 'trash' | 'deck';
       const u = p.units.find(x => x.uid === unitUid);
       if (!u) return;
+      observeUnitDeployed(state, seat, u);
 
       switch (cardId) {
         case 'GD01-024': { // Wing Gundam Zero: Deal 3 damage to ALL Units Lv <= 5 (both sides!)
@@ -1127,6 +1149,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           }
           return;
         }
+        case 'GD03-056':
         case 'GD02-055': // Gundam Gusion Rebake: Choose 1 friendly Unit and 1 enemy Unit, deal 1 dmg to them
         case 'GD06-054': { // GFreD Lv7: You may choose 1 friendly Unit and 1 enemy Unit, deal 1 dmg to them
           if (p.units.length > 0 && opp.units.length > 0) {
@@ -1387,6 +1410,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onTournamentUnitDeployed(state, seat, u, EXP_HELPERS);
           onExpansionUnitDeployed(state, seat, u, EXP_HELPERS);
           return;
       }
@@ -1414,6 +1438,8 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           pushTrigger(state, seat, 'GD01_065_PAIR_DEBUFF', { sourceUid: fu.uid });
         }
       }
+
+      observeUnitPaired(state, seat, linked);
 
       // Queue Pilot-side When Paired / When Linked triggers
       pushTrigger(state, seat, 'ON_PILOT_PAIRED_EFFECT', { unitUid, pilotCardId, linked });
@@ -1639,6 +1665,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onTournamentUnitPaired(state, seat, u, EXP_HELPERS);
           onExpansionUnitPaired(state, seat, u, pilotCardId, EXP_HELPERS);
           return;
       }
@@ -1859,6 +1886,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           }
           return;
         default:
+          onTournamentPilotPaired(state, seat, u, pilotCardId, linked, EXP_HELPERS);
           handleExpansionTrigger(state, seat, 'EXP_PILOT_PAIR_TRIGGER', { unitUid, pilotCardId, linked }, EXP_HELPERS);
           return;
       }
@@ -2108,6 +2136,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         }
         default:
+          onTournamentAttack(state, seat, u, EXP_HELPERS);
           onExpansionAttack(state, seat, u, EXP_HELPERS);
           return;
       }
@@ -2216,6 +2245,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           }
           return;
         default:
+          onTournamentPilotAttack(state, seat, u, pilotCardId, EXP_HELPERS);
           handleExpansionTrigger(state, seat, 'EXP_PILOT_ATTACK_TRIGGER', { unitUid: attackerUid, pilotCardId }, EXP_HELPERS);
           return;
       }
@@ -2231,6 +2261,8 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
       const sourceSeat = data.sourceSeat as Seat;
       const sourceTraits = (data.sourceTraits as string[]) ?? [];
       const unitTraits = (data.unitTraits as string[]) ?? [];
+
+      onTournamentUnitDestroyed(state, seat, data);
 
       // Pilot Destroyed trigger: ST07-010 Tieria Erde (opponent's turn & CB Unit -> draw 1)
       if (pilotCardId === 'ST07-010' && state.activeSeat !== seat && unitTraits.includes('CB')) {
@@ -2485,6 +2517,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
     }
 
     default:
+      if (handleTournamentTrigger(state, seat, handler, EXP_HELPERS)) return;
       handleExpansionTrigger(state, seat, handler, data, EXP_HELPERS);
       return;
   }
@@ -2523,6 +2556,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
       }
       logEvent(state, 'BURST_TRIGGER', seat, `Player ${seat + 1} activated 【Burst】 on ${def.name}!`, { cardId });
       if (handleExpansionBurst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
+      if (handleTournamentBurst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
       if (def.type === 'PILOT') {
         // GD05-089 Master Asia: If >=3 MF cards in trash, may deploy as 3/3 Unit instead
         if (
@@ -3199,7 +3233,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
 
     case 'DECK_BOTTOM_ENEMY_UNIT': {
       const uid = choiceIds[0];
-      if (uid) returnUnitToDeckBottom(state, oppSeat, uid, 'GD05-002');
+      if (uid) returnUnitToDeckBottom(state, oppSeat, uid, (data.via as string | undefined) ?? 'GD05-002');
       return;
     }
 
@@ -3223,6 +3257,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
     }
 
     case 'NU_DAMAGE_BATTLE': {
+      const battleVia = (data.via as string | undefined) ?? 'GD05-017';
       const srcU = p.units.find(x => x.uid === (data.sourceUid as string));
       const targetU = opp.units.find(x => x.uid === choiceIds[0]);
       if (!srcU || !targetU) return;
@@ -3249,7 +3284,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
           sourceCardId: srcU.cardId,
           sourceLevel: sStats.level,
           sourceAp: sStats.ap,
-          via: 'GD05-017',
+          via: battleVia,
         });
         targetDied = r1.destroyed;
         if (!targetDied && state.winner === null) {
@@ -3261,7 +3296,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
             sourceCardId: targetU.cardId,
             sourceLevel: tStatsAfter.level,
             sourceAp: tStatsAfter.ap,
-            via: 'GD05-017',
+            via: battleVia,
           });
         }
       } else {
@@ -3272,7 +3307,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
           sourceCardId: srcU.cardId,
           sourceLevel: sStats.level,
           sourceAp: sStats.ap,
-          via: 'GD05-017',
+          via: battleVia,
           deferDestroy: true,
         });
         const r2 = dealDamageToUnit(state, seat, srcU.uid, tStats.ap, {
@@ -3282,7 +3317,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
           sourceCardId: targetU.cardId,
           sourceLevel: tStats.level,
           sourceAp: tStats.ap,
-          via: 'GD05-017',
+          via: battleVia,
           deferDestroy: true,
         });
         targetDied = r1.destroyed;
@@ -3392,6 +3427,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
     }
 
     default:
+      if (resolveTournamentChoice(state, seat, handler, data, choiceIds, EXP_HELPERS)) return;
       resolveExpansionPendingChoice(state, seat, handler, data, choiceIds, EXP_HELPERS);
       return;
   }
@@ -3448,6 +3484,7 @@ export function onAttackerDestroyedEnemyUnit(
 
   // Expansion on-battle-KO triggers (Epyon untap, Zechs draw, Yzak draw, Zeta Red burn, Penelope Flight rest)
   onExpansionAttackerDestroyedEnemyUnit(state, attackerSeat, attacker, isBattle);
+  onTournamentBattleKo(state, attackerSeat, attacker);
 }
 
 export function triggerEndStepEffects(state: GameState, seat: Seat): void {
@@ -3488,6 +3525,14 @@ const EXP_HELPERS: ExpansionHelpers = {
   handOptions,
   startLookAndPick: (state, seat, count, sourceCardId, prompt, filter, restDestination = 'bottom') => {
     startLookTopDeck(state, seat, count, sourceCardId, prompt, filter, restDestination === 'trash' ? 'trash' : 'bottom_random');
+  },
+  resolveCommand: (state, seat, cardId) => resolveCommandEffect(state, seat, cardId, false),
+  resolveShared: (state, seat, handler, data, ids) => {
+    state.pending = {
+      id: 'shared', seat, kind: 'SELECT_TARGET', prompt: '', min: 0, max: ids.length, options: [],
+      continuation: { handler, data },
+    };
+    runPendingChoice(state, ids);
   },
 };
 

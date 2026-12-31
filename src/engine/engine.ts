@@ -220,7 +220,7 @@ function hasPlayableActionCommand(state: GameState, seat: Seat): boolean {
       return true;
     }
   }
-  if (state.phase === 'battle_action' && getLegalActivates(state, seat).length > 0) {
+  if (getLegalActivates(state, seat).length > 0) {
     return true;
   }
   return false;
@@ -532,6 +532,8 @@ function checkHandLimitAndAdvanceTurn(state: GameState): void {
   // Cleanup Step: expire "during this turn" effects & reset Once per Turn flags for BOTH players (audit #5!)
   for (const s of [0, 1] as Seat[]) {
     state.players[s].penelopeRestOnKillThisTurn = false;
+    state.players[s].neoZeonSacrificeThisTurn = false;
+    state.players[s].madeEnemyDiscardThisTurn = false;
     if (state.players[s].base) {
       state.players[s].base!.usedAbilitiesThisTurn = [];
     }
@@ -644,10 +646,8 @@ export function legalActions(state: GameState): Action[] {
         actions.push({ type: 'PLAY_COMMAND', cardUid: c.uid });
       }
     }
-    if (state.phase === 'battle_action') {
-      for (const act of getLegalActivates(state, prio)) {
-        actions.push({ type: 'ACTIVATE_ABILITY', sourceUid: act.sourceUid, abilityKey: act.abilityKey });
-      }
+    for (const act of getLegalActivates(state, prio)) {
+      actions.push({ type: 'ACTIVATE_ABILITY', sourceUid: act.sourceUid, abilityKey: act.abilityKey });
     }
     return actions;
   }
@@ -989,6 +989,18 @@ export function apply(prevState: GameState, action: Action): GameState {
         state.battle.actionPrioritySeat = otherSeat(prio);
         if (state.pending === null) tryAutoPassBattleAction(state);
       }
+    }
+    return state;
+  }
+
+  if (action.type === 'ACTIVATE_ABILITY' && state.phase === 'end_action') {
+    const prio = state.endActionPrioritySeat;
+    executeActivateAbility(state, prio, action.sourceUid, action.abilityKey);
+    processTriggerQueue(state);
+    if (state.winner === null) {
+      state.endActionConsecutivePasses = 0;
+      state.endActionPrioritySeat = otherSeat(prio);
+      if (state.pending === null) tryAutoPassEndAction(state);
     }
     return state;
   }

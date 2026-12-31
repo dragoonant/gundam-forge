@@ -55,6 +55,7 @@ export interface ActiveAttackRule {
   maxTargetAp?: number;
   anyActive?: boolean;
   damagedOnly?: boolean;
+  apAtMostOwn?: boolean; // target AP no higher than the attacker's own AP
 }
 
 export interface BaseInPlay {
@@ -91,6 +92,8 @@ export interface PlayerState {
   drewWithEffectThisTurn: boolean;
   activatedSpecialMoveThisTurn: boolean;
   penelopeRestOnKillThisTurn?: boolean;
+  neoZeonSacrificeThisTurn?: boolean; // own Unit destroyed by own (Neo Zeon) effect
+  madeEnemyDiscardThisTurn?: boolean; // opponent discarded because of this player's effect
   usedGlobalOncePerTurn: string[];
 }
 

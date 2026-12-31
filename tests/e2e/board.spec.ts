@@ -42,6 +42,8 @@ async function openFullBoard(page: Page) {
       p.resources = Array.from({ length: 15 }, (_, i) => ({ uid: `fb-r${seat}-${i}`, isEx: i >= 10, rested: i % 4 === 0 }));
     }
     localStorage.setItem('gf-save', JSON.stringify(env));
+    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+    Storage.prototype.setItem = () => {};
   });
   await page.reload();
   await page.getByTestId('continue-match-btn').click();
@@ -131,7 +133,7 @@ test.describe('Battle board (Rules 28, 30, 39)', () => {
     for (const label of [/^DECK: \d/, /^TRASH: 9 cards, top card/, /^EXILE: 3/, /^FOE TRASH: 9/, /^FOE EXILE: 3/]) {
       await page.getByRole('button', { name: label }).click();
       await expect(page.getByTestId('pile-viewer-modal')).toBeVisible();
-      await page.getByRole('button', { name: 'CLOSE' }).click();
+      await page.getByTestId('pile-viewer-modal').getByRole('button', { name: 'CLOSE' }).click();
     }
     // The enemy draw pile only ever gives its count
     await page.getByRole('button', { name: /^FOE DECK: \d/ }).click();

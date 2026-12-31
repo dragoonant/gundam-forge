@@ -38,6 +38,8 @@ async function openBoard(page: Page, setup: Setup) {
     s.players[1].hand = (cfg.foeHand ?? []).map((id, i) => ({ uid: `h1-${i}`, cardId: id, owner: 1 }));
     for (const p of s.players) p.resources = Array.from({ length: 8 }, (_, i) => ({ uid: `${p.base?.uid}-r${i}`, isEx: false, rested: false }));
     localStorage.setItem('gf-save', JSON.stringify(env));
+    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+    Storage.prototype.setItem = () => {};
   }, setup);
   await page.reload();
   await page.getByTestId('continue-match-btn').click();

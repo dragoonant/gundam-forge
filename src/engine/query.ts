@@ -1,6 +1,7 @@
 import { CARDS, type CardDef, type KeywordSpec } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
 import { countActiveResources, countTotalResources } from './resources.ts';
+import { canTournamentCommandResolve } from './effectsTournament.ts';
 import type { ActiveAttackRule, EffectiveUnitStats, GameState, Seat, UnitInPlay } from './types.ts';
 
 export function otherSeat(seat: Seat): Seat {
@@ -65,6 +66,8 @@ export function matchesPilotName(pilotName: string, reqName: string): boolean {
   if (pilotName.startsWith(`${reqName} (`)) return true;
   if (pilotName.startsWith(`${reqName} & `)) return true;
   if (pilotName === 'Vidar' && reqName === 'Gaelio Bauduin') return true;
+  if (pilotName === 'Neo Lorrnoke' && reqName === 'Mu La Flaga') return true;
+  if (pilotName === 'Ple-Twelve' && reqName === 'Marida Cruz') return true;
   return false;
 }
 
@@ -271,6 +274,15 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     case 'ST08-008': // Gustav Karl Type-00: While >=3 enemy Units in play, gains <Blocker>.
       if (opp.units.length >= 3) blocker = true;
       break;
+    case 'GD06-014': // While >=3 enemy Units in play, gains <Blocker>.
+      if (opp.units.length >= 3) blocker = true;
+      break;
+    case 'GD03-008': // During Pair: gains <Repair 2>.
+      if (isPaired) repair += 2;
+      break;
+    case 'ST11-003': // While another (Marine) Unit is in play, gains <Blocker>.
+      if (hasFriendlyUnitMatching(state, seat, u => unitHasTrait(u, 'Marine'), unit.uid)) blocker = true;
+      break;
     default:
       break;
   }
@@ -283,6 +295,9 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
           rawAp += 1;
           maxHp += 1;
         }
+        break;
+      case 'GD05-082': // Andrew Waldfeld: During Link, gains <Repair 2>.
+        if (linked) repair += 2;
         break;
       case 'GD01-089': // Riddhe Marcenas (Blue): While this Unit has <Repair>, it gets AP+1.
         if (repair > 0) rawAp += 1;
@@ -324,6 +339,7 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     unit.cantAttackPlayerThisTurn ||
     unit.cardId === 'ST01-009' || // Zowort
     unit.cardId === 'GD05-075' || // Royal Gundam
+    unit.cardId === 'GD04-016' ||
     unit.cardId === 'T-PARTS'; // League Militaire Parts token
 
   let canAttackActiveRule: ActiveAttackRule | null = unit.canAttackActiveThisTurn;
@@ -342,6 +358,7 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     state.phase === 'main' &&
     !unit.rested &&
     !unit.cantAttackThisTurn &&
+    unit.cardId !== 'T-FUNNEL' &&
     (!deployedThisTurn || linked || unit.canAttackOnDeployTurn || restedDeployRush);
 
   return {
@@ -372,7 +389,7 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   };
 }
 
-function mergeActiveRule(a: ActiveAttackRule | null, b: ActiveAttackRule): ActiveAttackRule {
+export function mergeActiveRule(a: ActiveAttackRule | null, b: ActiveAttackRule): ActiveAttackRule {
   if (!a) return b;
   if (a.anyActive || b.anyActive) return { anyActive: true };
   return {
@@ -383,6 +400,7 @@ function mergeActiveRule(a: ActiveAttackRule | null, b: ActiveAttackRule): Activ
       ? Math.max(a.maxTargetAp ?? -1, b.maxTargetAp ?? -1)
       : undefined,
     damagedOnly: a.damagedOnly || b.damagedOnly || undefined,
+    apAtMostOwn: a.apAtMostOwn || b.apAtMostOwn || undefined,
   };
 }
 
@@ -413,6 +431,19 @@ export function getEffectivePlayCost(
       const oppCount = state.players[otherSeat(seat)].units.length;
       level = Math.max(0, level - oppCount);
       cost = Math.max(0, cost - oppCount);
+    }
+  }
+
+  if (fromZone === 'hand') {
+    const own = state.players[seat];
+    if (cardId === 'GD01-016' && own.units.filter(u => unitHasTrait(u, 'Earth Federation', state, seat)).length >= 2) {
+      cost = Math.max(0, cost - 1);
+    }
+    if (cardId === 'GD05-041' && own.madeEnemyDiscardThisTurn) cost = Math.max(0, cost - 2);
+    if (cardId === 'GD05-004' && !own.units.some(u => getCardOrTokenMeta(u.cardId).level >= 6)) {
+      const orb = own.units.filter(u => unitHasTrait(u, 'Orb', state, seat)).length;
+      level = Math.max(0, level - orb);
+      cost = Math.max(0, cost - orb);
     }
   }
 
@@ -448,6 +479,7 @@ export function canAttackTarget(
     return { ok: false, reason: 'Attacks can only be declared during your Main Phase.' };
   }
   if (unit.rested) return { ok: false, reason: 'This Unit is already rested.' };
+  if (unit.cardId === 'T-FUNNEL') return { ok: false, reason: 'This token cannot attack.' };
   if (unit.cantAttackThisTurn) return { ok: false, reason: 'This Unit cannot attack this turn.' };
 
   const deployedThisTurn = unit.deployedTurn === state.turn;
@@ -480,6 +512,14 @@ export function canAttackTarget(
   const opp = state.players[oppSeat];
   const enemy = opp.units.find(u => u.uid === target.unitUid);
   if (!enemy) return { ok: false, reason: 'Target enemy Unit is no longer in play.' };
+  // ST11-001: During Pair, with 2 or more other (Marine) Units, it can't be chosen as an attack target.
+  if (
+    enemy.cardId === 'ST11-001' &&
+    enemy.pilot !== null &&
+    opp.units.filter(x => x.uid !== enemy.uid && unitHasTrait(x, 'Marine', state, oppSeat)).length >= 2
+  ) {
+    return { ok: false, reason: 'Its (Marine) allies stop that Unit from being attacked.' };
+  }
   if (enemy.rested) return { ok: true };
 
   // Q524: Blast Impulse / Michaelis deploy-turn attack may ONLY target a rested enemy Unit
@@ -492,6 +532,7 @@ export function canAttackTarget(
   if (!rule) return { ok: false, reason: 'You can only attack rested enemy Units.' };
   const eStats = getEffectiveStats(state, oppSeat, enemy);
   if (rule.anyActive) return { ok: true };
+  if (rule.apAtMostOwn && eStats.ap <= stats.ap) return { ok: true };
   if (rule.damagedOnly && enemy.damage > 0) return { ok: true };
   if (rule.maxTargetLv !== undefined && eStats.level <= rule.maxTargetLv) return { ok: true };
   if (rule.maxTargetAp !== undefined && eStats.ap <= rule.maxTargetAp) return { ok: true };
@@ -517,6 +558,8 @@ export function canCommandTargetExist(state: GameState, seat: Seat, cardId: stri
   // Q100: Cannot play a card if it requires a target and no legal target exists.
   const p = state.players[seat];
   const opp = state.players[otherSeat(seat)];
+  const tournament = canTournamentCommandResolve(state, seat, cardId);
+  if (tournament !== null) return tournament;
   switch (cardId) {
     case 'GD01-099':
       return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);

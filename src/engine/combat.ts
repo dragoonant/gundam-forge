@@ -1,5 +1,6 @@
 import { CARDS } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
+import { onTournamentBaseDestroyed, onTournamentEffectKo, onTournamentShieldDestroyed } from './effectsTournament.ts';
 import {
   getCardOrTokenMeta,
   getEffectiveStats,
@@ -236,7 +237,7 @@ export function deployUnitToken(
     tempKeywordsTurn: [],
     tempKeywordsBattle: [],
     damageReductionNextTurn: 0,
-    cantPairPilot: tokenId === 'T-WIRE-ARM',
+    cantPairPilot: tokenId === 'T-WIRE-ARM' || tokenId === 'T-FUNNEL',
     drawOnDestroyThisTurn: false,
   };
   p.units.push(unit);
@@ -432,6 +433,12 @@ export function dealDamageToUnit(
     dmg = Math.max(0, dmg - (u.damageReductionBattle ?? 0));
   }
 
+  if (!ctx.isBattle && isEnemySource) {
+    if (u.cardId === 'GD04-068') dmg = Math.max(0, dmg - 3);
+    // GD05-123: on the opponent's turn, (Orb) Units ignore enemy effect damage of 2 or less.
+    if (dmg <= 2 && state.activeSeat !== targetSeat && p.base?.cardId === 'GD05-123' && stats.traits.includes('Orb')) dmg = 0;
+  }
+
   const viaDef = ctx.via && CARDS[ctx.via] ? CARDS[ctx.via] : null;
   const viaPrefix = viaDef ? `${viaDef.name} → ` : '';
 
@@ -504,7 +511,9 @@ export function dealDamageToUnit(
 
   const lethal = forceDestroy || u.damage >= stats.maxHp;
   if (lethal && !ctx.deferDestroy) {
-    destroyUnit(state, targetSeat, u.uid, ctx.isBattle ? 'battle' : 'effect', ctx.sourceSeat, ctx.sourceTraits);
+    const srcTraits = ctx.sourceTraits ?? CARDS[ctx.sourceCardId ?? ctx.via ?? '']?.traits;
+    destroyUnit(state, targetSeat, u.uid, ctx.isBattle ? 'battle' : 'effect', ctx.sourceSeat, srcTraits);
+    if (!ctx.isBattle && isEnemySource) onTournamentEffectKo(state, targetSeat);
   }
   return { dealt: dmg, destroyed: lethal };
 }
@@ -554,6 +563,7 @@ export function destroyUnit(
   );
 
   // Q27: Scrapping a Unit to deploy a 7th Unit is NOT treated as being destroyed!
+  if (cause === 'effect' && sourceSeat === seat && sourceTraits?.includes('Neo Zeon')) p.neoZeonSacrificeThisTurn = true;
   if (cause !== 'scrap') {
     pushTrigger(state, seat, 'ON_UNIT_DESTROYED', {
       cardId: u.cardId,
@@ -665,6 +675,7 @@ export function destroyBase(state: GameState, seat: Seat, cause: 'battle' | 'eff
     // Freeden: 【Destroyed】Place the top 2 cards of your deck into your trash.
     millCards(state, seat, 2, b.cardId);
   }
+  if (cause !== 'replace') onTournamentBaseDestroyed(state, seat, b.cardId);
   return b;
 }
 
@@ -712,6 +723,19 @@ export function dealDamageToShieldArea(
       target.units.some(u => u.rested && unitHasTrait(u, 'CB'))
     ) {
       logEvent(state, 'DAMAGE_BASE', targetSeat, `Ptolemaios blocked damage from Lv.${sourceSnap.level} Unit.`, {
+        cardId: target.base.cardId,
+        targetCardId: target.base.cardId,
+        targetSeat,
+        targetZone: 'base',
+        amount: 0,
+        via: opts.via,
+      });
+      return { brokeShieldCard: false };
+    }
+
+    // GD02-129: this Base can't receive enemy effect damage.
+    if (target.base.cardId === 'GD02-129' && !opts.isBattle && opts.sourceSeat !== targetSeat) {
+      logEvent(state, 'DAMAGE_BASE', targetSeat, `${CARDS['GD02-129'].name} ignored effect damage.`, {
         cardId: target.base.cardId,
         targetCardId: target.base.cardId,
         targetSeat,
@@ -804,6 +828,7 @@ function queueShieldCardDestroyedTriggers(
 ): void {
   if (!sourceSnap) return;
   const p = state.players[sourceSeat];
+  onTournamentShieldDestroyed(state, sourceSeat, sourceSnap, liveSourceUnit, isBattle);
 
   // ST03-001 Sinanju: During your turn, when this Unit destroys an enemy shield area card with battle damage, deal 2 damage to 1 enemy Unit.
   if (isBattle && state.activeSeat === sourceSeat && sourceSnap.cardId === 'ST03-001') {

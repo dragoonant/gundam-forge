@@ -1,4 +1,4 @@
-// 22 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+// 34 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
 import type { CardColor } from './cards.ts';
 
 export interface DeckEntry {
@@ -1664,6 +1664,886 @@ export const DECKS: DeckDef[] = [
       {
         "cardId": "GD02-124",
         "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "aquatic-assault",
+    "name": "Aquatic Assault",
+    "tagline": "Blue / Purple • Marine mobile suits that bottom-deck small Units, hide Z'Gok and block in packs",
+    "colors": [
+      "Blue",
+      "Purple"
+    ],
+    "featuredCardId": "ST11-001",
+    "entries": [
+      {
+        "cardId": "ST11-001",
+        "qty": 4
+      },
+      {
+        "cardId": "ST11-003",
+        "qty": 4
+      },
+      {
+        "cardId": "ST11-009",
+        "qty": 4
+      },
+      {
+        "cardId": "ST11-007",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-050",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-001",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-056",
+        "qty": 4
+      },
+      {
+        "cardId": "ST11-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-001",
+        "qty": 1
+      },
+      {
+        "cardId": "ST11-011",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 2
+      },
+      {
+        "cardId": "ST02-016",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-015",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "maxter-fighters",
+    "name": "Gundam Maxter Fighters",
+    "tagline": "Red / White • Special Move Commands fired mid-attack by Maxter, Master and Shining",
+    "colors": [
+      "Red",
+      "White"
+    ],
+    "featuredCardId": "GD05-069",
+    "entries": [
+      {
+        "cardId": "GD05-069",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-064",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-066",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-072",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-067",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-036",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-033",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-011",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-097",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-100",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-089",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-111",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-110",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-120",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-128",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-129",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "gyan-neo-zeon",
+    "name": "Gyan & Neo Zeon",
+    "tagline": "Green / Purple • Funnel tokens from Qubeley, Sazabi removal and sturdy Gyan bodies",
+    "colors": [
+      "Green",
+      "Purple"
+    ],
+    "featuredCardId": "ST13-001",
+    "entries": [
+      {
+        "cardId": "ST03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-054",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-062",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-056",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-055",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-053",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-017",
+        "qty": 1
+      },
+      {
+        "cardId": "GD06-050",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-049",
+        "qty": 4
+      },
+      {
+        "cardId": "ST13-001",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-093",
+        "qty": 4
+      },
+      {
+        "cardId": "ST13-011",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-114",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-129",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "tekkadan-heavy",
+    "name": "Tekkadan Heavy",
+    "tagline": "Blue / Purple • Barbatos and Flauros clear small Units while Strike Freedom closes",
+    "colors": [
+      "Blue",
+      "Purple"
+    ],
+    "featuredCardId": "GD05-060",
+    "entries": [
+      {
+        "cardId": "ST05-004",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-054",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-056",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-050",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-005",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-002",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-058",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-060",
+        "qty": 2
+      },
+      {
+        "cardId": "GD02-055",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-081",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-114",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-129",
+        "qty": 3
+      },
+      {
+        "cardId": "ST05-015",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "aerial-rick-dias",
+    "name": "Aerial & Rick Dias",
+    "tagline": "Red / White • Aerial burns the board on every attack behind a wall of Blockers",
+    "colors": [
+      "Red",
+      "White"
+    ],
+    "featuredCardId": "ST13-006",
+    "entries": [
+      {
+        "cardId": "GD04-068",
+        "qty": 4
+      },
+      {
+        "cardId": "ST13-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-086",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-079",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-006",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-035",
+        "qty": 1
+      },
+      {
+        "cardId": "GD01-066",
+        "qty": 4
+      },
+      {
+        "cardId": "ST13-012",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-011",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-110",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-013",
+        "qty": 3
+      },
+      {
+        "cardId": "ST04-012",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-109",
+        "qty": 2
+      },
+      {
+        "cardId": "GD02-126",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "league-militaire",
+    "name": "League Militaire",
+    "tagline": "Blue / White • V-Dash rests enemies with help from its squad, then breaches the shields",
+    "colors": [
+      "Blue",
+      "White"
+    ],
+    "featuredCardId": "GD04-006",
+    "entries": [
+      {
+        "cardId": "GD04-016",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-079",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-064",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-003",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-001",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-002",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-081",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-081",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 1
+      },
+      {
+        "cardId": "GD04-117",
+        "qty": 1
+      },
+      {
+        "cardId": "GD04-121",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "banshee-throne",
+    "name": "Banshee & Throne",
+    "tagline": "Purple / Red • Fills the trash, then spends it on First Strike and Suppression",
+    "colors": [
+      "Purple",
+      "Red"
+    ],
+    "featuredCardId": "ST12-006",
+    "entries": [
+      {
+        "cardId": "ST12-006",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-056",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-051",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-063",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-050",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-055",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-044",
+        "qty": 4
+      },
+      {
+        "cardId": "ST13-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-054",
+        "qty": 4
+      },
+      {
+        "cardId": "ST12-012",
+        "qty": 4
+      },
+      {
+        "cardId": "ST05-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-093",
+        "qty": 4
+      },
+      {
+        "cardId": "ST04-016",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "orb-akatsuki",
+    "name": "Orb Akatsuki",
+    "tagline": "Blue / White • Orb Units discount Akatsuki, slip past Blockers and shrug off small hits",
+    "colors": [
+      "Blue",
+      "White"
+    ],
+    "featuredCardId": "GD05-004",
+    "entries": [
+      {
+        "cardId": "GD05-015",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-003",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-016",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-016",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-064",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-004",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-066",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-002",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-002",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-082",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-081",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-082",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-123",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-129",
+        "qty": 1
+      }
+    ]
+  },
+  {
+    "id": "endless-waltz-team",
+    "name": "Endless Waltz Team",
+    "tagline": "Green / White • The five G Team Gundams rest and weaken enemies, then strike together",
+    "colors": [
+      "Green",
+      "White"
+    ],
+    "featuredCardId": "GD05-079",
+    "entries": [
+      {
+        "cardId": "GD05-077",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-030",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-079",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-064",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-073",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-071",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-068",
+        "qty": 3
+      },
+      {
+        "cardId": "ST02-001",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-067",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-098",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-100",
+        "qty": 4
+      },
+      {
+        "cardId": "ST02-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-120",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-109",
+        "qty": 2
+      },
+      {
+        "cardId": "GD01-126",
+        "qty": 3
+      }
+    ]
+  },
+  {
+    "id": "federation-swarm",
+    "name": "Federation Swarm",
+    "tagline": "Blue / Green • Cheap Federation suits in numbers, backed by the original Gundam",
+    "colors": [
+      "Blue",
+      "Green"
+    ],
+    "featuredCardId": "GD06-009",
+    "entries": [
+      {
+        "cardId": "GD01-015",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-013",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-027",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-014",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-016",
+        "qty": 4
+      },
+      {
+        "cardId": "GD01-018",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-009",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-001",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-010",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-105",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-122",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "titans-jupitris",
+    "name": "Titans of Jupitris",
+    "tagline": "Blue / White • The-O and Messala hold the line while Scirocco drains enemy AP",
+    "colors": [
+      "Blue",
+      "White"
+    ],
+    "featuredCardId": "GD03-003",
+    "entries": [
+      {
+        "cardId": "GD01-086",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-079",
+        "qty": 3
+      },
+      {
+        "cardId": "GD06-064",
+        "qty": 3
+      },
+      {
+        "cardId": "ST01-001",
+        "qty": 3
+      },
+      {
+        "cardId": "GD03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-003",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-002",
+        "qty": 4
+      },
+      {
+        "cardId": "ST14-005",
+        "qty": 2
+      },
+      {
+        "cardId": "ST01-010",
+        "qty": 4
+      },
+      {
+        "cardId": "ST14-011",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-084",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "ST01-014",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-117",
+        "qty": 1
+      },
+      {
+        "cardId": "GD06-120",
+        "qty": 2
+      },
+      {
+        "cardId": "GD02-129",
+        "qty": 2
+      },
+      {
+        "cardId": "ST14-016",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "phantom-pain",
+    "name": "Phantom Pain",
+    "tagline": "Red / Purple • Stolen Gundams that force discards, then flood in at a discount",
+    "colors": [
+      "Red",
+      "Purple"
+    ],
+    "featuredCardId": "GD05-034",
+    "entries": [
+      {
+        "cardId": "ST11-009",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-050",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-047",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-034",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-039",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-040",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-047",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-041",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-046",
+        "qty": 4
+      },
+      {
+        "cardId": "ST11-010",
+        "qty": 2
+      },
+      {
+        "cardId": "GD06-041",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-090",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-092",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-092",
+        "qty": 4
       }
     ]
   }
