@@ -19,6 +19,7 @@ import {
   type Seat,
 } from '../engine/index.ts';
 import { BattleArena } from './BattleArena.tsx';
+import { BgmJukeboxModal } from './BgmJukeboxModal.tsx';
 import { useBattleStage } from './battleBeats.ts';
 import { CardZoomProvider } from './CardZoom.tsx';
 import { CupBracket } from './CupBracket.tsx';
@@ -89,6 +90,7 @@ function chooseAiFirstSeat(oppDeck: string[], seed: number): Seat {
 export function App() {
   const [screen, setScreen] = useState<Screen>('title');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [jukeboxOpen, setJukeboxOpen] = useState(false);
 
   const [prefs, setPrefs] = useState<UserPrefs>(() => readPrefs());
   const [customDecks, setCustomDecks] = useState<CustomDeck[]>(() => readCustomDecks());
@@ -154,9 +156,10 @@ export function App() {
     }
   }, []);
 
-  // Apply mute pref
+  // Apply audio & BGM prefs
   useEffect(() => {
     soundDirector.setMuted(prefs.muted);
+    soundDirector.configureBgm(prefs.bgmMode, prefs.bgmTrackId);
     writePrefs(prefs);
   }, [prefs]);
 
@@ -451,6 +454,7 @@ export function App() {
           onOpenCup={() => setScreen('cup')}
           onOpenBuilder={() => setScreen('builder')}
           onOpenHelp={() => setHelpOpen(true)}
+          onOpenJukebox={() => setJukeboxOpen(true)}
         />
       )}
 
@@ -563,6 +567,7 @@ export function App() {
             }))
           }
           onOpenHelp={() => setHelpOpen(true)}
+          onOpenJukebox={() => setJukeboxOpen(true)}
           onExitToMenu={
             lessonRun
               ? leaveLesson
@@ -601,6 +606,20 @@ export function App() {
       )}
 
       {helpOpen && <HowToPlayModal onClose={() => setHelpOpen(false)} />}
+      {jukeboxOpen && (
+        <BgmJukeboxModal
+          onClose={() => setJukeboxOpen(false)}
+          onModeChange={bgmMode => setPrefs(p => ({ ...p, bgmMode }))}
+          onTrackChange={bgmTrackId =>
+            setPrefs(p => ({
+              ...p,
+              bgmTrackId,
+              bgmMode: p.bgmMode === 'classic' ? 'blend' : p.bgmMode,
+            }))
+          }
+          onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
+        />
+      )}
     </CardZoomProvider>
   );
 }

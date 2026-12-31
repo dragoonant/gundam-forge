@@ -941,4 +941,50 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
     expect(errors).toEqual([]);
   });
+
+  test('Soundtrack Jukebox: 8 arranged Gundam tracks, Auto-Blend vs Loop toggle, and preference persistence', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+
+    // Open Jukebox from Title Screen
+    await page.getByTestId('bgm-jukebox-btn').click();
+    const jukebox = page.getByTestId('bgm-jukebox');
+    await expect(jukebox).toBeVisible();
+    await expect(page.locator('[data-testid="bgm-track-list"] .gf-jukebox-row')).toHaveCount(8);
+    await expect(page.getByTestId('bgm-track-just-communication')).toContainText('Just Communication');
+    await expect(page.getByTestId('bgm-track-tracer')).toContainText('Tracer');
+    await expect(page.getByTestId('bgm-track-tobe-gundam')).toContainText('Tobe! Gundam');
+    await expect(page.getByTestId('bgm-track-plazma')).toContainText('Plazma');
+    await page.screenshot({ path: 'e2e-out/bgm-jukebox.png' });
+
+    // Test Next Blend & Track Selection & Loop mode persistence
+    await page.getByTestId('bgm-next-btn').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Atmospheric Tracer');
+
+    await page.getByTestId('bgm-track-plazma').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Kira-Kira Plazma');
+
+    await page.getByTestId('bgm-mode-loop').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('SEAMLESS LOOP');
+
+    // Reload and verify BGM preferences persisted in localStorage
+    await page.reload();
+    await page.getByTestId('bgm-jukebox-btn').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Kira-Kira Plazma');
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('SEAMLESS LOOP');
+
+    // Restore Auto-Blend mode and close
+    await page.getByTestId('bgm-mode-blend').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('AUTO-BLEND MIX');
+    await page.getByRole('button', { name: 'CLOSE' }).click();
+    await expect(jukebox).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
 });

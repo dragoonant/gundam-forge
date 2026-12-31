@@ -1,7 +1,19 @@
 // Audio Director for Gundam Forge (Rules 9, 34, 35)
 // Single AudioContext with iOS Safari gesture unlock, multi-take non-repeating SFX,
-// and escalating mecha battle music tracks. Populated with content-hashed ElevenLabs MP3s in M6.
+// 8-track loopable & seamlessly crossfading arranged Gundam battle BGM playlist,
+// and escalating mecha battle music tracks.
 import type { LogEvent } from '../engine/types.ts';
+import { ARRANGED_BGM_TRACKS, type ArrangedBgmTrack } from './bgmManifest.ts';
+
+export type BgmMode = 'blend' | 'loop' | 'classic';
+
+export interface BgmSnapshot {
+  mode: BgmMode;
+  currentTrackId: string;
+  currentTrack: ArrangedBgmTrack | null;
+  context: MusicTrackId | null;
+  muted: boolean;
+}
 
 export type SfxKind =
   | 'card-play'
@@ -129,14 +141,15 @@ export function logEventToSfx(ev: LogEvent): SfxKind | null {
 }
 
 /**
- * Trim leading/trailing silence and bake a seamless equal-power crossfade loop
- * right into a new AudioBuffer so looping tracks (`title`, `battle`, `tense`)
- * never end, pause in silence, or abruptly restart.
+ * Trim leading/trailing silence (and optionally quiet outro tails for continuous battle tracks)
+ * and, when `shouldLoop` is true, bake a seamless 3.5-second equal-power crossfade loop
+ * right into a new AudioBuffer so looping tracks never end, pause in silence, or abruptly restart.
  */
 function buildTrimmedOrLoopedBuffer(
   ctx: AudioContext,
   raw: AudioBuffer,
-  shouldLoop: boolean
+  shouldLoop: boolean,
+  trimOutroForBlend = false
 ): AudioBuffer {
   const channels = raw.numberOfChannels;
   const len = raw.length;
@@ -165,11 +178,12 @@ function buildTrimmedOrLoopedBuffer(
     }
   }
 
-  // For looping tracks, also pull `end` inward past any quiet outro fade-out (< -32 dB RMS in 50ms windows)
-  if (shouldLoop) {
+  // Pull `end` inward past any quiet outro fade-out (< -30 dB RMS in 50ms windows)
+  // so both single-track loops and track-to-track blends happen while the groove is still driving!
+  if (shouldLoop || trimOutroForBlend) {
     const win = Math.max(1, Math.floor(sr * 0.05));
-    const rmsThresh = 0.025;
-    while (end - start > sr * 6) {
+    const rmsThresh = 0.032;
+    while (end - start > sr * 8) {
       let sumSq = 0;
       const wStart = Math.max(start, end - win);
       const count = (end - wStart) * channels;
@@ -196,19 +210,17 @@ function buildTrimmedOrLoopedBuffer(
     return out;
   }
 
-  // 2. Bake a 3.0-second equal-power crossfade overlap (tail dissolves smoothly into head)
-  const fadeSamples = Math.min(Math.floor(sr * 3.0), Math.floor(trimmedLen * 0.18));
+  // 2. Bake a 3.5-second equal-power crossfade overlap (tail dissolves smoothly into head)
+  const fadeSamples = Math.min(Math.floor(sr * 3.5), Math.floor(trimmedLen * 0.18));
   const loopLen = trimmedLen - fadeSamples;
   const out = ctx.createBuffer(channels, loopLen, sr);
 
   for (let ch = 0; ch < channels; ch++) {
     const src = raw.getChannelData(ch);
     const dst = out.getChannelData(ch);
-    // Copy main body
     for (let i = fadeSamples; i < loopLen; i++) {
       dst[i] = src[start + i];
     }
-    // Equal-power crossfade: tail [end - fadeSamples .. end) -> head [start .. start + fadeSamples)
     for (let i = 0; i < fadeSamples; i++) {
       const t = i / fadeSamples;
       const headGain = Math.sin(t * Math.PI * 0.5);
@@ -219,6 +231,18 @@ function buildTrimmedOrLoopedBuffer(
   return out;
 }
 
+const EQUAL_POWER_STEPS = 64;
+const FADE_IN_CURVE = new Float32Array(EQUAL_POWER_STEPS);
+const FADE_OUT_CURVE = new Float32Array(EQUAL_POWER_STEPS);
+for (let i = 0; i < EQUAL_POWER_STEPS; i++) {
+  const t = i / (EQUAL_POWER_STEPS - 1);
+  FADE_IN_CURVE[i] = Math.max(0.0001, Math.sin(t * Math.PI * 0.5));
+  FADE_OUT_CURVE[i] = Math.max(0.0001, Math.cos(t * Math.PI * 0.5));
+}
+
+const AUTO_BLEND_SEC = 4.0;
+const MANUAL_BLEND_SEC = 1.5;
+
 class SoundDirector {
   private ctx: AudioContext | null = null;
   private buffers = new Map<string, AudioBuffer>();
@@ -226,11 +250,18 @@ class SoundDirector {
   private lastTakeIdx = new Map<SfxKind, number>();
   private lastPlayAt = new Map<SfxKind, number>();
   private currentMusicId: MusicTrackId | null = null;
+  private activeUrl: string | null = null;
   private musicSource: AudioBufferSourceNode | null = null;
   private musicTrackGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private musicLoadSeq = 0;
+  private blendTimer: number | null = null;
+  private preloadTimer: number | null = null;
+  private bgmMode: BgmMode = 'blend';
+  private currentBgmTrackId: string = ARRANGED_BGM_TRACKS[0]?.id ?? 'just-communication';
+  private previewingArranged = false;
+  private listeners = new Set<(snap: BgmSnapshot) => void>();
   private muted = false;
   private unlocked = false;
 
@@ -244,6 +275,40 @@ class SoundDirector {
     }
   }
 
+  private emitState(): void {
+    const snap = this.getBgmSnapshot();
+    for (const fn of this.listeners) fn(snap);
+  }
+
+  subscribe(listener: (snap: BgmSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  getBgmSnapshot(): BgmSnapshot {
+    const track = ARRANGED_BGM_TRACKS.find(t => t.id === this.currentBgmTrackId) ?? ARRANGED_BGM_TRACKS[0] ?? null;
+    return {
+      mode: this.bgmMode,
+      currentTrackId: track?.id ?? this.currentBgmTrackId,
+      currentTrack: track,
+      context: this.currentMusicId,
+      muted: this.muted,
+    };
+  }
+
+  private clearBlendTimers(): void {
+    if (this.blendTimer !== null) {
+      window.clearTimeout(this.blendTimer);
+      this.blendTimer = null;
+    }
+    if (this.preloadTimer !== null) {
+      window.clearTimeout(this.preloadTimer);
+      this.preloadTimer = null;
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -251,7 +316,7 @@ class SoundDirector {
       if (!Ctx) return null;
       this.ctx = new Ctx();
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.muted ? 0 : 0.32;
+      this.musicGain.gain.value = this.muted ? 0 : 0.34;
       this.musicGain.connect(this.ctx.destination);
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.muted ? 0 : 0.65;
@@ -280,12 +345,68 @@ class SoundDirector {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.musicGain) this.musicGain.gain.value = muted ? 0 : 0.32;
+    if (this.musicGain) this.musicGain.gain.value = muted ? 0 : 0.34;
     if (this.sfxGain) this.sfxGain.gain.value = muted ? 0 : 0.65;
+    this.emitState();
   }
 
   isMuted(): boolean {
     return this.muted;
+  }
+
+  configureBgm(mode: BgmMode, trackId?: string): void {
+    const prevMode = this.bgmMode;
+    this.bgmMode = mode;
+    if (trackId && ARRANGED_BGM_TRACKS.some(t => t.id === trackId)) {
+      this.currentBgmTrackId = trackId;
+    }
+    this.emitState();
+
+    // If currently in battle, smoothly apply the new mode immediately
+    const inBattle = this.currentMusicId === 'battle' || this.currentMusicId === 'tense';
+    if (inBattle && prevMode !== mode) {
+      if (mode === 'classic') {
+        this.previewingArranged = false;
+        const target = this.currentMusicId ?? 'battle';
+        this.currentMusicId = null;
+        void this.playMusic(target);
+      } else {
+        void this.playArrangedTrack(this.currentBgmTrackId, MANUAL_BLEND_SEC);
+      }
+    }
+  }
+
+  selectBgmTrack(trackId: string): void {
+    if (!ARRANGED_BGM_TRACKS.some(t => t.id === trackId)) return;
+    this.currentBgmTrackId = trackId;
+    if (this.bgmMode === 'classic') {
+      this.bgmMode = 'blend';
+    }
+    if (this.currentMusicId === 'title') {
+      this.previewingArranged = true;
+    }
+    this.emitState();
+    void this.playArrangedTrack(trackId, MANUAL_BLEND_SEC);
+  }
+
+  nextBgmTrack(crossfadeSec = MANUAL_BLEND_SEC): void {
+    if (ARRANGED_BGM_TRACKS.length === 0) return;
+    const idx = Math.max(0, ARRANGED_BGM_TRACKS.findIndex(t => t.id === this.currentBgmTrackId));
+    const next = ARRANGED_BGM_TRACKS[(idx + 1) % ARRANGED_BGM_TRACKS.length];
+    this.currentBgmTrackId = next.id;
+    if (this.bgmMode === 'classic') this.bgmMode = 'blend';
+    this.emitState();
+    void this.playArrangedTrack(next.id, crossfadeSec);
+  }
+
+  prevBgmTrack(crossfadeSec = MANUAL_BLEND_SEC): void {
+    if (ARRANGED_BGM_TRACKS.length === 0) return;
+    const idx = Math.max(0, ARRANGED_BGM_TRACKS.findIndex(t => t.id === this.currentBgmTrackId));
+    const prev = ARRANGED_BGM_TRACKS[(idx - 1 + ARRANGED_BGM_TRACKS.length) % ARRANGED_BGM_TRACKS.length];
+    this.currentBgmTrackId = prev.id;
+    if (this.bgmMode === 'classic') this.bgmMode = 'blend';
+    this.emitState();
+    void this.playArrangedTrack(prev.id, crossfadeSec);
   }
 
   private async loadBuffer(url: string): Promise<AudioBuffer | null> {
@@ -306,16 +427,147 @@ class SoundDirector {
     }
   }
 
-  private async loadMusicBuffer(url: string, shouldLoop: boolean): Promise<AudioBuffer | null> {
-    const key = `${url}|${shouldLoop ? 'loop' : 'once'}`;
+  private async loadMusicBuffer(
+    url: string,
+    mode: 'loop' | 'blend' | 'once'
+  ): Promise<AudioBuffer | null> {
+    const key = `${url}|${mode}`;
     const cached = this.loopBuffers.get(key);
     if (cached) return cached;
     const raw = await this.loadBuffer(url);
     const ctx = this.ensureContext();
     if (!raw || !ctx) return null;
-    const processed = buildTrimmedOrLoopedBuffer(ctx, raw, shouldLoop);
+    const processed = buildTrimmedOrLoopedBuffer(ctx, raw, mode === 'loop', mode === 'blend');
     this.loopBuffers.set(key, processed);
     return processed;
+  }
+
+  private fadeOutCurrentSource(fadeSec: number): void {
+    if (!this.musicSource) return;
+    const oldSrc = this.musicSource;
+    const oldGain = this.musicTrackGain;
+    this.musicSource = null;
+    this.musicTrackGain = null;
+    const ctx = this.ctx;
+    if (oldGain && ctx && fadeSec > 0.05) {
+      const now = ctx.currentTime;
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        const startVal = Math.max(0.0001, oldGain.gain.value);
+        oldGain.gain.setValueAtTime(startVal, now);
+        if (fadeSec >= 0.8) {
+          const scaled = new Float32Array(EQUAL_POWER_STEPS);
+          for (let i = 0; i < EQUAL_POWER_STEPS; i++) scaled[i] = FADE_OUT_CURVE[i] * startVal;
+          oldGain.gain.setValueCurveAtTime(scaled, now, fadeSec);
+        } else {
+          oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        }
+      } catch {
+        try {
+          oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        } catch {
+          // ignore
+        }
+      }
+      window.setTimeout(() => {
+        try {
+          oldSrc.stop();
+          oldSrc.disconnect();
+          oldGain.disconnect();
+        } catch {
+          // ignore
+        }
+      }, Math.ceil(fadeSec * 1000) + 120);
+    } else {
+      try {
+        oldSrc.stop();
+        oldSrc.disconnect();
+        oldGain?.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private async startBufferWithCrossfade(
+    url: string,
+    bufMode: 'loop' | 'blend' | 'once',
+    crossfadeSec: number,
+    onScheduleNext?: (durationSec: number, loadToken: number) => void
+  ): Promise<void> {
+    const loadToken = ++this.musicLoadSeq;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.musicGain || ctx.state !== 'running') return;
+
+    const buf = await this.loadMusicBuffer(url, bufMode);
+    if (!buf || this.musicLoadSeq !== loadToken) return;
+
+    this.clearBlendTimers();
+    this.fadeOutCurrentSource(crossfadeSec);
+
+    const trackGain = ctx.createGain();
+    const t0 = ctx.currentTime;
+    try {
+      trackGain.gain.setValueAtTime(0.0001, t0);
+      if (crossfadeSec >= 0.8) {
+        trackGain.gain.setValueCurveAtTime(FADE_IN_CURVE, t0, crossfadeSec);
+      } else {
+        trackGain.gain.linearRampToValueAtTime(1, t0 + Math.max(0.15, crossfadeSec));
+      }
+    } catch {
+      trackGain.gain.setValueAtTime(1, t0);
+    }
+    trackGain.connect(this.musicGain);
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const loopFlag = bufMode === 'loop';
+    src.loop = loopFlag;
+    src.loopStart = 0;
+    src.loopEnd = buf.duration;
+    src.connect(trackGain);
+    src.onended = () => {
+      if (this.musicSource === src) {
+        this.musicSource = null;
+        this.musicTrackGain = null;
+      }
+    };
+    src.start(0);
+    this.musicSource = src;
+    this.musicTrackGain = trackGain;
+    this.activeUrl = url;
+
+    onScheduleNext?.(buf.duration, loadToken);
+  }
+
+  private async playArrangedTrack(trackId: string, crossfadeSec: number): Promise<void> {
+    const track = ARRANGED_BGM_TRACKS.find(t => t.id === trackId) ?? ARRANGED_BGM_TRACKS[0];
+    if (!track) return;
+    this.currentBgmTrackId = track.id;
+    const isBlend = this.bgmMode === 'blend' && ARRANGED_BGM_TRACKS.length > 1;
+    const bufMode = isBlend ? 'blend' : 'loop';
+
+    await this.startBufferWithCrossfade(track.url, bufMode, crossfadeSec, (durationSec, token) => {
+      if (!isBlend) return;
+      const idx = ARRANGED_BGM_TRACKS.findIndex(t => t.id === track.id);
+      const nextTrack = ARRANGED_BGM_TRACKS[(idx + 1) % ARRANGED_BGM_TRACKS.length];
+      const blendWindow = Math.min(AUTO_BLEND_SEC, Math.max(1.5, durationSec * 0.22));
+      const preloadDelayMs = Math.max(1500, Math.floor((durationSec - blendWindow - 6.0) * 1000));
+      const blendDelayMs = Math.max(3000, Math.floor((durationSec - blendWindow) * 1000));
+
+      // Warm up next track's AudioBuffer ahead of time so the crossfade hits right on beat!
+      this.preloadTimer = window.setTimeout(() => {
+        if (this.musicLoadSeq !== token) return;
+        void this.loadMusicBuffer(nextTrack.url, 'blend');
+      }, preloadDelayMs);
+
+      this.blendTimer = window.setTimeout(() => {
+        if (this.musicLoadSeq !== token || this.bgmMode !== 'blend') return;
+        this.currentBgmTrackId = nextTrack.id;
+        this.emitState();
+        void this.playArrangedTrack(nextTrack.id, blendWindow);
+      }, blendDelayMs);
+    });
   }
 
   async playSfx(kind: SfxKind): Promise<void> {
@@ -347,78 +599,40 @@ class SoundDirector {
   }
 
   async playMusic(track: MusicTrackId): Promise<void> {
-    if (this.currentMusicId === track && this.musicSource) return;
-    this.currentMusicId = track;
-    const loadToken = ++this.musicLoadSeq;
+    const isBattleContext = track === 'battle' || track === 'tense';
+    const useArranged = isBattleContext && this.bgmMode !== 'classic' && ARRANGED_BGM_TRACKS.length > 0;
 
-    // Smoothly fade out and stop any previous track
-    if (this.musicSource) {
-      const oldSrc = this.musicSource;
-      const oldGain = this.musicTrackGain;
-      this.musicSource = null;
-      this.musicTrackGain = null;
-      const ctxNow = this.ctx?.currentTime ?? 0;
-      if (oldGain && this.ctx) {
-        try {
-          oldGain.gain.cancelScheduledValues(ctxNow);
-          oldGain.gain.setValueAtTime(oldGain.gain.value, ctxNow);
-          oldGain.gain.linearRampToValueAtTime(0, ctxNow + 0.35);
-          window.setTimeout(() => {
-            try {
-              oldSrc.stop();
-              oldSrc.disconnect();
-              oldGain.disconnect();
-            } catch {
-              // ignore
-            }
-          }, 380);
-        } catch {
-          try {
-            oldSrc.stop();
-          } catch {
-            // ignore
-          }
-        }
-      } else {
-        try {
-          oldSrc.stop();
-        } catch {
-          // ignore
-        }
+    // When already playing arranged battle music, keep the current track flowing seamlessly across tense/battle changes!
+    if (useArranged) {
+      const wasBattle = this.currentMusicId === 'battle' || this.currentMusicId === 'tense';
+      const carriedFromPreview = this.previewingArranged && this.musicSource !== null;
+      this.currentMusicId = track;
+      this.previewingArranged = false;
+      if ((wasBattle || carriedFromPreview) && this.musicSource && ARRANGED_BGM_TRACKS.some(t => t.url === this.activeUrl)) {
+        return;
       }
+      this.emitState();
+      await this.playArrangedTrack(this.currentBgmTrackId, 0.65);
+      return;
     }
+
+    if (track === 'title' && this.previewingArranged && this.musicSource) {
+      this.currentMusicId = 'title';
+      return;
+    }
+
+    if (this.currentMusicId === track && this.musicSource && this.activeUrl === AUDIO_MANIFEST.music[track]) {
+      return;
+    }
+    this.previewingArranged = false;
+    this.currentMusicId = track;
+    this.clearBlendTimers();
+    this.emitState();
 
     const url = AUDIO_MANIFEST.music[track];
     if (!url) return;
-    const ctx = this.ensureContext();
-    if (!ctx || !this.musicGain || ctx.state !== 'running') return;
-
     const shouldLoop = track !== 'victory' && track !== 'defeat';
-    const buf = await this.loadMusicBuffer(url, shouldLoop);
-    if (!buf || this.musicLoadSeq !== loadToken || this.currentMusicId !== track) return;
-
-    const trackGain = ctx.createGain();
-    const t0 = ctx.currentTime;
-    trackGain.gain.setValueAtTime(0.0001, t0);
-    trackGain.gain.linearRampToValueAtTime(1, t0 + 0.35);
-    trackGain.connect(this.musicGain);
-
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = shouldLoop;
-    src.loopStart = 0;
-    src.loopEnd = buf.duration;
-    src.connect(trackGain);
-    src.onended = () => {
-      if (this.musicSource === src) {
-        this.musicSource = null;
-        this.musicTrackGain = null;
-      }
-    };
-    // Start looping tracks just past the crossfade splice or from 0 (0 already blends smoothly!)
-    src.start(0);
-    this.musicSource = src;
-    this.musicTrackGain = trackGain;
+    await this.startBufferWithCrossfade(url, shouldLoop ? 'loop' : 'once', 0.45);
   }
 
   playLogEvents(events: LogEvent[]): void {

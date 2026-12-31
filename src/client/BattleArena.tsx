@@ -48,6 +48,7 @@ interface BattleArenaProps {
   onToggleMute: () => void;
   onCycleSpeed: () => void;
   onOpenHelp: () => void;
+  onOpenJukebox?: () => void;
   onExitToMenu: () => void;
   onRematch: () => void;
   onCupContinue?: () => void;
@@ -102,6 +103,7 @@ export function BattleArena({
   onToggleMute,
   onCycleSpeed,
   onOpenHelp,
+  onOpenJukebox,
   onExitToMenu,
   onRematch,
   onCupContinue,
@@ -913,6 +915,11 @@ export function BattleArena({
           <button className="gf-hud-btn" onClick={onToggleMute}>
             {muted ? 'MUTED' : 'SFX ON'}
           </button>
+          {onOpenJukebox && (
+            <button className="gf-hud-btn gf-hud-bgm" data-testid="bgm-jukebox-btn" onClick={onOpenJukebox}>
+              BGM
+            </button>
+          )}
           <button className="gf-hud-btn" onClick={onOpenHelp}>
             RULES
           </button>

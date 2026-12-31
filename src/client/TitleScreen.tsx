@@ -20,6 +20,7 @@ interface TitleScreenProps {
   onOpenCup: () => void;
   onOpenBuilder: () => void;
   onOpenHelp: () => void;
+  onOpenJukebox: () => void;
 }
 
 const ALL_COLORS: CardColor[] = ['Blue', 'Green', 'Red', 'White', 'Purple'];
@@ -37,6 +38,7 @@ export function TitleScreen({
   onOpenCup,
   onOpenBuilder,
   onOpenHelp,
+  onOpenJukebox,
 }: TitleScreenProps) {
   const [sceneIdx, setSceneIdx] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -213,6 +215,13 @@ export function TitleScreen({
                 {sc.label}
               </button>
             ))}
+            <button
+              className="gf-scene-pill gf-scene-pill-bgm"
+              data-testid="bgm-jukebox-btn"
+              onClick={onOpenJukebox}
+            >
+              ♪ Soundtrack (8)
+            </button>
           </div>
           <p className="gf-legal-note">
             Unofficial, non-commercial fan project by <strong>evilgouki</strong> • Not affiliated with Bandai, Sotsu, or Sunrise •{' '}

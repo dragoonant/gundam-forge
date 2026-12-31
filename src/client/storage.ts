@@ -25,10 +25,14 @@ export interface CustomDeck {
   updatedAt: string;
 }
 
+export type BgmMode = 'blend' | 'loop' | 'classic';
+
 export interface UserPrefs {
   muted: boolean;
   speed: 'full' | 'quick' | 'instant';
   autoPassActionSteps: boolean;
+  bgmMode: BgmMode;
+  bgmTrackId: string;
 }
 
 export interface StorageReadResult<T> {
@@ -123,17 +127,26 @@ export function writeCustomDecks(decks: CustomDeck[]): void {
 }
 
 export function readPrefs(): UserPrefs {
+  const defaults: UserPrefs = {
+    muted: false,
+    speed: 'full',
+    autoPassActionSteps: true,
+    bgmMode: 'blend',
+    bgmTrackId: 'just-communication',
+  };
   try {
     const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return { muted: false, speed: 'full', autoPassActionSteps: true };
+    if (!raw) return defaults;
     const p = JSON.parse(raw) as Partial<UserPrefs>;
     return {
       muted: Boolean(p.muted),
       speed: p.speed === 'quick' || p.speed === 'instant' ? p.speed : 'full',
       autoPassActionSteps: p.autoPassActionSteps !== false,
+      bgmMode: p.bgmMode === 'loop' || p.bgmMode === 'classic' ? p.bgmMode : 'blend',
+      bgmTrackId: typeof p.bgmTrackId === 'string' && p.bgmTrackId.length > 0 ? p.bgmTrackId : 'just-communication',
     };
   } catch {
-    return { muted: false, speed: 'full', autoPassActionSteps: true };
+    return defaults;
   }
 }
 
