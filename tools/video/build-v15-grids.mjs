@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Builds 13 clean 1280x720 2x2 starting-frame PNG grids for the 52 new v0.15.0 Units,
- * and (with --slice) slices generated 1280x720 3s MP4 grids into 52 crisp 640x360 H.264 24fps
- * silent +faststart MP4 attack cut-ins and non-destructively appends them to src/client/attackVideos.ts.
+ * Builds 13 clean 1920x1080 2x2 starting-frame PNG grids (24px solid-black cross divider)
+ * for the 52 new v0.15.0 Units, matches downloaded Google Flow 2x2 MP4s by Frame-0 RGB L1 distance
+ * (--ingest-downloads), and (--slice) slices them into 52 crisp 640x360 H.264 24fps silent
+ * +faststart MP4 attack cut-ins and non-destructively updates src/client/attackVideos.ts.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
@@ -74,50 +76,137 @@ fs.mkdirSync(RAW_VID_DIR, { recursive: true });
 fs.mkdirSync(OUT_VID_DIR, { recursive: true });
 
 const doSlice = process.argv.includes('--slice');
+const doIngest = process.argv.includes('--ingest-downloads');
+const doForce = process.argv.includes('--force');
 
 const grids = [];
 for (let i = 0; i < UNITS.length; i += 4) {
   const num = String(Math.floor(i / 4) + 1).padStart(2, '0');
+  const items = UNITS.slice(i, i + 4).map(([cardId, slug, action]) => ({ cardId, slug, action }));
+  const prompt =
+    `Use this 2x2 split-screen image as the exact starting frame. In a single unbroken 2D cel-shaded Japanese mecha anime animation with NO scene cuts, keep the four quadrants strictly separated by the completely motionless, locked solid-black cross-shaped dividing bars at all times — never move, zoom, or shift the dividing lines, and never let energy beams, sparks, or explosions cross into neighboring panels. Inside each independent panel simultaneously, animate that exact Master Grade Super Deformed mobile suit launching an explosive signature attack straight out of its starting pose with vibrant anime speed lines and cel-shaded energy flares: ` +
+    `Top-left: ${items[0].action}. ` +
+    `Top-right: ${items[1].action}. ` +
+    `Bottom-left: ${items[2].action}. ` +
+    `Bottom-right: ${items[3].action}. ` +
+    `Crisp high-frame-rate 2D anime cel-shading matching the starting frame art style. Zero text, zero UI, zero logos, no dialogue.`;
   grids.push({
     id: `v15-grid-${num}`,
     png: path.join(GRID_DIR, `v15-grid-${num}.png`),
     rawMp4: path.join(RAW_VID_DIR, `v15-grid-${num}.mp4`),
-    items: UNITS.slice(i, i + 4).map(([cardId, slug, action]) => ({ cardId, slug, action })),
+    items,
+    prompt,
   });
 }
 
-if (!doSlice) {
+if (!doSlice && !doIngest) {
   for (const g of grids) {
     const tiles = await Promise.all(
       g.items.map(it =>
         sharp(path.join(MASTERS_DIR, `${it.slug}.png`))
-          .resize(636, 356, { fit: 'cover', position: 'attention' })
+          .resize(948, 528, { fit: 'cover', position: 'attention' })
           .png()
           .toBuffer()
       )
     );
     await sharp({
-      create: { width: 1280, height: 720, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
+      create: { width: 1920, height: 1080, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } },
     })
       .composite([
-        { input: tiles[0], left: 2, top: 2 },
-        { input: tiles[1], left: 642, top: 2 },
-        { input: tiles[2], left: 2, top: 362 },
-        { input: tiles[3], left: 642, top: 362 },
+        { input: tiles[0], left: 0, top: 0 },
+        { input: tiles[1], left: 972, top: 0 },
+        { input: tiles[2], left: 0, top: 552 },
+        { input: tiles[3], left: 972, top: 552 },
       ])
       .png()
       .toFile(g.png);
-    console.log(`[GRID PNG] ${g.id} -> ${g.items.map(x => x.cardId).join(', ')}`);
+    console.log(`[GRID PNG 1920x1080 24px-div] ${g.id} -> ${g.items.map(x => x.cardId).join(', ')}`);
   }
   fs.writeFileSync(path.join(GRID_DIR, 'v15-grids-plan.json'), JSON.stringify(grids, null, 2), 'utf8');
-  console.log(`Built ${grids.length} 1280x720 2x2 grids (${UNITS.length} Units).`);
+  console.log(`Built ${grids.length} 1920x1080 2x2 grids (${UNITS.length} Units) with 24px solid-black dividers.`);
   process.exit(0);
 }
 
-// --slice mode: slice every generated 1280x720 grid MP4 into 4 crisp 640x360 H.264 24fps 3s silent MP4s
+function extractThumbRgb(inputPath, isVideo = false) {
+  const ffArgs = ['-hide_banner', '-loglevel', 'error', '-i', inputPath];
+  if (isVideo) ffArgs.push('-frames:v', '1');
+  ffArgs.push('-vf', 'scale=64:36:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1');
+  return execFileSync('ffmpeg', ffArgs, { maxBuffer: 1024 * 1024 });
+}
+
+function l1Distance(bufA, bufB) {
+  const len = Math.min(bufA.length, bufB.length);
+  let sum = 0;
+  for (let i = 0; i < len; i++) sum += Math.abs(bufA[i] - bufB[i]);
+  return sum / len;
+}
+
+if (doIngest) {
+  const dlDir = path.join(os.homedir(), 'Downloads');
+  const gridThumbs = grids.map(g => ({ grid: g, rgb: extractThumbRgb(g.png, false) }));
+  const candidates = fs
+    .readdirSync(dlDir)
+    .filter(f => f.toLowerCase().endsWith('.mp4'))
+    .map(f => {
+      const full = path.join(dlDir, f);
+      const st = fs.statSync(full);
+      return { name: f, full, size: st.size, mtimeMs: st.mtimeMs };
+    })
+    .filter(c => c.size > 400_000 && c.size < 35_000_000)
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+  let matchedCount = 0;
+  for (const cand of candidates) {
+    let rgb;
+    try {
+      rgb = extractThumbRgb(cand.full, true);
+    } catch {
+      continue;
+    }
+    let best = null;
+    let second = Infinity;
+    for (const gt of gridThumbs) {
+      const dist = l1Distance(rgb, gt.rgb);
+      if (!best || dist < best.dist) {
+        if (best) second = Math.min(second, best.dist);
+        best = { grid: gt.grid, dist };
+      } else {
+        second = Math.min(second, dist);
+      }
+    }
+    if (best && best.dist < 20 && second - best.dist > 6) {
+      const target = best.grid.rawMp4;
+      if (!fs.existsSync(target) || doForce) {
+        fs.copyFileSync(cand.full, target);
+        matchedCount++;
+        console.log(`[MATCH] ${cand.name} -> ${best.grid.id}.mp4 (L1=${best.dist.toFixed(2)}, next=${second.toFixed(2)})`);
+      }
+    }
+  }
+  const present = grids.filter(g => fs.existsSync(g.rawMp4)).map(g => g.id);
+  const missing = grids.filter(g => !fs.existsSync(g.rawMp4)).map(g => g.id);
+  console.log(`Ingested ${matchedCount} new Flow MP4(s). Ready: ${present.length}/${grids.length}. Missing: ${missing.join(', ') || 'NONE'}`);
+  if (!doSlice) process.exit(0);
+}
+
+// --slice mode: slice every generated grid MP4 (720p or 1080p) into 4 crisp 640x360 H.264 24fps 3s silent MP4s
 function sha256(p) {
   return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 8);
 }
+
+const QUADS_720 = [
+  'crop=620:340:6:6',
+  'crop=620:340:654:6',
+  'crop=620:340:6:374',
+  'crop=620:340:654:374',
+];
+
+const QUADS_1080 = [
+  'crop=932:512:8:8',
+  'crop=932:512:980:8',
+  'crop=932:512:8:560',
+  'crop=932:512:980:560',
+];
 
 const newByCard = {};
 const newBySlug = {};
@@ -128,12 +217,13 @@ for (const g of grids) {
     console.warn(`[SKIP] Missing raw grid MP4: ${g.rawMp4}`);
     continue;
   }
-  const crops = [
-    'crop=628:350:6:5',
-    'crop=628:350:646:5',
-    'crop=628:350:6:365',
-    'crop=628:350:646:365',
-  ];
+  const probe = execFileSync(
+    'ffprobe',
+    ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', g.rawMp4],
+    { encoding: 'utf8' }
+  ).trim();
+  const [wStr] = probe.split(',');
+  const crops = Number(wStr) >= 1800 ? QUADS_1080 : QUADS_720;
   for (let q = 0; q < g.items.length; q++) {
     const it = g.items[q];
     const outPath = path.join(OUT_VID_DIR, `${it.slug}.mp4`);
@@ -149,9 +239,7 @@ for (const g of grids) {
         '-t',
         '3',
         '-vf',
-        `${crops[q]},scale=640:360:flags=lanczos`,
-        '-r',
-        '24',
+        `${crops[q]},scale=640:360:flags=lanczos,fps=24`,
         '-an',
         '-c:v',
         'libx264',
@@ -160,7 +248,7 @@ for (const g of grids) {
         '-crf',
         '27',
         '-preset',
-        'medium',
+        'slow',
         '-movflags',
         '+faststart',
         outPath,
@@ -172,7 +260,7 @@ for (const g of grids) {
     newBySlug[it.slug] = url;
     sliced++;
   }
-  console.log(`[SLICED] ${g.id} -> 4 MP4s`);
+  console.log(`[SLICED] ${g.id} (${probe}) -> 4 MP4s`);
 }
 
 // Safely merge into src/client/attackVideos.ts without dropping a single existing entry!
