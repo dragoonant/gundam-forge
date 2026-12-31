@@ -3,7 +3,7 @@
    ============================================================================ */
 
 .gf-mode-gold { --mode-accent: #facc15; }
-.gf-title-screen .gf-mode-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.gf-title-screen .gf-mode-grid { grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr)); }
 
 .gf-dojo,
 .gf-anat { gap: clamp(8px, 1.6dvh, 20px); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -214,7 +214,7 @@ button.gf-anat-part { cursor: pointer; }
 
 @media (max-width: 1060px) {
   .gf-title-screen .gf-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gf-title-screen .gf-mode-gold { grid-column: 1 / -1; }
+  .gf-title-screen .gf-mode-primary { grid-column: 1 / -1; }
 }
 
 @media (max-width: 860px) {

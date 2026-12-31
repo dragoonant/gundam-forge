@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DECKS } from '../../src/data/decks.ts';
+import { resolveCoinFlip } from './helpers.ts';
 import { RELEASE_LABEL } from '../../src/release.ts';
 
 test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () => {
@@ -25,6 +26,21 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
     await page.goto('/');
     await expect(page.getByTestId('title-screen')).toBeVisible();
+    // Quick Duel vs AI must be the first and largest mode button (ahead of Tutorial Dojo)
+    const titleOrder = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('[data-testid="mode-grid"] button')];
+      const duel = document.querySelector('[data-testid="mode-duel"]')?.getBoundingClientRect();
+      const dojo = document.querySelector('[data-testid="mode-dojo"]')?.getBoundingClientRect();
+      return {
+        firstId: buttons[0]?.getAttribute('data-testid'),
+        secondId: buttons[1]?.getAttribute('data-testid'),
+        duelWidth: duel?.width ?? 0,
+        dojoWidth: dojo?.width ?? 0,
+      };
+    });
+    expect(titleOrder.firstId).toBe('mode-duel');
+    expect(titleOrder.secondId).toBe('mode-dojo');
+    expect(titleOrder.duelWidth).toBeGreaterThan(titleOrder.dojoWidth);
     await page.screenshot({ path: 'e2e-out/title-desktop.png' });
 
     // Start a duel briefly so gf-save is created (Rule 22 Continue banner active on Title!)
@@ -53,7 +69,14 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(page.getByTestId('deck-peek-modal')).toHaveCount(0);
 
     await page.getByTestId('start-duel-btn').click();
-    await expect(page.getByTestId('mulligan-modal')).toBeVisible();
+    // Official GCG Q9: Pre-mulligan coin flip hides hand face-down until winner chooses 1st/2nd
+    await expect(page.getByTestId('coin-flip-modal')).toBeVisible();
+    await expect(page.locator('[data-testid="player-hand"] .gf-hand-fan .gf-card-back-svg')).toHaveCount(5);
+    await expect(page.locator('[data-testid="player-hand"] .gf-hand-fan .gf-card')).toHaveCount(0);
+    await resolveCoinFlip(page, { prefer: 'second', screenshotPath: 'e2e-out/coin-flip.png' });
+    await expect(page.getByTestId('mulligan-modal')).toBeVisible({ timeout: 6_000 });
+    await expect(page.getByTestId('mulligan-turn-order')).toContainText(/GOING (FIRST|SECOND)/);
+    await page.screenshot({ path: 'e2e-out/mulligan-order.png' });
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await page.waitForTimeout(250);
@@ -118,6 +141,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
 
@@ -148,6 +172,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').tap();
     await page.getByTestId('start-duel-btn').tap();
+    await resolveCoinFlip(page, { useTap: true });
     await page.getByTestId('mulligan-keep').tap();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     // Wait until it is the human player's Main Phase (END TURN enabled)
@@ -321,9 +346,13 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.getByRole('button', { name: 'CLOSE' }).click();
     const kwCard = page.locator('.gf-card:has(.gf-kw-pill)').first();
     if ((await kwCard.count()) > 0) {
-      await kwCard.hover();
-      await expect(page.getByTestId('card-zoom-overlay')).toBeVisible();
-      await expect(page.getByTestId('card-zoom-keywords')).toBeVisible();
+      // ?auto may advance a log entry mid-hover (which intentionally clears unpinned zoom), so re-hover cleanly if needed
+      await expect(async () => {
+        await page.mouse.move(10, 10);
+        await kwCard.hover();
+        await expect(page.getByTestId('card-zoom-overlay')).toBeVisible({ timeout: 800 });
+        await expect(page.getByTestId('card-zoom-keywords')).toBeVisible({ timeout: 800 });
+      }).toPass({ timeout: 8_000 });
       const kwBox = await page.getByTestId('card-zoom-keywords').boundingBox();
       expect(kwBox).not.toBeNull();
       if (kwBox) {
@@ -383,6 +412,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
@@ -419,8 +449,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
       env.state.players[0].units = [{ ...baseUnit, uid: 'cf-att', cardId: 'ST01-001', owner: 0, rested: false }];
       env.state.players[1].units = [{ ...baseUnit, uid: 'cf-def', cardId: 'ST03-008', owner: 1, rested: true }];
       localStorage.setItem('gf-save', JSON.stringify(env));
-    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
-    Storage.prototype.setItem = () => {};
+      // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+      Storage.prototype.setItem = () => {};
     });
 
     await page.reload();
@@ -467,6 +497,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await expect(page.getByTestId('end-turn-btn')).toBeEnabled({ timeout: 15_000 });
@@ -527,8 +558,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
         continuation: { handler: 'DEAL_ENEMY_DAMAGE', data: { amount: 1, via: 'ST08-002' } },
       };
       localStorage.setItem('gf-save', JSON.stringify(env));
-    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
-    Storage.prototype.setItem = () => {};
+      // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+      Storage.prototype.setItem = () => {};
     });
 
     await page.reload();
@@ -578,13 +609,17 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.mouse.move(baseBox!.x + baseBox!.width / 2, baseBox!.y + baseBox!.height / 2, { steps: 6 });
     await expect(page.getByTestId('attack-drag-laser')).toBeVisible();
     await page.mouse.up();
-    // If human has an Action Command in hand (Combat Action window), pass Action Step to resolve damage
+    // If human has an Action Command in hand (Combat Action window appears after the attack beat), pass Action Step to resolve damage
     const passActionBtn = page.getByRole('button', { name: 'PASS ACTION' });
-    await page.waitForTimeout(250);
-    if ((await passActionBtn.count()) > 0 && (await passActionBtn.isVisible())) {
+    const oppBaseEmpty = page.locator('.gf-opp-shield-zone .gf-base-empty');
+    await Promise.race([
+      passActionBtn.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+      oppBaseEmpty.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+    ]);
+    if (await passActionBtn.isVisible()) {
       await passActionBtn.click();
     }
-    await expect(page.locator('.gf-opp-shield-zone .gf-base-empty')).toBeVisible({ timeout: 5_000 });
+    await expect(oppBaseEmpty).toBeVisible({ timeout: 5_000 });
 
     expect(errors).toEqual([]);
   });
@@ -612,6 +647,7 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await page.goto('/');
     await page.getByTestId('mode-duel').click();
     await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
     await page.getByTestId('mulligan-keep').click();
     await expect(page.getByTestId('battle-arena')).toBeVisible();
     await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
@@ -636,8 +672,8 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
         },
       ];
       localStorage.setItem('gf-save', JSON.stringify(env));
-    // The running match may still autosave (the enemy can move first); keep this set-up until the reload
-    Storage.prototype.setItem = () => {};
+      // The running match may still autosave (the enemy can move first); keep this set-up until the reload
+      Storage.prototype.setItem = () => {};
     });
     await page.reload();
     await page.getByTestId('continue-match-btn').click();
@@ -647,5 +683,315 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
     await expect(pops.filter({ hasText: 'RESOURCE READY' })).toContainText('Suletta Mercury');
     await expect(pops.filter({ hasText: /-\d BASE/ })).toBeVisible();
     await page.screenshot({ path: 'e2e-out/callouts.png' });
+  });
+
+  test('Anime Finisher End-of-Match: lethal climax, Ace showcase Victory, View Final Board toggle, & shattered-visor Defeat', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    // 1. Seed a lethal Victory strike: Wing Gundam (ST02-001) + Heero Yuy (ST02-010, LINKED) vs undefended enemy with 0 shields
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 7, winner: null, winReason: null });
+      s.players[1].base = null;
+      s.players[1].shields = [];
+      s.players[1].units = [];
+      s.players[1].hand = [];
+      s.players[0].hand = [];
+      s.players[0].units = [
+        {
+          uid: 'fin-att', cardId: 'ST02-001', owner: 0, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: { uid: 'fin-pilot', cardId: 'ST02-010', owner: 0 },
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Deliver finishing blow
+    await page.locator('[data-board-slot="s0-2"]').click();
+    await page.locator('[data-attack-zone="enemy-player"]').click();
+
+    // Let attack beat finish or skip it so we enter the Lethal Blow Climax cleanly
+    const beatSkip = page.getByTestId('beat-skip');
+    const climax = page.getByTestId('match-end-climax');
+    await Promise.race([
+      beatSkip.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+      climax.waitFor({ state: 'visible', timeout: 4_000 }).catch(() => {}),
+    ]);
+    if (await beatSkip.isVisible()) {
+      await beatSkip.click();
+    }
+
+    // Verify Phase 1: Victory Climax plays before modal!
+    await expect(climax).toBeVisible({ timeout: 5_000 });
+    await expect(climax).toContainText('FINISHING BLOW!');
+    await expect(climax).toContainText('Wing Gundam');
+    await expect(page.getByTestId('match-end-modal')).toHaveCount(0);
+    await page.waitForTimeout(380);
+    await page.screenshot({ path: 'e2e-out/finale-victory-climax.png' });
+
+    // Click climax to advance immediately to Phase 2: Upgraded Victory Cockpit Modal
+    // (on a slow machine it may already have advanced by itself)
+    await climax.click({ timeout: 1_500 }).catch(() => {});
+    const modal = page.getByTestId('match-end-modal');
+    await expect(modal).toBeVisible({ timeout: 3_000 });
+    await expect(modal).toContainText('VICTORY!');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('Wing Gundam');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('Heero Yuy');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('LINKED');
+    await expect(page.getByTestId('match-end-ace-video')).toBeVisible();
+    await expect(page.getByTestId('match-end-stats')).toContainText('TURNS');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: 'e2e-out/finale-victory-modal.png' });
+
+    // Verify Phase 3: View Final Board toggle hides modal cleanly & reopens it
+    await page.getByTestId('view-final-board-btn').click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId('match-end-inspect-bar')).toBeVisible();
+    await page.getByTestId('reopen-match-end-btn').click();
+    await expect(modal).toBeVisible();
+
+    // 2. Seed a lethal Defeat strike: enemy Sinanju (ST03-001) finishes undefended player
+    await page.getByRole('button', { name: 'Return to Title' }).click();
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 8, winner: null, winReason: null });
+      s.players[0].base = null;
+      s.players[0].shields = [];
+      s.players[0].units = [];
+      s.players[0].hand = [];
+      s.players[1].hand = [];
+      s.players[1].units = [
+        {
+          uid: 'enemy-fin', cardId: 'ST03-001', owner: 1, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: null,
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    // End turn -> AI immediately attacks with Sinanju for lethal
+    await page.getByTestId('end-turn-btn').click();
+
+    await Promise.race([
+      beatSkip.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {}),
+      climax.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {}),
+    ]);
+    if (await beatSkip.isVisible()) {
+      await beatSkip.click();
+    }
+
+    await expect(climax).toBeVisible({ timeout: 8_000 });
+    await expect(climax).toContainText('SIGNAL LOST');
+    await expect(page.locator('.gf-visor-crack-svg')).toBeVisible();
+    await page.waitForTimeout(320);
+    await page.screenshot({ path: 'e2e-out/finale-defeat-climax.png' });
+
+    await climax.click();
+    await expect(modal).toBeVisible({ timeout: 3_000 });
+    await expect(modal).toContainText('DEFEAT');
+    await expect(page.getByTestId('match-end-showcase')).toContainText('DEFEATED BY');
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: 'e2e-out/finale-defeat-modal.png' });
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Pilot Commlink Callout Boxes on Pilot deploy/link & 2-beat Rival Clash Banter (Amuro vs Char)', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    // Seed: Player has Gundam (ST01-001) on board + Amuro Ray (ST01-010) in hand; Enemy has rested Char's Zaku II (ST03-002) piloted by Char Aznable (ST03-011)
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, { phase: 'main', activeSeat: 0, pending: null, battle: null, turn: 5, winner: null, winReason: null });
+      s.players[0].resources = [
+        { uid: 'pr1', isEx: false, rested: false },
+        { uid: 'pr2', isEx: false, rested: false },
+        { uid: 'pr3', isEx: false, rested: false },
+        { uid: 'pr4', isEx: false, rested: false },
+        { uid: 'pr5', isEx: false, rested: false },
+      ];
+      s.players[0].hand = [{ uid: 'amuro-hand', cardId: 'ST01-010', owner: 0 }];
+      s.players[0].units = [
+        {
+          uid: 'gundam-u', cardId: 'ST01-001', owner: 0, slotIndex: 2, rested: false, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: null,
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      s.players[1].hand = [];
+      s.players[1].units = [
+        {
+          uid: 'char-zaku', cardId: 'ST03-002', owner: 1, slotIndex: 2, rested: true, isToken: false, damage: 0, deployedTurn: 1,
+          pilot: { uid: 'char-pilot', cardId: 'ST03-011', owner: 1 },
+          cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false, canAttackActiveThisTurn: null,
+          canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [], tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0,
+          tempApEnemyDebuffBattle: 0, tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+        },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // 1. Drag Amuro Ray from hand onto Gundam (s0-2) -> LINK SYNC Pilot Callout Box appears!
+    const handCard = page.locator('[data-testid="player-hand"] .gf-hand-card-wrap').first();
+    const gundamSlot = page.locator('[data-board-slot="s0-2"]');
+    const hBox = (await handCard.boundingBox())!;
+    const gBox = (await gundamSlot.boundingBox())!;
+    await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gBox.x + gBox.width / 2, gBox.y + gBox.height / 2, { steps: 6 });
+    await page.mouse.up();
+
+    // Skip any card spotlight if shown so link settles cleanly
+    const spot = page.getByTestId('card-play-spotlight');
+    if (await spot.isVisible().catch(() => false)) {
+      await page.mouse.click(40, 220);
+    }
+
+    const deployCallout = page.getByTestId('pilot-callout');
+    await expect(deployCallout).toBeVisible({ timeout: 5_000 });
+    await expect(deployCallout).toContainText('Amuro Ray');
+    await expect(deployCallout).toContainText('LINK SYNC');
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: 'e2e-out/pilot-callout-deploy.png' });
+
+    // Click to dismiss deploy callout cleanly
+    await deployCallout.click();
+    await expect(deployCallout).toHaveCount(0);
+
+    // Clear Amuro's "rest an enemy unit" Option A on-board target prompt (select enemy + Confirm)
+    const boardBar = page.getByTestId('board-target-bar');
+    if (await boardBar.isVisible().catch(() => false)) {
+      await page.locator('[data-board-slot="s1-2"]').click();
+      await page.getByTestId('board-target-confirm').click();
+      await expect(boardBar).toHaveCount(0);
+    }
+    if (await spot.isVisible({ timeout: 1_500 }).catch(() => false)) {
+      await page.mouse.click(40, 220);
+      await expect(spot).toHaveCount(0);
+    }
+
+    // 2. Attack Char's Zaku II (s1-2) with Amuro's Gundam (s0-2) -> confirm Combat Forecast -> 2-beat Rival Clash Banter!
+    await gundamSlot.click();
+    await page.locator('[data-board-slot="s1-2"]').click();
+    const forecast = page.getByTestId('combat-forecast-modal');
+    if (await forecast.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await page.getByTestId('combat-forecast-proceed').click();
+    }
+
+    // Beat 1: Amuro Ray speaks first (RIVAL CLASH), Beat 2 (~1.05s later): Char Aznable replies (RIVAL COUNTER)
+    const attCallout = page.getByTestId('rival-callout-attacker');
+    const defCallout = page.getByTestId('rival-callout-defender');
+    await expect(attCallout).toBeVisible({ timeout: 5_000 });
+    await expect(attCallout).toContainText('Amuro Ray');
+    await expect(attCallout).toContainText('RIVAL CLASH');
+    await expect(defCallout).toBeVisible({ timeout: 4_000 });
+    await expect(defCallout).toContainText('Char Aznable');
+    await expect(defCallout).toContainText('RIVAL COUNTER');
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: 'e2e-out/pilot-callout-rival.png' });
+
+    // Clicking either rival callout dismisses the exchange cleanly
+    await defCallout.click();
+    await expect(page.getByTestId('rival-callout')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Soundtrack Jukebox: 8 arranged Gundam tracks, Auto-Blend vs Loop toggle, and preference persistence', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await expect(page.getByTestId('title-screen')).toBeVisible();
+
+    // Open Jukebox from Title Screen
+    await page.getByTestId('bgm-jukebox-btn').click();
+    const jukebox = page.getByTestId('bgm-jukebox');
+    await expect(jukebox).toBeVisible();
+    await expect(page.locator('[data-testid="bgm-track-list"] .gf-jukebox-row')).toHaveCount(8);
+    await expect(page.getByTestId('bgm-track-just-communication')).toContainText('Just Communication');
+    await expect(page.getByTestId('bgm-track-tracer')).toContainText('Tracer');
+    await expect(page.getByTestId('bgm-track-tobe-gundam')).toContainText('Tobe! Gundam');
+    await expect(page.getByTestId('bgm-track-plazma')).toContainText('Plazma');
+    await page.screenshot({ path: 'e2e-out/bgm-jukebox.png' });
+
+    // Test Next Blend & Track Selection & Loop mode persistence
+    await page.getByTestId('bgm-next-btn').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Atmospheric Tracer');
+
+    await page.getByTestId('bgm-track-plazma').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Kira-Kira Plazma');
+
+    await page.getByTestId('bgm-mode-loop').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('SEAMLESS LOOP');
+
+    // Reload and verify BGM preferences persisted in localStorage
+    await page.reload();
+    await page.getByTestId('bgm-jukebox-btn').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('Kira-Kira Plazma');
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('SEAMLESS LOOP');
+
+    // Restore Auto-Blend mode and close
+    await page.getByTestId('bgm-mode-blend').click();
+    await expect(page.getByTestId('bgm-now-playing')).toContainText('AUTO-BLEND MIX');
+    await page.getByRole('button', { name: 'CLOSE' }).click();
+    await expect(jukebox).toHaveCount(0);
+
+    expect(errors).toEqual([]);
   });
 });

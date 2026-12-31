@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { chooseAiAction } from '../ai/decider.ts';
 import type { AiWorkerRequest, AiWorkerResponse } from '../ai/worker.ts';
 import { soundDirector } from '../audio/audio.ts';
+import { CARDS } from '../data/cards.ts';
 import { DECKS, expandDeck } from '../data/decks.ts';
 import {
   apply,
@@ -18,6 +19,7 @@ import {
   type Seat,
 } from '../engine/index.ts';
 import { BattleArena } from './BattleArena.tsx';
+import { BgmJukeboxModal } from './BgmJukeboxModal.tsx';
 import { useBattleStage } from './battleBeats.ts';
 import { CardZoomProvider } from './CardZoom.tsx';
 import { CupBracket } from './CupBracket.tsx';
@@ -57,9 +59,38 @@ interface LessonRun {
   nudge: { text: string; n: number } | null;
 }
 
+interface PendingCoinFlip {
+  cfg: MatchConfig;
+  mode: 'duel' | 'cup';
+  difficulty: AiDifficulty;
+  playerWonFlip: boolean;
+  aiChosenFirstSeat: Seat;
+}
+
+/** AI picks 1st or 2nd when it wins the Q9 coin flip (EX-synergy / heavier curves sometimes prefer 2nd +1 EX!). */
+function chooseAiFirstSeat(oppDeck: string[], seed: number): Seat {
+  const hasExSynergy = oppDeck.some(id => id === 'GD05-018' || id === 'GD04-018' || id === 'GD04-124');
+  let unitCount = 0;
+  let lvSum = 0;
+  for (const id of oppDeck) {
+    const c = CARDS[id];
+    if (c && c.type === 'UNIT') {
+      unitCount++;
+      lvSum += c.level;
+    }
+  }
+  const avgLv = unitCount > 0 ? lvSum / unitCount : 3.5;
+  // Return firstSeat: 0 means AI chose 2nd (human goes 1st), 1 means AI chose 1st (human goes 2nd +1 EX)
+  if (hasExSynergy || (avgLv >= 4.0 && ((seed >> 2) & 1) === 1)) {
+    return 0;
+  }
+  return 1;
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>('title');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [jukeboxOpen, setJukeboxOpen] = useState(false);
 
   const [prefs, setPrefs] = useState<UserPrefs>(() => readPrefs());
   const [customDecks, setCustomDecks] = useState<CustomDeck[]>(() => readCustomDecks());
@@ -75,6 +106,7 @@ export function App() {
   const [battleMode, setBattleMode] = useState<'duel' | 'cup'>('duel');
   const [difficulty, setDifficulty] = useState<AiDifficulty>('normal');
   const [aiThinking, setAiThinking] = useState(false);
+  const [pendingFlip, setPendingFlip] = useState<PendingCoinFlip | null>(null);
   const [autoBothSeats, setAutoBothSeats] = useState(false);
   const [fastAuto, setFastAuto] = useState(false);
 
@@ -124,9 +156,10 @@ export function App() {
     }
   }, []);
 
-  // Apply mute pref
+  // Apply audio & BGM prefs
   useEffect(() => {
     soundDirector.setMuted(prefs.muted);
+    soundDirector.configureBgm(prefs.bgmMode, prefs.bgmTrackId);
     writePrefs(prefs);
   }, [prefs]);
 
@@ -249,7 +282,7 @@ export function App() {
 
   // AI Turn Driver (runs in Web Worker with synchronous fallback; pauses during 3s card spotlight unless AI is completing its own target choice!)
   useEffect(() => {
-    if (screen !== 'battle' || !gameState || !matchConfig || gameState.winner !== null) {
+    if (screen !== 'battle' || !gameState || !matchConfig || gameState.winner !== null || pendingFlip !== null) {
       setAiThinking(false);
       return;
     }
@@ -314,22 +347,35 @@ export function App() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, stage.busy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
+  }, [screen, gameState, matchConfig, difficulty, battleMode, autoBothSeats, fastAuto, pendingFlip, stage.busy, prefs.speed, commitNewState, coached, lesson, lessonRun, commitLessonState]);
 
   const startMatch = (
     cfg: MatchConfig,
     mode: 'duel' | 'cup',
     diff: AiDifficulty
   ) => {
-    const st = createMatch(cfg);
+    const playerWonFlip = cfg.firstSeat !== undefined ? cfg.firstSeat === 0 : (Math.abs(cfg.seed) % 2) === 0;
+    const aiChosenFirstSeat: Seat = cfg.firstSeat ?? chooseAiFirstSeat(cfg.decks[1], cfg.seed);
+    const previewState = createMatch({ ...cfg, firstSeat: aiChosenFirstSeat });
     lastAudioSeqRef.current = 0;
     setMatchConfig(cfg);
+    setGameState(previewState);
     setBattleMode(mode);
     setDifficulty(diff);
     setAutoBothSeats(false);
     setFastAuto(false);
-    commitNewState(st, cfg, mode, diff);
+    setPendingFlip({ cfg, mode, difficulty: diff, playerWonFlip, aiChosenFirstSeat });
     setScreen('battle');
+  };
+
+  const handleResolveCoinFlip = (chosenFirstSeat: Seat) => {
+    if (!pendingFlip) return;
+    const finalCfg: MatchConfig = { ...pendingFlip.cfg, firstSeat: chosenFirstSeat };
+    const st = createMatch(finalCfg);
+    lastAudioSeqRef.current = 0;
+    setMatchConfig(finalCfg);
+    setPendingFlip(null);
+    commitNewState(st, finalCfg, pendingFlip.mode, pendingFlip.difficulty);
   };
 
   const startLesson = (id: string) => {
@@ -342,6 +388,7 @@ export function App() {
     setDifficulty('easy');
     setAutoBothSeats(false);
     setFastAuto(false);
+    setPendingFlip(null);
     setLessonRun(run => ({ id, step: 0, attempt: (run?.attempt ?? 0) + 1, free: false, nudge: null }));
     setScreen('battle');
   };
@@ -364,6 +411,7 @@ export function App() {
     setDifficulty(savedMatch.difficulty);
     setAutoBothSeats(false);
     setFastAuto(false);
+    setPendingFlip(null);
     setScreen('battle');
   };
 
@@ -406,6 +454,7 @@ export function App() {
           onOpenCup={() => setScreen('cup')}
           onOpenBuilder={() => setScreen('builder')}
           onOpenHelp={() => setHelpOpen(true)}
+          onOpenJukebox={() => setJukeboxOpen(true)}
         />
       )}
 
@@ -503,6 +552,12 @@ export function App() {
           storageError={storageError}
           mode={battleMode}
           stage={stage}
+          coinFlip={
+            pendingFlip
+              ? { playerWonFlip: pendingFlip.playerWonFlip, aiChosenFirstSeat: pendingFlip.aiChosenFirstSeat }
+              : null
+          }
+          onChooseFirstSeat={handleResolveCoinFlip}
           onDispatch={handleDispatch}
           onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
           onCycleSpeed={() =>
@@ -512,7 +567,15 @@ export function App() {
             }))
           }
           onOpenHelp={() => setHelpOpen(true)}
-          onExitToMenu={lessonRun ? leaveLesson : () => setScreen('title')}
+          onOpenJukebox={() => setJukeboxOpen(true)}
+          onExitToMenu={
+            lessonRun
+              ? leaveLesson
+              : () => {
+                  setPendingFlip(null);
+                  setScreen('title');
+                }
+          }
           coach={
             coached && lesson ? (
               <LessonCoach
@@ -543,6 +606,20 @@ export function App() {
       )}
 
       {helpOpen && <HowToPlayModal onClose={() => setHelpOpen(false)} />}
+      {jukeboxOpen && (
+        <BgmJukeboxModal
+          onClose={() => setJukeboxOpen(false)}
+          onModeChange={bgmMode => setPrefs(p => ({ ...p, bgmMode }))}
+          onTrackChange={bgmTrackId =>
+            setPrefs(p => ({
+              ...p,
+              bgmTrackId,
+              bgmMode: p.bgmMode === 'classic' ? 'blend' : p.bgmMode,
+            }))
+          }
+          onToggleMute={() => setPrefs(p => ({ ...p, muted: !p.muted }))}
+        />
+      )}
     </CardZoomProvider>
   );
 }

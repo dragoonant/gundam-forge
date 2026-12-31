@@ -22,9 +22,12 @@ import { ArenaBackdrop, LeverHandle, PileStack } from './BoardParts.tsx';
 import { CardBack } from './CardBack.tsx';
 import { CardFace } from './CardFace.tsx';
 import { useCardZoom } from './CardZoom.tsx';
+import { CoinFlipModal } from './CoinFlipModal.tsx';
 import { CombatArrows } from './CombatArrows.tsx';
 import { CombatForecastModal } from './CombatForecastModal.tsx';
 import { LogMessage } from './LogMessage.tsx';
+import { MatchEndFinale, type FinalePhase } from './MatchEndFinale.tsx';
+import { PilotCalloutOverlay } from './PilotCalloutOverlay.tsx';
 import { getCardArtUrl, getPlaymatArtUrl } from './artManifest.ts';
 import { getAttackVideoUrl } from './attackVideos.ts';
 
@@ -39,10 +42,13 @@ interface BattleArenaProps {
   mode: 'duel' | 'cup';
   /** What is being played out on the board right now, and how to move on from it. */
   stage: Stage;
+  coinFlip?: { playerWonFlip: boolean; aiChosenFirstSeat: Seat } | null;
+  onChooseFirstSeat?: (firstSeat: Seat) => void;
   onDispatch: (action: Action) => void;
   onToggleMute: () => void;
   onCycleSpeed: () => void;
   onOpenHelp: () => void;
+  onOpenJukebox?: () => void;
   onExitToMenu: () => void;
   onRematch: () => void;
   onCupContinue?: () => void;
@@ -91,10 +97,13 @@ export function BattleArena({
   storageError,
   mode,
   stage,
+  coinFlip = null,
+  onChooseFirstSeat,
   onDispatch,
   onToggleMute,
   onCycleSpeed,
   onOpenHelp,
+  onOpenJukebox,
   onExitToMenu,
   onRematch,
   onCupContinue,
@@ -121,6 +130,13 @@ export function BattleArena({
   const [scrapConfirm, setScrapConfirm] = useState<{ cardUid: string; cardId: string; scrapUnitUid: string; scrapName: string } | null>(null);
   const [attackPreview, setAttackPreview] = useState<{ attackerUid: string; defenderUid: string } | null>(null);
   const [boardShaking, setBoardShaking] = useState(false);
+  const [finaleVisual, setFinaleVisual] = useState<{ phase: FinalePhase; didWin: boolean } | null>(null);
+  const handleFinalePhaseChange = useCallback((phase: FinalePhase, didWin: boolean) => {
+    setFinaleVisual({ phase, didWin });
+  }, []);
+  useEffect(() => {
+    if (state.winner === null || coach) setFinaleVisual(null);
+  }, [state.winner, coach]);
   const suppressNextClickUntilRef = useRef<number>(0);
   const [recentDeployUids, setRecentDeployUids] = useState<Set<string>>(() => new Set());
   const [recentAttackUids, setRecentAttackUids] = useState<Set<string>>(() => new Set());
@@ -811,9 +827,18 @@ export function BattleArena({
               ? 'END ACTION'
               : 'MATCH OVER';
 
+  const finaleArenaClass =
+    finaleVisual?.phase === 'climax'
+      ? finaleVisual.didWin
+        ? 'is-finale-climax is-finale-win'
+        : 'is-finale-climax is-finale-loss'
+      : finaleVisual && !finaleVisual.didWin && finaleVisual.phase === 'summary'
+        ? 'is-finale-loss-dim'
+        : '';
+
   return (
     <div
-      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''} ${cutIn ? 'is-cinema' : ''}`}
+      className={`gf-arena ${boardShaking ? 'is-board-shaking' : ''} ${coach ? 'has-coach' : ''} ${cutIn ? 'is-cinema' : ''} ${finaleArenaClass}`}
       data-beat={stage.beat?.kind ?? 'none'}
       data-testid="battle-arena"
     >
@@ -890,6 +915,11 @@ export function BattleArena({
           <button className="gf-hud-btn" onClick={onToggleMute}>
             {muted ? 'MUTED' : 'SFX ON'}
           </button>
+          {onOpenJukebox && (
+            <button className="gf-hud-btn gf-hud-bgm" data-testid="bgm-jukebox-btn" onClick={onOpenJukebox}>
+              BGM
+            </button>
+          )}
           <button className="gf-hud-btn" onClick={onOpenHelp}>
             RULES
           </button>
@@ -1450,13 +1480,17 @@ export function BattleArena({
                 className={`gf-hand-card-wrap ${isBeingDragged ? 'is-dragging-source' : ''}`}
               >
                 <div className="gf-hand-card">
-                  <CardFace
-                    cardId={c.cardId}
-                    size="slot"
-                    playable={isPlayable}
-                    dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
-                    onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
-                  />
+                  {coinFlip ? (
+                    <CardBack />
+                  ) : (
+                    <CardFace
+                      cardId={c.cardId}
+                      size="slot"
+                      playable={isPlayable}
+                      dimmed={isHumanTurn && state.phase === 'main' && !isPlayable}
+                      onPointerDown={e => handleHandPointerDown(e, c.uid, c.cardId)}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -1586,6 +1620,9 @@ export function BattleArena({
         onBoardShake={triggerBoardShake}
       />
 
+      {/* ANIME PILOT COMMLINK CALLOUTS & RIVAL CLASH BANTER */}
+      <PilotCalloutOverlay state={state} humanSeat={humanSeat} speed={speed} disabled={Boolean(coinFlip)} />
+
       {/* SLIDING LOG DRAWER (Rule 30 + interactive underlined card & target refs!) */}
       {logOpen && (
         <div className="gf-log-drawer" data-testid="log-drawer">
@@ -1609,11 +1646,38 @@ export function BattleArena({
         </div>
       )}
 
-      {/* MULLIGAN MODAL (Rule 33: visual card faces!) */}
-      {isHumanTurn && state.phase === 'mulligan' && (
+      {/* PRE-MULLIGAN COIN FLIP MODAL (Official Bandai GCG Q9: winner chooses 1st or 2nd before looking at starting hand!) */}
+      {coinFlip && state.phase === 'mulligan' && onChooseFirstSeat && (
+        <CoinFlipModal
+          playerWonFlip={coinFlip.playerWonFlip}
+          aiChosenFirstSeat={coinFlip.aiChosenFirstSeat}
+          playerDeckName={me.deckName}
+          oppDeckName={opp.deckName}
+          onChooseFirstSeat={onChooseFirstSeat}
+        />
+      )}
+
+      {/* MULLIGAN MODAL (Rule 33: visual card faces + clear 1st / 2nd turn order banner!) */}
+      {!coinFlip && isHumanTurn && state.phase === 'mulligan' && (
         <div className="gf-modal-backdrop">
           <div className="gf-modal-panel" data-testid="mulligan-modal">
             <h2 className="gf-modal-title">STARTING HAND — MULLIGAN</h2>
+            <div
+              className={`gf-mulligan-turn-banner ${state.firstSeat === humanSeat ? 'is-first' : 'is-second'}`}
+              data-testid="mulligan-turn-order"
+            >
+              {state.firstSeat === humanSeat ? (
+                <>
+                  <span className="gf-mulligan-order-pill">GOING FIRST</span>
+                  <span>You take Turn 1 (place 1 Resource &amp; draw 1 card first).</span>
+                </>
+              ) : (
+                <>
+                  <span className="gf-mulligan-order-pill">GOING SECOND • +1 EX RESOURCE</span>
+                  <span>Opponent goes first. You start with 1 bonus EX Resource!</span>
+                </>
+              )}
+            </div>
             <p className="gf-modal-sub">
               You may redraw your entire 5-card starting hand once (returns old hand to bottom, draws 5, then shuffles).
             </p>
@@ -1860,37 +1924,20 @@ export function BattleArena({
         );
       })()}
 
-      {/* VICTORY / DEFEAT OVERLAY */}
+      {/* ANIME FINISHER END-OF-MATCH SEQUENCE & COCKPIT FINALE */}
       {state.winner !== null && !coach && (
-        <div className="gf-modal-backdrop">
-          <div className="gf-modal-panel gf-victory-panel" data-testid="match-end-modal">
-            <div className="gf-victory-badge">{state.winner === humanSeat ? 'MISSION COMPLETE' : 'SIGNAL LOST'}</div>
-            <h2 className="gf-modal-title">{state.winner === humanSeat ? 'VICTORY!' : 'DEFEAT'}</h2>
-            <p className="gf-modal-sub">{state.winReason}</p>
-            <div className="gf-victory-stats">
-              <span>Turns: {state.turn}</span>
-              <span>Your Shields: {me.shields.length}</span>
-              <span>Enemy Shields: {opp.shields.length}</span>
-            </div>
-            <div className="gf-modal-actions">
-              {mode === 'cup' && onCupContinue ? (
-                <button className="gf-btn-primary" onClick={onCupContinue}>
-                  Continue Orbital Cup
-                </button>
-              ) : (
-                <button className="gf-btn-primary" onClick={onRematch}>
-                  Rematch
-                </button>
-              )}
-              <button className="gf-btn-secondary" onClick={onCopyReplay}>
-                Copy Replay Trace
-              </button>
-              <button className="gf-btn-secondary" onClick={onExitToMenu}>
-                Return to Title
-              </button>
-            </div>
-          </div>
-        </div>
+        <MatchEndFinale
+          key={`${state.seed}-${state.winner}-${state.turn}`}
+          state={state}
+          humanSeat={humanSeat}
+          speed={speed}
+          mode={mode}
+          onRematch={onRematch}
+          onCupContinue={onCupContinue}
+          onCopyReplay={onCopyReplay}
+          onExitToMenu={onExitToMenu}
+          onFinalePhaseChange={handleFinalePhaseChange}
+        />
       )}
     </div>
   );

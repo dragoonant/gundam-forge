@@ -9,6 +9,8 @@ import { collectCardKeywords } from './keywordGlossary.ts';
 export interface ZoomTarget {
   cardId: string;
   rect: { left: number; top: number; width: number; height: number };
+  pointerX?: number;
+  pointerY?: number;
   pilotCardId?: string | null;
   unitStats?: EffectiveUnitStats | null;
   pointerType: 'mouse' | 'touch';
@@ -98,54 +100,105 @@ function CardZoomOverlay({ target, onClose }: { target: ZoomTarget; onClose: () 
   const shellW = sideBySide ? cardW + kwW + 8 : cardW;
   const estH = sideBySide ? Math.min(430, vh - 24) : Math.min(keywordHelp.length > 0 ? 520 : 416, vh - 24);
 
-  // Place keyword pop-out to the right by default, or to the left when card is near the right side / Log Drawer
+  // Rule 43: ALWAYS place zoomed card AWAY from the mouse cursor or finger so pointer NEVER blocks card text!
+  const px = target.pointerX ?? (target.rect.left + target.rect.width / 2);
+  const py = target.pointerY ?? (target.rect.top + target.rect.height / 2);
+  const pad = 12;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const rectRight = target.rect.left + target.rect.width;
+  const rectBottom = target.rect.top + target.rect.height;
+
   let kwOnLeft = false;
-  let left = target.rect.left + target.rect.width / 2 - cardW / 2;
-  let top = target.rect.top + target.rect.height / 2 - estH / 2;
+  let left = pad;
+  let top = pad;
 
   if (target.preferLeft) {
     // Position completely to the left of the right-docked Log Drawer with zero overlap
     const drawerEl = typeof document !== 'undefined' ? document.querySelector('[data-testid="log-drawer"]') : null;
     const anchorLeft = drawerEl ? Math.min(target.rect.left, drawerEl.getBoundingClientRect().left) : target.rect.left;
     kwOnLeft = sideBySide;
-    if (anchorLeft - shellW - 14 >= 12) {
+    if (anchorLeft - shellW - 14 >= pad) {
       left = anchorLeft - shellW - 14;
-      top = Math.max(52, Math.min(vh - estH - 12, target.rect.top - 40));
-    } else if (anchorLeft - cardW - 14 >= 12) {
-      left = Math.max(12, anchorLeft - shellW - 14);
-      top = Math.max(52, Math.min(vh - estH - 12, target.rect.top - 40));
+      top = clamp(target.rect.top - 40, 52, vh - estH - pad);
+    } else if (anchorLeft - cardW - 14 >= pad) {
+      left = Math.max(pad, anchorLeft - shellW - 14);
+      top = clamp(target.rect.top - 40, 52, vh - estH - pad);
     } else {
-      left = Math.max(12, (vw - shellW) / 2);
-      top = Math.max(12, (vh - estH) / 2);
+      left = Math.max(pad, (vw - shellW) / 2);
+      top = Math.max(pad, (vh - estH) / 2);
     }
   } else if (target.pointerType === 'touch') {
-    if (sideBySide && left + shellW > vw - 12) {
-      kwOnLeft = true;
-      left = target.rect.left + target.rect.width / 2 + cardW / 2 - shellW;
-    }
-    if (target.rect.top - estH - 14 >= 12) {
-      top = target.rect.top - estH - 14;
-    } else if (target.rect.left + target.rect.width + 14 + shellW <= vw - 12) {
-      left = target.rect.left + target.rect.width + 14;
-    } else if (target.rect.left - 14 - shellW >= 12) {
-      kwOnLeft = sideBySide;
-      left = target.rect.left - 14 - shellW;
+    // Touch: place well ABOVE the finger (48px clearance), else well BELOW, else opposite horizontal half!
+    const aboveTop = Math.min(target.rect.top, py - 42) - estH - 14;
+    const belowTop = Math.max(rectBottom, py + 48) + 14;
+    if (aboveTop >= pad) {
+      top = aboveTop;
+      left = clamp(target.rect.left + target.rect.width / 2 - shellW / 2, pad, vw - shellW - pad);
+    } else if (belowTop + estH + pad <= vh) {
+      top = belowTop;
+      left = clamp(target.rect.left + target.rect.width / 2 - shellW / 2, pad, vw - shellW - pad);
     } else {
-      top = Math.max(12, target.rect.top - estH * 0.65);
+      const goRight = px < vw / 2;
+      kwOnLeft = sideBySide && !goRight;
+      left = goRight ? vw - shellW - pad : pad;
+      top = clamp(vh / 2 - estH / 2, pad, vh - estH - pad);
     }
   } else {
-    // Mouse: grow upward if near bottom edge (hand cards)
-    if (sideBySide && left + shellW > vw - 12) {
-      kwOnLeft = true;
-      left = target.rect.left + target.rect.width / 2 + cardW / 2 - shellW;
-    }
-    if (target.rect.top > vh * 0.55) {
-      top = target.rect.top + target.rect.height - estH;
+    // Desktop hover: place adjacent to the hovered card & cursor with >= 22px gutter so cursor never covers text
+    const gutter = 22;
+    const rightLeft = Math.max(rectRight + gutter, px + 26);
+    const leftLeft = Math.min(target.rect.left - gutter, px - 26) - shellW;
+    const aboveTop = Math.min(target.rect.top - 16, py - 26) - estH;
+    const belowTop = Math.max(rectBottom + 16, py + 26);
+    const centeredTop = clamp(target.rect.top + target.rect.height / 2 - estH / 2, pad, vh - estH - pad);
+
+    if (target.rect.top > vh * 0.65 && aboveTop >= pad) {
+      // Bottom hand dock -> float cleanly ABOVE the hand card, away from the cursor below
+      top = aboveTop;
+      left = clamp(target.rect.left + target.rect.width / 2 - shellW / 2, pad, vw - shellW - pad);
+    } else if (px < vw / 2 && rightLeft + shellW + pad <= vw) {
+      left = rightLeft;
+      top = centeredTop;
+    } else if (px >= vw / 2 && leftLeft >= pad) {
+      kwOnLeft = sideBySide;
+      left = leftLeft;
+      top = centeredTop;
+    } else if (rightLeft + shellW + pad <= vw) {
+      left = rightLeft;
+      top = centeredTop;
+    } else if (leftLeft >= pad) {
+      kwOnLeft = sideBySide;
+      left = leftLeft;
+      top = centeredTop;
+    } else if (aboveTop >= pad) {
+      top = aboveTop;
+      left = clamp(target.rect.left + target.rect.width / 2 - shellW / 2, pad, vw - shellW - pad);
+    } else if (belowTop + estH + pad <= vh) {
+      top = belowTop;
+      left = clamp(target.rect.left + target.rect.width / 2 - shellW / 2, pad, vw - shellW - pad);
+    } else {
+      kwOnLeft = sideBySide && px >= vw / 2;
+      left = px < vw / 2 ? vw - shellW - pad : pad;
+      top = py < vh / 2 ? vh - estH - pad : pad;
     }
   }
 
-  left = Math.max(12, Math.min(vw - shellW - 12, left));
-  top = Math.max(12, Math.min(vh - estH - 12, top));
+  left = clamp(left, pad, Math.max(pad, vw - shellW - pad));
+  top = clamp(top, pad, Math.max(pad, vh - estH - pad));
+
+  // Hard Rule 43 guarantee: never let pointer fall inside zoom box when viewport has room on opposite side
+  if (!target.pinned && px >= left - 8 && px <= left + shellW + 8 && py >= top - 8 && py <= top + estH + 8) {
+    if (vw - shellW - pad - px > px - pad) {
+      left = Math.max(pad, vw - shellW - pad);
+      kwOnLeft = false;
+    } else {
+      left = pad;
+      kwOnLeft = sideBySide;
+    }
+    if (px >= left - 8 && px <= left + shellW + 8 && py >= top - 8 && py <= top + estH + 8) {
+      top = py < vh / 2 ? Math.max(pad, vh - estH - pad) : pad;
+    }
+  }
 
   const color = card?.color ?? 'White';
   const pal = COLOR_PALETTE[color];
