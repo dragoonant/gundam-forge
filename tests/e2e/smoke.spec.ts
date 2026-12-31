@@ -994,4 +994,79 @@ test.describe('Gundam Forge — E2E Verification (Rules 8, 21-24, 28-36)', () =>
 
     expect(errors).toEqual([]);
   });
+
+  test('QA Fix: Human player can click 【Activate･Action】 abilities during Combat Action (ST13-006 Gundam Aerial)', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('mode-duel').click();
+    await page.getByTestId('start-duel-btn').click();
+    await resolveCoinFlip(page);
+    await page.getByTestId('mulligan-keep').click();
+    await page.waitForFunction(() => localStorage.getItem('gf-save') !== null);
+
+    // Seed: battle_action with human priority, ST13-006 Gundam Aerial + an active ally + an enemy Lv.3 unit
+    await page.evaluate(() => {
+      const env = JSON.parse(localStorage.getItem('gf-save')!);
+      const s = env.state;
+      Object.assign(s, {
+        phase: 'battle_action',
+        activeSeat: 0,
+        pending: null,
+        turn: 6,
+        winner: null,
+        winReason: null,
+        battle: {
+          attackerSeat: 0,
+          attackerUid: 'ba-aerial',
+          defenderSeat: 1,
+          target: { kind: 'player' },
+          blockedByUid: null,
+          actionPrioritySeat: 0,
+          consecutivePasses: 0,
+          damageOnly: false,
+        },
+      });
+      const base = {
+        isToken: false, damage: 0, deployedTurn: 1, pilot: null,
+        cantUnrestNextStart: false, cantAttackThisTurn: false, cantAttackPlayerThisTurn: false,
+        canAttackActiveThisTurn: null, canAttackOnDeployTurn: false, usedAbilitiesThisTurn: [],
+        tempApTurn: 0, tempApBattle: 0, tempApEnemyDebuffTurn: 0, tempApEnemyDebuffBattle: 0,
+        tempKeywordsTurn: [], tempKeywordsBattle: [], damageReductionNextTurn: 0, drawOnDestroyThisTurn: false,
+      };
+      s.players[0].units = [
+        { ...base, uid: 'ba-aerial', cardId: 'ST13-006', owner: 0, slotIndex: 1, rested: true },
+        { ...base, uid: 'ba-ally', cardId: 'GD02-079', owner: 0, slotIndex: 2, rested: false },
+      ];
+      s.players[1].units = [
+        { ...base, uid: 'ba-foe', cardId: 'ST03-008', owner: 1, slotIndex: 2, rested: false },
+      ];
+      localStorage.setItem('gf-save', JSON.stringify(env));
+      Storage.prototype.setItem = () => {};
+    });
+
+    await page.reload();
+    await page.getByTestId('continue-match-btn').click();
+    await expect(page.getByTestId('battle-arena')).toBeVisible();
+
+    // Human MUST see and be able to click ST13-006's 【Activate･Action】 button during COMBAT ACTION (with zero overlap!)
+    const actBtn = page.locator('[data-board-slot="s0-1"] .gf-inline-act-btn');
+    await expect(actBtn).toBeVisible({ timeout: 5_000 });
+    await actBtn.click();
+
+    // Confirm resting Rick Dias (s0-2) on board, then ping Zaku II (s1-2) on board
+    await page.locator('[data-board-slot="s0-2"]').click();
+    await page.getByTestId('board-target-confirm').click();
+    await page.locator('[data-board-slot="s1-2"]').click();
+    await page.getByTestId('board-target-confirm').click();
+
+    // Verify Rick Dias is now rested and Zaku II took 1 effect damage
+    await expect(page.locator('[data-board-slot="s0-2"] .gf-card.is-rested')).toBeVisible();
+    await expect(page.locator('[data-board-slot="s1-2"]')).toContainText('-1');
+    expect(errors).toEqual([]);
+  });
 });

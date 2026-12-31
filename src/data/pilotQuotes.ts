@@ -751,56 +751,71 @@ export const PILOT_PROFILES: Record<string, PilotProfile> = {
     ],
   },
 
-  // === TOURNAMENT DECKS (v0.15.0): original lines themed on what each card does ===
+  // === TOURNAMENT DECKS (v0.15.0) ===
   'Stellar Loussier': {
     name: 'Stellar Loussier',
-    series: 'Mobile Suit Gundam SEED DESTINY',
+    series: 'GUNDAM SEED DESTINY',
     deployLines: [
-      L("One Shield down. Who is next?"),
-      L("Stay close. I'll clear the way."),
-      L("I'm not scared of the front line."),
+      L("I have to fight... so everyone stays safe!"),
+      L("Gaia, transform! Nobody is hurting Shinn!"),
+      L("Don't say that word... I won't let you scare me!"),
     ],
-    linkLines: [L("Machine and me, moving as one.")],
+    linkLines: [
+      L("Gaia Gundam, full speed—stay away from me!!"),
+      L("Shinn... I'm right here!"),
+    ],
   },
   'Auel Neider': {
     name: 'Auel Neider',
-    series: 'Mobile Suit Gundam SEED DESTINY',
+    series: 'GUNDAM SEED DESTINY',
     deployLines: [
-      L("Straight at their Shields. Easy."),
-      L("Try to keep up with me!"),
-      L("No detours. I'm going right through."),
+      L("Hahaha! Time to sink some sitting ducks!"),
+      L("Abyss Gundam moving in—watch your shields!"),
+      L("Try keeping up with Phantom Pain's finest!"),
     ],
-    linkLines: [L("Full power. Now it gets fun.")],
+    linkLines: [
+      L("Abyss, all beam cannons open—say goodnight!!"),
+      L("Now this is what I call a hunting ground!"),
+    ],
   },
   'Quatre Raberba Winner': {
     name: 'Quatre Raberba Winner',
-    series: 'Mobile Suit Gundam Wing: Endless Waltz',
+    series: 'GUNDAM WING: ENDLESS WALTZ',
     deployLines: [
-      L("Please stand down. I'd rather not fire."),
-      L("Everyone hold formation. We do this together."),
-      L("I'll pin them in place. Take the opening."),
+      L("Please stand down—I don't want to fight if we don't have to."),
+      L("Everyone, hold formation! We win this together!"),
+      L("The heart of outer space is weeping... we have to end this war."),
     ],
-    linkLines: [L("We're in step now. Let's finish this gently.")],
+    linkLines: [
+      L("Sandrock, lend me your strength—Heat Shotels ready!"),
+      L("Zero System calm... I can hear everyone's hearts!"),
+    ],
   },
   'Neo Lorrnoke': {
     name: 'Neo Lorrnoke',
-    series: 'Mobile Suit Gundam SEED DESTINY',
+    series: 'GUNDAM SEED DESTINY',
     deployLines: [
-      L("Squad, follow my lead."),
-      L("One clean shot to open things up."),
-      L("I like these odds. Move out."),
+      L("Phantom Pain, form up on my wing—let's make this clean."),
+      L("Funny... I've got a feeling I've flown this sky before."),
+      L("Leave the impossible shots to your commander!"),
     ],
-    linkLines: [L("This one handles nicely. Let's go.")],
+    linkLines: [
+      L("Jet Striker full burn—watch how a pro handles this!"),
+      L("I'm the man who makes the impossible possible—even behind a mask!"),
+    ],
   },
   'Ple-Twelve': {
     name: 'Ple-Twelve',
-    series: 'Mobile Suit Gundam Unicorn',
+    series: 'GUNDAM UNICORN',
     deployLines: [
-      L("Two paths ahead. I choose this one."),
-      L("I can feel them out there."),
-      L("Orders received. Beginning my run."),
+      L("Ple-Twelve, commencing combat sortie... Gundam confirmed."),
+      L("I am a weapon built for war—nothing more."),
+      L("Locking on... the black lion answers my thoughts."),
     ],
-    linkLines: [L("The link is steady. I'm ready.")],
+    linkLines: [
+      L("Banshee, Destroy Mode engaged—exterminate the Gundam!!"),
+      L("My mind is burning... I can feel the psycoframe screaming!"),
+    ],
   },
 };
 
@@ -1412,6 +1427,132 @@ export const RIVAL_EXCHANGES: RivalBanterPair[] = [
       {
         attacker: L('Nothing personal, kid—Cyclops Team always finishes the job!'),
         defender: L('Not today! Arm Gatling, full burst!'),
+      },
+    ],
+  },
+  // 32. Quatre Raberba Winner <-> Zechs Merquise
+  {
+    pilotA: 'Quatre Raberba Winner',
+    pilotB: 'Zechs Merquise',
+    series: 'GUNDAM WING',
+    aToB: [
+      {
+        attacker: L("Zechs, stop this madness—the colonies don't want another war!"),
+        defender: L('Kindness alone cannot break humanity’s cycle, Quatre—draw your Shotels!'),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L('Step aside, boy of Winner—your gentle ideals will shatter here!'),
+        defender: L('I won’t let you drag the Earth into ruin—Sandrock, hold the line!'),
+      },
+    ],
+  },
+  // 33. Stellar Loussier <-> Shinn Asuka
+  {
+    pilotA: 'Stellar Loussier',
+    pilotB: 'Shinn Asuka',
+    series: 'GUNDAM SEED DESTINY',
+    aToB: [
+      {
+        attacker: L("Stay back! I have to destroy all the enemies... I don't want to die!!"),
+        defender: L("Stellar, stop!! It's me—Shinn! You don't have to fight anymore!!"),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L("Stellar, please hear me—I promised I'd protect you!!"),
+        defender: L('Shinn...? My head hurts... why are we fighting?!'),
+      },
+    ],
+  },
+  // 34. Stellar Loussier <-> Kira Yamato
+  {
+    pilotA: 'Stellar Loussier',
+    pilotB: 'Kira Yamato',
+    series: 'GUNDAM SEED DESTINY',
+    aToB: [
+      {
+        attacker: L("I'll destroy every Gundam in my way!!"),
+        defender: L("Stop—you're going to get yourself killed! I'm disabling your weapons!"),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L("Please, stop attacking the city—I don't want to shoot you!"),
+        defender: L("No! Neo told me to protect everyone—stay away!!"),
+      },
+    ],
+  },
+  // 35. Neo Lorrnoke <-> Kira Yamato
+  {
+    pilotA: 'Neo Lorrnoke',
+    pilotB: 'Kira Yamato',
+    series: 'GUNDAM SEED DESTINY',
+    aToB: [
+      {
+        attacker: L('Freedom! Let’s see if your reflexes match the rumors, kid!'),
+        defender: L('That voice... that flying style... Lieutenant Mu?! Is that really you?!'),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L("Who are you behind that mask?! Why do you fight just like Mu?!"),
+        defender: L("Wrong guy, kid—the name's Neo Lorrnoke. Now watch your six!"),
+      },
+    ],
+  },
+  // 36. Neo Lorrnoke <-> Athrun Zala
+  {
+    pilotA: 'Neo Lorrnoke',
+    pilotB: 'Athrun Zala',
+    series: 'GUNDAM SEED DESTINY',
+    aToB: [
+      {
+        attacker: L('Long time no see—or have we met before, ZAFT ace?'),
+        defender: L("No way... La Flaga?! What did Phantom Pain do to you?!"),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L('Take off that mask and answer me—are you Mu La Flaga?!'),
+        defender: L('Save the sob story for after you dodge my barrels!'),
+      },
+    ],
+  },
+  // 37. Ple-Twelve <-> Banagher Links
+  {
+    pilotA: 'Ple-Twelve',
+    pilotB: 'Banagher Links',
+    series: 'GUNDAM UNICORN',
+    aToB: [
+      {
+        attacker: L('Unicorn... Gundam... you are my enemy. I will destroy you!!'),
+        defender: L("Marida!! Wake up—you're not Ple-Twelve, remember who you are!!"),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L('Marida, listen to my voice—break free from the Banshee!!'),
+        defender: L('Stop calling that name!! I am Ple-Twelve... the black Unicorn!!'),
+      },
+    ],
+  },
+  // 38. Ple-Twelve <-> Riddhe Marcenas
+  {
+    pilotA: 'Ple-Twelve',
+    pilotB: 'Riddhe Marcenas',
+    series: 'GUNDAM UNICORN',
+    aToB: [
+      {
+        attacker: L('Federation pilot—stand aside or be torn apart by the Banshee!'),
+        defender: L("A Cyber-Newtype in a black Unicorn?! I won't let you reach Audrey!"),
+      },
+    ],
+    bToA: [
+      {
+        attacker: L("You're just a puppet of the Vist Foundation—get out of my sky!!"),
+        defender: L('Then test your resolve against the black lion’s claws!'),
       },
     ],
   },

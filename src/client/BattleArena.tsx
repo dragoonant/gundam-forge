@@ -341,7 +341,9 @@ export function BattleArena({
 
   const activatesBySource = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getLegalActivates>>();
-    if (!isHumanTurn || state.phase !== 'main' || state.pending) return map;
+    const canActivatePhase =
+      state.phase === 'main' || state.phase === 'battle_action' || state.phase === 'end_action';
+    if (!isHumanTurn || !canActivatePhase || state.pending) return map;
     for (const opt of getLegalActivates(state, humanSeat)) {
       const list = map.get(opt.sourceUid) ?? [];
       list.push(opt);
