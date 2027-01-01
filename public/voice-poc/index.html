@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gundam Forge — Japanese Pilot Voice PoC (VoxCPM2)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:18px; background:#090d18; color:#eaf0ff; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { max-width:1180px; margin:0 auto 20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { margin:0 0 4px; color:#f6c744; font-size:22px; }
+  p.sub { margin:0; color:#9eb0d1; font-size:13px; line-height:1.45; max-width:780px; }
+  a.back { display:inline-block; padding:8px 14px; border-radius:8px; background:#192746; border:1px solid #35528a; color:#eaf0ff; text-decoration:none; font-size:13px; font-weight:600; }
+  .grid { max-width:1180px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .pilot { background:#111a2e; border:2px solid #24365c; border-radius:14px; padding:14px; }
+  .head { display:flex; align-items:center; gap:12px; margin-bottom:12px; border-bottom:1px solid #24365c; padding-bottom:12px; }
+  .head img { width:72px; height:54px; object-fit:cover; border-radius:8px; border:2px solid #f6c744; background:#070b14; flex-shrink:0; }
+  h2 { margin:0; font-size:17px; color:#fff; }
+  .tag { display:inline-block; margin-top:2px; font-size:11px; letter-spacing:.08em; color:#f6c744; font-weight:700; }
+  .line { background:#0b1222; border:1px solid #1e2e4f; border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .line:last-child { margin-bottom:0; }
+  .meta { font-size:11px; color:#7aa7ff; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+  .jp { font-size:15px; font-weight:700; color:#fff; margin-bottom:2px; line-height:1.4; }
+  .en { font-size:12px; color:#9eb0d1; margin-bottom:10px; }
+  .players { display:grid; gap:8px; }
+  .row { display:flex; flex-direction:column; gap:4px; }
+  .row span { font-size:11px; color:#c8d6f0; font-weight:600; }
+  audio { width:100%; height:36px; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Gundam Forge — Japanese Pilot Voice PoC (VoxCPM2 · 48 kHz)</h1>
+      <p class="sub">Local RTX 5080 generation ($0 API cost). Line 1 per pilot designed from text prompt; Lines 2–3 cloned from Line 1 with delivery steering. Compare <strong>Studio Clean</strong> vs <strong>Cockpit Commlink EQ</strong>.</p>
+    </div>
+    <a class="back" href="../">← Back to Gundam Forge</a>
+  </header>
+
+  <main class="grid">
+    <section class="pilot">
+      <div class="head">
+        <img src="../art/cards/heero-yuy-green-pilot.webp" alt="Heero Yuy" />
+        <div>
+          <h2>Heero Yuy (ヒイロ・ユイ)</h2>
+          <span class="tag">GUNDAM WING</span>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">1 · Deploy · Mission Accepted (Anchor)</div>
+        <div class="jp">任務了解。ターゲットを確認、これより排除する。</div>
+        <div class="en">Mission accepted. Target locked — eliminating now.</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./heero-01-mission-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./heero-01-mission-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">2 · Link · Wing Zero (Cloned)</div>
+        <div class="jp">ウイングゼロ、システム起動。お前を殺す。</div>
+        <div class="en">Wing Zero, system online. I will kill you.</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./heero-02-zero-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./heero-02-zero-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">3 · Rival Clash · vs Zechs (Cloned)</div>
+        <div class="jp">ゼクス・マーキス…ゼロはお前の敗北を示している。</div>
+        <div class="en">Zechs Merquise... Zero predicts your defeat.</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./heero-03-rival-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./heero-03-rival-commlink.mp3"></audio></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pilot">
+      <div class="head">
+        <img src="../art/cards/kira-yamato-white-pilot.webp" alt="Kira Yamato" />
+        <div>
+          <h2>Kira Yamato (キラ・ヤマト)</h2>
+          <span class="tag">GUNDAM SEED</span>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">1 · Link · Freedom Launching (Anchor)</div>
+        <div class="jp">キラ・ヤマト、フリーダム、行きます！</div>
+        <div class="en">Kira Yamato — Freedom, launching!</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./kira-01-launch-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./kira-01-launch-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">2 · Deploy · Protect Everyone (Cloned)</div>
+        <div class="jp">戦いたくなんかない…でも、もう誰も死なせはしない！</div>
+        <div class="en">I don't want to fight... but I won't let anyone else die!</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./kira-02-resolve-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./kira-02-resolve-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">3 · Attack · Full Burst Mode (Cloned)</div>
+        <div class="jp">マルチロックオン完了！フルバーストモード、全砲門発射！</div>
+        <div class="en">Multi-lock engaged! Full Burst Mode — firing all weapons!</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./kira-03-fullburst-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./kira-03-fullburst-commlink.mp3"></audio></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pilot">
+      <div class="head">
+        <img src="../art/cards/hathaway-noa-blue-pilot.webp" alt="Mafty / Hathaway Noa" />
+        <div>
+          <h2>Mafty / Hathaway Noa (ハサウェイ・ノア)</h2>
+          <span class="tag">HATHAWAY'S FLASH</span>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">1 · Deploy · Mafty Navue Erin (Anchor)</div>
+        <div class="jp">マフティー・ナビーユ・エリンだ。大気圏突入を開始する。</div>
+        <div class="en">Mafty Navue Erin — commencing orbital drop.</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./mafty-01-drop-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./mafty-01-drop-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">2 · Link · Xi Gundam (Cloned)</div>
+        <div class="jp">クスィーガンダム、ミノフスキー・フライト起動！音速を超えるぞ！</div>
+        <div class="en">Xi Gundam, Minovsky Flight online! Breaking the sound barrier!</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./mafty-02-xi-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./mafty-02-xi-commlink.mp3"></audio></div>
+        </div>
+      </div>
+      <div class="line">
+        <div class="meta">3 · Rival Clash · vs Lane Aim (Cloned)</div>
+        <div class="jp">レーン・エイム…見えすぎているんだよ、ファンネル・ミサイルに気をつけろ！</div>
+        <div class="en">Lane Aim... you're flying too fast for your own sensors — watch the Funnel Missiles!</div>
+        <div class="players">
+          <div class="row"><span>Studio Clean</span><audio controls preload="none" src="./mafty-03-rival-clean.mp3"></audio></div>
+          <div class="row"><span>Cockpit Commlink EQ</span><audio controls preload="none" src="./mafty-03-rival-commlink.mp3"></audio></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
