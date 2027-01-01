@@ -918,7 +918,12 @@ export function resolveTournamentChoice(
         else p.deck.unshift(c);
       }
       logEvent(state, data.toHand ? 'DRAW' : 'ABILITY_ACTIVATE', seat,
-        data.toHand ? 'Ple-Twelve added 1 card to hand.' : 'Ple-Twelve set the next card to draw.', { cardId: via, sourceCardId: via });
+        data.toHand ? 'Ple-Twelve added 1 card to hand.' : 'Ple-Twelve set the next card to draw.', {
+          cardId: via,
+          sourceCardId: via,
+          slotIndex: 0,
+          detail: data.toHand ? 'Added top card to hand' : 'Set top card of deck',
+        });
       if (p.deck.length === 0) endMatch(state, oppSeat, `Player ${seat + 1}'s deck was depleted`);
       return true;
     }

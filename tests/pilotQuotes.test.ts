@@ -60,6 +60,7 @@ describe('Pilot Callout Quotes & Rival Banter coverage', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
     let checked = 0;
     for (const [pilotName, profile] of Object.entries(PILOT_PROFILES)) {
+      if (profile.voicePending) continue;
       for (const line of [...profile.deployLines, ...(profile.linkLines ?? [])]) {
         const url = getPilotVoiceUrl(pilotName, line.text);
         expect(url, `Missing voice URL for ${pilotName}: ${line.text}`).toBeTruthy();

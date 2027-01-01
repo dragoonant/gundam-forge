@@ -3761,6 +3761,101 @@ button {
 .gf-hangar-page-header {
   margin-bottom: 10px;
   padding-bottom: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gf-category-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(10, 16, 30, 0.88);
+  border: 2px solid rgba(120, 165, 230, 0.35);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.gf-cat-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 236, 255, 0.78);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.gf-cat-btn:hover {
+  color: #ffffff;
+  background: rgba(65, 118, 200, 0.24);
+}
+
+.gf-cat-btn.is-active {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  border-color: rgba(147, 197, 253, 0.75);
+}
+
+.gf-cat-btn.is-gd07.is-active {
+  background: linear-gradient(135deg, #dc2626, #ea580c);
+  border-color: #fde047;
+  color: #fffef0;
+}
+
+.gf-hangar-hero-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gf-gd07-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff9db;
+  background: linear-gradient(135deg, #dc2626, #d97706);
+  border: 1px solid #fde047;
+  border-radius: 3px;
+}
+
+.gf-thumb-gd07 {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 1px 3px;
+  font-family: var(--font-display);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff9db;
+  background: #dc2626;
+  border: 1px solid #fde047;
+  border-radius: 2px;
+}
+
+.gf-hangar-thumb > span:not(.gf-thumb-custom):not(.gf-thumb-gd07) {
+  color: #e2ecff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gf-deck-source-line {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #93c5fd;
 }
 
 .gf-hangar-grid {

@@ -1,6 +1,7 @@
 import { CARDS } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
 import { onTournamentBaseDestroyed, onTournamentEffectKo, onTournamentShieldDestroyed } from './effectsTournament.ts';
+import { onGd07ShieldDestroyed, onGd07UnitDamaged, onGd07UnitHealed } from './effectsGd07.ts';
 import {
   getCardOrTokenMeta,
   getEffectiveStats,
@@ -283,6 +284,8 @@ export function recoverUnitHp(state: GameState, seat: Seat, unitUid: string, amo
     drawCards(state, seat, 1, true, 'GD02-085');
   }
 
+  onGd07UnitHealed(state, seat, u);
+
   return healed;
 }
 
@@ -419,6 +422,56 @@ export function dealDamageToUnit(
     dmg = Math.max(0, dmg - 2);
   }
 
+  // GD07-102 Lockon Stratos (Lyle): increase next damage this Unit receives this turn by 1.
+  if ((u.nextDamageIncreaseTurn ?? 0) > 0) {
+    dmg += u.nextDamageIncreaseTurn!;
+    u.nextDamageIncreaseTurn = 0;
+  }
+
+  // GD07-027 Dreissen: can't receive battle damage from enemy Units with 2 or less AP.
+  if (ctx.isBattle && isEnemySource && u.cardId === 'GD07-027' && (ctx.sourceAp ?? 99) <= 2) {
+    dmg = 0;
+  }
+
+  // GD07-033 Gouf Flight Type: during your turn, can't receive battle damage from enemy <Blocker> Units Lv<=4.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    state.activeSeat === targetSeat &&
+    u.cardId === 'GD07-033' &&
+    (ctx.sourceLevel ?? 99) <= 4 &&
+    ctx.sourceUnitUid
+  ) {
+    const srcU = state.players[ctx.sourceSeat].units.find(x => x.uid === ctx.sourceUnitUid);
+    if (srcU && getEffectiveStats(state, ctx.sourceSeat, srcU).keywords.blocker) {
+      dmg = 0;
+    }
+  }
+
+  // GD07-097 Norris Packard: during your turn, while (Southeast Asian Battlefront) Unit, can't receive battle dmg from enemies Lv<=3.
+  if (
+    ctx.isBattle &&
+    isEnemySource &&
+    state.activeSeat === targetSeat &&
+    u.pilot?.cardId === 'GD07-097' &&
+    stats.traits.includes('Southeast Asian Battlefront') &&
+    (ctx.sourceLevel ?? 99) <= 3
+  ) {
+    dmg = 0;
+  }
+
+  // GD07-065 Xamdrag: during your turn, reduce battle damage this Unit receives by 1.
+  if (dmg > 0 && ctx.isBattle && state.activeSeat === targetSeat && u.cardId === 'GD07-065') {
+    dmg = Math.max(0, dmg - 1);
+  }
+
+  // GD07-020 AGE-3 Normal / GD07-064 Cherudim U: reduce next battle damage received this turn.
+  if (dmg > 0 && ctx.isBattle && (u.nextBattleDamageReductionTurn ?? 0) > 0) {
+    const red = Math.min(dmg, u.nextBattleDamageReductionTurn!);
+    dmg -= red;
+    u.nextBattleDamageReductionTurn = 0;
+  }
+
   // GD04-093 Rey Za Burrel: reduce next damage received this turn by 2.
   if (dmg > 0 && u.damageReductionNextTurn > 0) {
     const red = Math.min(dmg, u.damageReductionNextTurn);
@@ -510,6 +563,9 @@ export function dealDamageToUnit(
   }
 
   const lethal = forceDestroy || u.damage >= stats.maxHp;
+  if (!lethal) {
+    onGd07UnitDamaged(state, targetSeat, u, dmg, true, ctx.isBattle, isEnemySource);
+  }
   if (lethal && !ctx.deferDestroy) {
     const srcTraits = ctx.sourceTraits ?? CARDS[ctx.sourceCardId ?? ctx.via ?? '']?.traits;
     destroyUnit(state, targetSeat, u.uid, ctx.isBattle ? 'battle' : 'effect', ctx.sourceSeat, srcTraits);
@@ -829,6 +885,7 @@ function queueShieldCardDestroyedTriggers(
   if (!sourceSnap) return;
   const p = state.players[sourceSeat];
   onTournamentShieldDestroyed(state, sourceSeat, sourceSnap, liveSourceUnit, isBattle);
+  onGd07ShieldDestroyed(state, sourceSeat, sourceSnap, liveSourceUnit, isBattle);
 
   // ST03-001 Sinanju: During your turn, when this Unit destroys an enemy shield area card with battle damage, deal 2 damage to 1 enemy Unit.
   if (isBattle && state.activeSeat === sourceSeat && sourceSnap.cardId === 'ST03-001') {

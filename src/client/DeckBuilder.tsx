@@ -24,6 +24,7 @@ export function DeckBuilder({ customDecks, onSaveDecks, onBack }: DeckBuilderPro
   });
   const [colorFilter, setColorFilter] = useState<CardColor | 'ALL'>('ALL');
   const [typeFilter, setTypeFilter] = useState<CardType | 'ALL'>('ALL');
+  const [setFilter, setSetFilter] = useState<'ALL' | 'GD07'>('ALL');
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -39,6 +40,7 @@ export function DeckBuilder({ customDecks, onSaveDecks, onBack }: DeckBuilderPro
   const filteredPool = useMemo(() => {
     const q = search.trim().toLowerCase();
     return CARD_LIST.filter(c => {
+      if (setFilter === 'GD07' && c.setCode !== 'GD07') return false;
       if (colorFilter !== 'ALL' && c.color !== colorFilter) return false;
       if (typeFilter !== 'ALL' && c.type !== typeFilter) return false;
       if (q && !c.name.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q) && !c.traits.join(' ').toLowerCase().includes(q)) {
@@ -46,7 +48,7 @@ export function DeckBuilder({ customDecks, onSaveDecks, onBack }: DeckBuilderPro
       }
       return true;
     });
-  }, [colorFilter, typeFilter, search]);
+  }, [colorFilter, typeFilter, setFilter, search]);
 
   const addCard = (id: string) => {
     const def = CARDS[id];
@@ -132,12 +134,28 @@ export function DeckBuilder({ customDecks, onSaveDecks, onBack }: DeckBuilderPro
             }}
           >
             <option value="">Load Meta Template...</option>
-            {DECKS.map(d => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
+            <optgroup label="GD07 Preview / Theorycraft">
+              {DECKS.filter(d => d.category === 'GD07 Preview / Theorycraft').map(d => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Standard Meta (ST01–GD06)">
+              {DECKS.filter(d => d.category !== 'GD07 Preview / Theorycraft').map(d => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
+          <button
+            type="button"
+            className={`gf-btn-secondary ${setFilter === 'GD07' ? 'is-active' : ''}`}
+            onClick={() => setSetFilter(s => (s === 'GD07' ? 'ALL' : 'GD07'))}
+          >
+            {setFilter === 'GD07' ? 'Showing: GD07 Blazing Fist' : 'Filter: GD07 Only'}
+          </button>
           <button className="gf-btn-secondary" onClick={onBack}>
             Back
           </button>

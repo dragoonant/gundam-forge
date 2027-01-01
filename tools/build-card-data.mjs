@@ -10,9 +10,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const RAW_PATH = path.resolve('docs/sources/cards.json');
+const GD07_RAW_PATH = path.resolve('docs/sources/gd07-revealed.json');
 const rawAll = JSON.parse(fs.readFileSync(RAW_PATH, 'utf8'));
+const gd07Raw = fs.existsSync(GD07_RAW_PATH) ? JSON.parse(fs.readFileSync(GD07_RAW_PATH, 'utf8')) : [];
 const rawBase = new Map();
 for (const c of rawAll) {
+  if (c.product_id === c.card_number && !rawBase.has(c.card_number)) {
+    rawBase.set(c.card_number, c);
+  }
+}
+for (const c of gd07Raw) {
   if (c.product_id === c.card_number && !rawBase.has(c.card_number)) {
     rawBase.set(c.card_number, c);
   }
@@ -871,10 +878,126 @@ const DECK_SPECS = [
       ['GD06-092', 4], // Neo Lorrnoke
     ],
   },
+  // ============================================================
+  // GD07: BLAZING FIST — COMMUNITY THEORYCRAFT DECKLISTS (EXBURST)
+  // ============================================================
+  {
+    // Exact ExBurst community list: "B/G 08th MS team" by daruflame07 (https://exburst.dev/gundam/deck/233061)
+    id: 'gd07-08th-ms-team',
+    name: '08th MS Team Midrange',
+    tagline: 'Blue / Green • Ez8 Repair & bounce, Gouf Custom active-target Breach, Reaper Sanders & Lhasa Base',
+    colors: ['Blue', 'Green'],
+    featuredCardId: 'GD07-001',
+    category: 'GD07 Preview / Theorycraft',
+    source: 'ExBurst community list "B/G 08th MS team" by daruflame07 (#233061)',
+    cards: [
+      ['GD01-008', 4], // Guntank
+      ['ST03-008', 4], // Zaku II
+      ['GD07-004', 4], // Gundam Ground Type
+      ['GD07-032', 4], // Dom
+      ['GD07-033', 4], // Gouf Flight Type
+      ['GD07-009', 4], // Gundam Ground Type (GM Head)
+      ['GD07-019', 4], // Gouf Custom
+      ['GD07-001', 4], // Gundam Ez8
+      ['GD07-094', 4], // Shiro Amada
+      ['GD07-097', 4], // Norris Packard
+      ['GD07-107', 3], // Reaper Sanders
+      ['GD01-100', 3], // A Show of Resolve
+      ['GD07-127', 4], // Lhasa Base
+    ],
+  },
+  {
+    // Exact ExBurst community list: "Breach RW MF" by willgyorgy (https://exburst.dev/gundam/deck/447790)
+    id: 'gd07-g-gundam-aggro',
+    name: 'Red/White G Gundam Aggro',
+    tagline: 'Red / White • Burning Gundam trash Special Moves, Noble Berserker, Allenby Breach & Erupting Burning Finger',
+    colors: ['Red', 'White'],
+    featuredCardId: 'GD07-074',
+    category: 'GD07 Preview / Theorycraft',
+    source: 'ExBurst community list "Breach RW MF" by willgyorgy (#447790)',
+    cards: [
+      ['GD05-042', 2], // Shining Gundam
+      ['GD05-069', 4], // Gundam Maxter
+      ['GD05-066', 4], // Shining Gundam
+      ['GD05-072', 3], // Rising Gundam
+      ['GD05-035', 4], // Dragon Gundam
+      ['ST12-002', 2], // Shining Gundam
+      ['GD07-038', 2], // Noble Gundam (Berserker Mode)
+      ['GD07-074', 3], // Burning Gundam
+      ['GD01-118', 4], // Overflowing Affection
+      ['GD06-110', 1], // Familial Love
+      ['GD05-121', 4], // Cyclone Punch
+      ['GD05-112', 2], // Hoka Kyoten Juzetsujin
+      ['GD05-120', 2], // Shining Finger
+      ['GD07-122', 4], // Erupting Burning Finger
+      ['GD05-097', 4], // Domon Kasshu
+      ['GD07-099', 2], // Allenby Beardsley
+      ['GD05-128', 1], // Gundam Fight
+      ['GD07-130', 2], // 13th Gundam Fight Tournament Finals Arena
+    ],
+  },
+  {
+    // Exact ExBurst community list: "GD07 CB" by asdaxaa111 (https://exburst.dev/gundam/deck/592815)
+    id: 'gd07-celestial-being',
+    name: 'Red/Purple Celestial Being',
+    tagline: 'Red / Purple • 00 Gundam anti-Blocker lock, Cherudim snipe, Setsuna & Lockon (Lyle) ping synergy',
+    colors: ['Red', 'Purple'],
+    featuredCardId: 'GD07-039',
+    category: 'GD07 Preview / Theorycraft',
+    source: 'ExBurst community list "GD07 CB" by asdaxaa111 (#592815)',
+    cards: [
+      ['GD05-050', 4], // Gundam Exia Repair
+      ['ST07-004', 4], // Gundam Virtue
+      ['GD04-034', 4], // Gundam Kyrios
+      ['GD04-063', 2], // GN Armor Type-E
+      ['GD07-048', 4], // 0 Gundam (Type A.C.D.)
+      ['GD07-055', 3], // Cherudim Gundam
+      ['ST07-001', 2], // Gundam Exia
+      ['GD03-057', 2], // GN Armor (Type-E)
+      ['GD07-039', 4], // 00 Gundam
+      ['GD03-049', 2], // Gundam Exia (Trans-Am)
+      ['GD04-090', 4], // Hallelujah Haptism
+      ['GD07-102', 3], // Lockon Stratos (Lyle)
+      ['GD07-098', 4], // Setsuna F. Seiei
+      ['GD04-125', 4], // Trinity Warship
+      ['GD07-121', 2], // Marie's Memories
+      ['ST12-013', 2], // The Final Victor
+    ],
+  },
+  {
+    // Exact ExBurst community list: "Age test" by hi3433 (https://exburst.dev/gundam/deck/112679)
+    id: 'gd07-gundam-age',
+    name: 'Green/Blue Gundam AGE',
+    tagline: 'Green / Blue • AGE-3 Normal EX ramp & Pilot swap, AGE-1 Glansa recursion, AGE-FX & Kio Asuno',
+    colors: ['Green', 'Blue'],
+    featuredCardId: 'GD07-020',
+    category: 'GD07 Preview / Theorycraft',
+    source: 'ExBurst community list "Age test" by hi3433 (#112679)',
+    cards: [
+      ['GD02-021', 4], // Gundam AGE-1 Normal
+      ['GD03-031', 4], // Gundam AGE-1 Flat
+      ['GD07-023', 4], // Gundam AGE-1 Glansa
+      ['GD03-019', 4], // Gundam AGE-2 Normal
+      ['GD05-024', 3], // Gundam AGE-2 Normal (SP Ver.)
+      ['GD07-020', 4], // Gundam AGE-3 Normal
+      ['GD07-036', 2], // Gundam AGE-3 Orbital
+      ['GD07-024', 3], // Gundam AGE-FX
+      ['GD02-088', 4], // Flit Asuno
+      ['GD03-088', 4], // Asemu Asuno
+      ['GD07-096', 3], // Kio Asuno
+      ['GD01-100', 3], // A Show of Resolve
+      ['GD02-103', 4], // AGE Device
+      ['GD02-124', 4], // Diva
+    ],
+  },
 ];
 
 // Validate deck specs & collect unique card IDs
 const uniqueIds = new Set();
+// Ingest the full revealed GD07 card pool so every revealed Blazing Fist card is playable in Deck Builder too
+for (const c of gd07Raw) {
+  if (c.product_id === c.card_number) uniqueIds.add(c.card_number);
+}
 for (const deck of DECK_SPECS) {
   let total = 0;
   const seenColors = new Set();
@@ -1230,11 +1353,22 @@ export const TOKENS: Record<string, TokenDef> = {
     traits: ['Long-Range Weapon'],
     keywords: [],
   },
+  'T-SHIELD-FUNNEL': {
+    id: 'T-SHIELD-FUNNEL',
+    name: 'Shield Funnel',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 2,
+    traits: ['Long-Range Weapon'],
+    keywords: [{ name: 'Blocker' }],
+  },
 };
 `;
 
-const decksTs = `// 34 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+const decksTs = `// ${DECK_SPECS.length} Gundam Card Game Decks (34 Standard Meta + 4 GD07 Preview / Theorycraft, 50 Main + 10 Resources each)
 import type { CardColor } from './cards.ts';
+
+export type DeckCategory = 'Standard Meta' | 'GD07 Preview / Theorycraft';
 
 export interface DeckEntry {
   cardId: string;
@@ -1247,6 +1381,8 @@ export interface DeckDef {
   tagline: string;
   colors: CardColor[];
   featuredCardId: string;
+  category: DeckCategory;
+  source?: string;
   entries: DeckEntry[];
 }
 
@@ -1257,6 +1393,8 @@ export const DECKS: DeckDef[] = ${JSON.stringify(
     tagline: d.tagline,
     colors: d.colors,
     featuredCardId: d.featuredCardId,
+    category: d.category ?? 'Standard Meta',
+    ...(d.source ? { source: d.source } : {}),
     entries: d.cards.map(([cardId, qty]) => ({ cardId, qty })),
   })),
   null,

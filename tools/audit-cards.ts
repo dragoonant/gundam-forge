@@ -5,6 +5,7 @@ import { DEFECTS } from '../src/data/defects.ts';
 import { IMPLEMENTED_CARD_IDS } from '../src/engine/effects.ts';
 
 const RAW_PATH = path.resolve('docs/sources/cards.json');
+const GD07_RAW_PATH = path.resolve('docs/sources/gd07-revealed.json');
 const errors: string[] = [];
 
 // Always check structural + implementation completeness
@@ -19,8 +20,16 @@ for (const c of CARD_LIST) {
 
 if (fs.existsSync(RAW_PATH)) {
   const rawAll = JSON.parse(fs.readFileSync(RAW_PATH, 'utf8')) as Array<Record<string, unknown>>;
+  const gd07Raw = fs.existsSync(GD07_RAW_PATH)
+    ? (JSON.parse(fs.readFileSync(GD07_RAW_PATH, 'utf8')) as Array<Record<string, unknown>>)
+    : [];
   const rawMap = new Map<string, Record<string, unknown>>();
   for (const r of rawAll) {
+    if (r.product_id === r.card_number && !rawMap.has(String(r.card_number))) {
+      rawMap.set(String(r.card_number), r);
+    }
+  }
+  for (const r of gd07Raw) {
     if (r.product_id === r.card_number && !rawMap.has(String(r.card_number))) {
       rawMap.set(String(r.card_number), r);
     }

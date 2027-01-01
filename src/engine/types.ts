@@ -44,6 +44,11 @@ export interface UnitInPlay {
   damageReductionNextTurn: number;
   damageReductionTurn?: number;
   damageReductionBattle?: number;
+  nextBattleDamageReductionTurn?: number;
+  nextDamageIncreaseTurn?: number;
+  damagedEnemiesCantBlockThisTurn?: boolean;
+  cherudimShieldKillThisTurn?: boolean;
+  tempAttackPingThisTurn?: number;
   redirectBattleDmgTo?: { kind: 'unit'; uid: string } | { kind: 'base' } | null;
   cantPairPilot?: boolean;
   drawOnDestroyThisTurn: boolean;
@@ -56,6 +61,7 @@ export interface ActiveAttackRule {
   anyActive?: boolean;
   damagedOnly?: boolean;
   apAtMostOwn?: boolean; // target AP no higher than the attacker's own AP
+  lvAtMostOwn?: boolean; // target Lv no higher than the attacker's own Lv (GD07-019)
 }
 
 export interface BaseInPlay {

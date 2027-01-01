@@ -192,4 +192,13 @@ export const TOKENS: Record<string, TokenDef> = {
     traits: ['Long-Range Weapon'],
     keywords: [],
   },
+  'T-SHIELD-FUNNEL': {
+    id: 'T-SHIELD-FUNNEL',
+    name: 'Shield Funnel',
+    kind: 'UNIT_TOKEN',
+    ap: 2,
+    hp: 2,
+    traits: ['Long-Range Weapon'],
+    keywords: [{ name: 'Blocker' }],
+  },
 };

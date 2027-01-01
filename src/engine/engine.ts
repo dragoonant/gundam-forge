@@ -250,7 +250,13 @@ function advanceBattleSteps(state: GameState): void {
       const aStats = getEffectiveStats(state, b.attackerSeat, attacker);
       const canBeBlocked =
         !aStats.keywords.highManeuver &&
-        defPlayer.units.some(u => !u.rested && getEffectiveStats(state, b.defenderSeat, u).keywords.blocker && targetUid !== u.uid);
+        defPlayer.units.some(
+          u =>
+            !u.rested &&
+            getEffectiveStats(state, b.defenderSeat, u).keywords.blocker &&
+            targetUid !== u.uid &&
+            !(attacker.damagedEnemiesCantBlockThisTurn && u.damage > 0)
+        );
       if (canBeBlocked) {
         state.phase = 'battle_block';
         return;
@@ -551,6 +557,11 @@ function checkHandLimitAndAdvanceTurn(state: GameState): void {
       u.damageReductionNextTurn = 0;
       u.damageReductionTurn = 0;
       u.damageReductionBattle = 0;
+      u.nextBattleDamageReductionTurn = 0;
+      u.nextDamageIncreaseTurn = 0;
+      u.damagedEnemiesCantBlockThisTurn = false;
+      u.cherudimShieldKillThisTurn = false;
+      u.tempAttackPingThisTurn = 0;
       u.redirectBattleDmgTo = null;
       u.drawOnDestroyThisTurn = false;
     }
@@ -622,10 +633,12 @@ export function legalActions(state: GameState): Action[] {
   // 3. Battle Block Step
   if (state.phase === 'battle_block' && state.battle) {
     const defSeat = state.battle.defenderSeat;
+    const attUnit = state.players[state.battle.attackerSeat].units.find(x => x.uid === state.battle!.attackerUid);
     const targetUnitUid = state.battle.target.kind === 'unit' ? state.battle.target.unitUid : null;
     const actions: Action[] = [{ type: 'DECLARE_BLOCK', blockerUid: null }];
     for (const u of state.players[defSeat].units) {
       if (u.rested || u.uid === targetUnitUid) continue;
+      if (attUnit?.damagedEnemiesCantBlockThisTurn && u.damage > 0) continue;
       if (getEffectiveStats(state, defSeat, u).keywords.blocker) {
         actions.push({ type: 'DECLARE_BLOCK', blockerUid: u.uid });
       }
@@ -816,11 +829,13 @@ export function apply(prevState: GameState, action: Action): GameState {
     const defSeat = state.battle.defenderSeat;
     if (action.blockerUid) {
       const targetUnitUid = state.battle.target.kind === 'unit' ? state.battle.target.unitUid : null;
+      const attUnit = state.players[state.battle.attackerSeat].units.find(x => x.uid === state.battle!.attackerUid);
       const blocker = state.players[defSeat].units.find(u => u.uid === action.blockerUid);
       if (
         !blocker ||
         blocker.rested ||
         blocker.uid === targetUnitUid ||
+        (attUnit?.damagedEnemiesCantBlockThisTurn && blocker.damage > 0) ||
         !getEffectiveStats(state, defSeat, blocker).keywords.blocker
       ) {
         throw new Error('Illegal blocker chosen.');
@@ -1041,7 +1056,35 @@ export function apply(prevState: GameState, action: Action): GameState {
       slotIdx = scrap.slotIndex;
       destroyUnit(state, seat, scrap.uid, 'scrap'); // Q27: not destroyed
     }
-    payResourceCost(state, seat, cost);
+    // GD07-073 Unicorn Gundam 02 Banshee Norn (Awakened): exile minimum needed Commands (1..5) from trash for Lv/cost discount
+    if (def.id === 'GD07-073') {
+      const totalRes = p.resources.length;
+      const activeRes = p.resources.filter(r => !r.rested).length;
+      const neededForLv = Math.max(0, def.level - totalRes);
+      const neededForCost = Math.max(0, def.cost - activeRes);
+      const exileNeeded = Math.min(5, Math.max(neededForLv, neededForCost));
+      let exiled = 0;
+      if (exileNeeded > 0) {
+        const kept: CardInstance[] = [];
+        for (const tc of p.trash) {
+          if (exiled < exileNeeded && CARDS[tc.cardId]?.type === 'COMMAND') {
+            p.exile.push(tc);
+            exiled++;
+            logEvent(state, 'EXILE', seat, `Banshee Norn (Awakened) exiled ${CARDS[tc.cardId].name} from trash for -1 Lv/cost.`, {
+              cardId: tc.cardId,
+              sourceCardId: def.id,
+            });
+          } else {
+            kept.push(tc);
+          }
+        }
+        p.trash = kept;
+      }
+      const actualCost = Math.max(0, def.cost - exiled);
+      payResourceCost(state, seat, actualCost);
+    } else {
+      payResourceCost(state, seat, cost);
+    }
     p.hand.splice(idx, 1);
     deployUnitInstance(state, seat, card, 'hand', slotIdx);
     processTriggerQueue(state);

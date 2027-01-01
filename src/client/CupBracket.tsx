@@ -43,6 +43,9 @@ export function CupBracket({ cup, onStartNewCup, onLaunchRound, onAbandonCup, on
                 <div className="gf-deck-row-info">
                   <div className="gf-deck-row-title">
                     <strong>{d.name}</strong>
+                    {d.category === 'GD07 Preview / Theorycraft' && (
+                      <span className="gf-gd07-badge">GD07 Preview</span>
+                    )}
                     <span className="gf-deck-colors">
                       {d.colors.map(c => (
                         <ColorIcon key={c} color={c} size={14} />

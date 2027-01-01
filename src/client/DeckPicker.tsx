@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CARDS, type CardColor } from '../data/cards.ts';
-import { DECKS, expandDeck } from '../data/decks.ts';
+import { DECKS, expandDeck, type DeckCategory } from '../data/decks.ts';
 import type { AiDifficulty } from '../engine/index.ts';
 import { CardFace } from './CardFace.tsx';
 import { ColorIcon } from './ColorIcon.tsx';
@@ -38,6 +38,8 @@ interface DeckOption {
   tagline: string;
   colors: CardColor[];
   featuredCardId: string;
+  category: DeckCategory | 'Custom';
+  source?: string;
   cards: string[];
   entries: Array<{ cardId: string; qty: number }>;
   counts: { UNIT: number; PILOT: number; COMMAND: number; BASE: number };
@@ -45,6 +47,8 @@ interface DeckOption {
   stats: DeckStats;
   isCustom: boolean;
 }
+
+type CategoryFilter = 'ALL' | DeckCategory;
 
 const ARCHETYPE_BY_ID: Record<string, string> = {
   'white-base-aerial': 'Tempo Control',
@@ -81,6 +85,10 @@ const ARCHETYPE_BY_ID: Record<string, string> = {
   'federation-swarm': 'Low-Cost Swarm',
   'titans-jupitris': 'Repair Wall',
   'phantom-pain': 'Hand Pressure',
+  'gd07-08th-ms-team': '08th MS Midrange',
+  'gd07-g-gundam-aggro': 'Blazing Fighter Aggro',
+  'gd07-celestial-being': 'GN Drive Ping Control',
+  'gd07-gundam-age': 'AGE-3 Ramp & Swap',
 };
 
 function clampStat(v: number): number {
@@ -263,7 +271,9 @@ function HangarHeroMedia({
 }
 
 export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: DeckPickerProps) {
-  const builtInOptions = useMemo<DeckOption[]>(
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
+
+  const allBuiltInOptions = useMemo<DeckOption[]>(
     () =>
       DECKS.map(d => {
         const cards = expandDeck(d.entries);
@@ -275,6 +285,8 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
           tagline: d.tagline,
           colors: d.colors,
           featuredCardId: d.featuredCardId,
+          category: d.category,
+          source: d.source,
           cards,
           entries: info.entries,
           counts: info.counts,
@@ -284,6 +296,14 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
         };
       }),
     []
+  );
+
+  const builtInOptions = useMemo<DeckOption[]>(
+    () =>
+      categoryFilter === 'ALL'
+        ? allBuiltInOptions
+        : allBuiltInOptions.filter(d => d.category === categoryFilter),
+    [allBuiltInOptions, categoryFilter]
   );
 
   const playerOptions = useMemo<DeckOption[]>(() => {
@@ -303,6 +323,7 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
           tagline: `${info.colors.join(' / ')} • Custom 50-card tournament list`,
           colors: info.colors,
           featuredCardId: featEntry?.cardId ?? 'ST01-001',
+          category: 'Custom',
           cards: expanded,
           entries: info.entries,
           counts: info.counts,
@@ -311,8 +332,8 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
           isCustom: true,
         };
       });
-    return [...builtInOptions, ...customs];
-  }, [builtInOptions, customDecks]);
+    return categoryFilter === 'ALL' ? [...builtInOptions, ...customs] : builtInOptions;
+  }, [builtInOptions, customDecks, categoryFilter]);
 
   const [playerDeckId, setPlayerDeckId] = useState(DECKS[0].id);
   const [oppDeckId, setOppDeckId] = useState(DECKS[2].id);
@@ -321,7 +342,24 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
   const [peekDeck, setPeekDeck] = useState<DeckOption | null>(null);
 
   const myDeck = playerOptions.find(d => d.id === playerDeckId) ?? playerOptions[0];
-  const oppDeck = builtInOptions.find(d => d.id === oppDeckId) ?? builtInOptions[2];
+  const oppDeck =
+    builtInOptions.find(d => d.id === oppDeckId) ??
+    builtInOptions[Math.min(2, builtInOptions.length - 1)] ??
+    builtInOptions[0];
+
+  const handleCategoryChange = (nextCat: CategoryFilter) => {
+    setCategoryFilter(nextCat);
+    const nextBuiltIn =
+      nextCat === 'ALL' ? allBuiltInOptions : allBuiltInOptions.filter(d => d.category === nextCat);
+    if (nextBuiltIn.length > 0) {
+      if (!nextBuiltIn.some(d => d.id === playerDeckId)) {
+        setPlayerDeckId(nextBuiltIn[0].id);
+      }
+      if (!nextBuiltIn.some(d => d.id === oppDeckId)) {
+        setOppDeckId(nextBuiltIn[nextBuiltIn.length > 1 ? 1 : 0].id);
+      }
+    }
+  };
 
   const cycleDeck = (side: 'player' | 'opp', delta: number) => {
     const pool = side === 'player' ? playerOptions : builtInOptions;
@@ -412,7 +450,12 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
             ›
           </button>
           <div className="gf-hangar-hero-overlay">
-            <span className="gf-hangar-archetype">{deck.archetype}</span>
+            <div className="gf-hangar-hero-badges">
+              <span className="gf-hangar-archetype">{deck.archetype}</span>
+              {deck.category === 'GD07 Preview / Theorycraft' && (
+                <span className="gf-gd07-badge">GD07 Preview / Theorycraft</span>
+              )}
+            </div>
             <h3 className="gf-hangar-title">{deck.name}</h3>
           </div>
         </div>
@@ -486,6 +529,7 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
                     <span>{d.name.slice(0, 3)}</span>
                   )}
                   {d.isCustom && <span className="gf-thumb-custom">C</span>}
+                  {d.category === 'GD07 Preview / Theorycraft' && <span className="gf-thumb-gd07">07</span>}
                 </button>
               );
             })}
@@ -501,6 +545,33 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
         <div>
           <span className="gf-kicker">ORBITAL HANGAR • QUICK DUEL BRIEFING</span>
           <h2>SELECT MOBILE SUIT DECKS</h2>
+        </div>
+        <div className="gf-category-bar" data-testid="deck-category-filter" role="tablist" aria-label="Deck Format Category">
+          {(
+            [
+              { id: 'ALL', label: `All Decks (${allBuiltInOptions.length})` },
+              {
+                id: 'Standard Meta',
+                label: `Legal Sets (${allBuiltInOptions.filter(d => d.category === 'Standard Meta').length})`,
+              },
+              {
+                id: 'GD07 Preview / Theorycraft',
+                label: `GD07 Preview / Theorycraft (${allBuiltInOptions.filter(d => d.category === 'GD07 Preview / Theorycraft').length})`,
+              },
+            ] as const
+          ).map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={categoryFilter === tab.id}
+              data-testid={`cat-tab-${tab.id === 'ALL' ? 'all' : tab.id === 'Standard Meta' ? 'legal' : 'gd07'}`}
+              className={`gf-cat-btn ${categoryFilter === tab.id ? 'is-active' : ''} ${tab.id === 'GD07 Preview / Theorycraft' ? 'is-gd07' : ''}`}
+              onClick={() => handleCategoryChange(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
         <div className="gf-header-btns">
           <button type="button" className="gf-btn-secondary" onClick={surpriseMe}>
@@ -607,6 +678,7 @@ export function DeckPicker({ customDecks, hasActiveSave, onStartDuel, onBack }: 
                 <p className="gf-modal-sub">
                   {peekDeck.archetype} • {peekDeck.tagline} (Hover or tap-and-hold any card to inspect)
                 </p>
+                {peekDeck.source && <p className="gf-deck-source-line">Source: {peekDeck.source}</p>}
               </div>
               <button type="button" className="gf-hud-btn" onClick={() => setPeekDeck(null)}>
                 CLOSE

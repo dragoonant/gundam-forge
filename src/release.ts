@@ -3,8 +3,8 @@
  * Bump both fields on every notable update; `tests/release.test.ts` keeps package.json in step.
  */
 export const RELEASE = {
-  version: '0.17.0',
-  title: 'Japanese Pilot Voice Cast',
+  version: '0.18.0',
+  title: 'GD07 Blazing Fist Preview',
 } as const;
 
 export const RELEASE_LABEL = `v${RELEASE.version} · ${RELEASE.title}`;

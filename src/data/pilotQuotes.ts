@@ -14,6 +14,8 @@ export interface PilotProfile {
   series: string;
   deployLines: PilotLine[];
   linkLines?: PilotLine[];
+  /** TODO(GD07): Set while VoxCPM2 Japanese MP3 voiceover clips have not yet been generated for this preview pilot. */
+  voicePending?: boolean;
 }
 
 export interface RivalBanterPair {
@@ -816,6 +818,237 @@ export const PILOT_PROFILES: Record<string, PilotProfile> = {
     linkLines: [
       L("Banshee, Destroy Mode engaged—exterminate the Gundam!!"),
       L("My mind is burning... I can feel the psycoframe screaming!"),
+    ],
+  },
+  // === GD07 BLAZING FIST & COMMUNITY DECK PILOTS ===
+  'Shiro Amada': {
+    name: 'Shiro Amada',
+    series: 'THE 08TH MS TEAM',
+    voicePending: true,
+    deployLines: [
+      L('08th MS Team, Ensign Shiro Amada moving out!'),
+      L('I am going to live—and bring every one of my squadmates home!'),
+      L('Hold the line! We push through this jungle together!'),
+    ],
+    linkLines: [
+      L('Gundam Ez8, full throttle—watch my back, 08th Team!'),
+      L('I will survive this fight with everything I have!'),
+    ],
+  },
+  'Aina Sakhalin': {
+    name: 'Aina Sakhalin',
+    series: 'THE 08TH MS TEAM',
+    voicePending: true,
+    deployLines: [
+      L('Aina Sakhalin, launching for combat test!'),
+      L('Even across opposing lines, I believe we can understand each other.'),
+      L('Apsaras systems stable—advancing into the sector.'),
+    ],
+    linkLines: [
+      L('Apsaras, mega-particle cannon charging—clear the airspace!'),
+      L('I will protect the people I care about, no matter the cost!'),
+    ],
+  },
+  'Norris Packard': {
+    name: 'Norris Packard',
+    series: 'THE 08TH MS TEAM',
+    voicePending: true,
+    deployLines: [
+      L('Norris Packard, Gouf Custom launching—find me a worthy target!'),
+      L('I have found my place to die on this battlefield.'),
+      L('Do not mistake a ground-type Zeon ace for easy prey!'),
+    ],
+    linkLines: [
+      L('Gouf Custom, heat wire and Gatling shield—cutting through!'),
+      L('For Lady Aina and my fallen comrades—here I come!'),
+    ],
+  },
+  'Terry Sanders Jr.': {
+    name: 'Terry Sanders Jr.',
+    series: 'THE 08TH MS TEAM',
+    voicePending: true,
+    deployLines: [
+      L('Reaper Sanders here—nobody dies on my third mission!'),
+      L('08th MS Team, stay tight—I have your flank covered!'),
+      L('Keep moving! Heavy firepower incoming from the ridge!'),
+    ],
+  },
+  'Karen Joshua': {
+    name: 'Karen Joshua',
+    series: 'THE 08TH MS TEAM',
+    voicePending: true,
+    deployLines: [
+      L('Karen Joshua moving in—quit daydreaming and watch your radar!'),
+      L('Even with a GM head, this Gundam still hits hard!'),
+      L('Veteran instincts beat textbook drills every single time!'),
+    ],
+  },
+  'Allenby Beardsley': {
+    name: 'Allenby Beardsley',
+    series: 'G GUNDAM',
+    voicePending: true,
+    deployLines: [
+      L('Neo Sweden representative Allenby Beardsley—ready to spar!'),
+      L('Let’s make this Gundam Fight one nobody forgets!'),
+      L('Beam ribbon deployed—try keeping up with my footwork!'),
+    ],
+    linkLines: [
+      L('Berserker System engaged—Noble Gundam, full overdrive!!'),
+      L('I won’t lose to anyone in this tournament!'),
+    ],
+  },
+  'Sai Saici': {
+    name: 'Sai Saici',
+    series: 'G GUNDAM',
+    voicePending: true,
+    deployLines: [
+      L('Dragon Gundam, Neo China—here comes the Shuffle Alliance!'),
+      L('Watch out for my Dragon Claws—they bite fast!'),
+      L('Shaolin martial arts never back down from a challenge!'),
+    ],
+  },
+  'Chibodee Crocket': {
+    name: 'Chibodee Crocket',
+    series: 'G GUNDAM',
+    voicePending: true,
+    deployLines: [
+      L('Neo America’s champ Chibodee Crocket stepping into the ring!'),
+      L('Time for a Boxing Mode knockout—Cyclone Punch!'),
+      L('The American Dream hits harder than any beam rifle!'),
+    ],
+  },
+  'Kyral Mekirel': {
+    name: 'Kyral Mekirel',
+    series: 'G GUNDAM',
+    voicePending: true,
+    deployLines: [
+      L('A warrior sees the battlefield with a calm spirit, not eyes alone.'),
+      L('Mandala Gundam—let this bell toll for your defeat.'),
+      L('Strike with serenity and precision!'),
+    ],
+  },
+  'Lockon Stratos (Lyle)': {
+    name: 'Lockon Stratos (Lyle)',
+    series: 'MOBILE SUIT GUNDAM 00',
+    voicePending: true,
+    deployLines: [
+      L('Lockon Stratos, Cherudim Gundam—sniping the target!'),
+      L('I’m not my brother—I’ll pull this trigger my own way!'),
+      L('Shield Bits deployed—try slipping past my crosshairs!'),
+    ],
+    linkLines: [
+      L('Cherudim Gundam, targeted and firing—Trans-Am lock-on!'),
+      L('One shot straight through their defenses!'),
+    ],
+  },
+  'Hallelujah Haptism': {
+    name: 'Hallelujah Haptism',
+    series: 'MOBILE SUIT GUNDAM 00',
+    voicePending: true,
+    deployLines: [
+      L('Hah! Time to tear their formation wide open!'),
+      L('Step aside, Allelujah—let a real Super Soldier fight!'),
+      L('Reflexes at maximum—nobody touches this Gundam!'),
+    ],
+    linkLines: [
+      L('Kyrios, full speed—shred every last one of them!!'),
+      L('Thought and reflex in perfect sync—try surviving this!'),
+    ],
+  },
+  'Mr. Bushido': {
+    name: 'Mr. Bushido',
+    series: 'MOBILE SUIT GUNDAM 00',
+    voicePending: true,
+    deployLines: [
+      L('I ask for nothing but a duel worthy of a warrior!'),
+      L('Call me Mr. Bushido—draw your blade, Gundam!'),
+      L('Speed, edge, and conviction—all poured into a single strike!'),
+    ],
+    linkLines: [
+      L('Masurao, Trans-Am unleashed—cross blades with me now!!'),
+      L('Behold the razor edge of a true samurai!'),
+    ],
+  },
+  'Louise Halevy': {
+    name: 'Louise Halevy',
+    series: 'MOBILE SUIT GUNDAM 00',
+    voicePending: true,
+    deployLines: [
+      L('Louise Halevy, A-Laws sortie—locking onto target!'),
+      L('I won’t let Celestial Being take anything else from me!'),
+      L('Stay focused... I will finish this mission!'),
+    ],
+  },
+  'Soma Peries': {
+    name: 'Soma Peries',
+    series: 'MOBILE SUIT GUNDAM 00',
+    voicePending: true,
+    deployLines: [
+      L('Super Soldier Soma Peries, deploying to intercept.'),
+      L('Quantum brainwaves synchronized—commencing engagement.'),
+      L('My duty is clear—no hesitation on the battlefield.'),
+    ],
+  },
+  'Kio Asuno': {
+    name: 'Kio Asuno',
+    series: 'MOBILE SUIT GUNDAM AGE',
+    voicePending: true,
+    deployLines: [
+      L('Kio Asuno, Gundam AGE-3 launching!'),
+      L('I want to protect everyone without losing who we are!'),
+      L('I can feel their voices—there has to be a better way!'),
+    ],
+    linkLines: [
+      L('AGE-FX, C-Funnels deploy—stop this fighting right now!'),
+      L('Three generations of the Asuno family are with me!'),
+    ],
+  },
+  'Captain Ash': {
+    name: 'Captain Ash',
+    series: 'MOBILE SUIT GUNDAM AGE',
+    voicePending: true,
+    deployLines: [
+      L('Bisidian Space Pirates—Captain Ash taking the point!'),
+      L('Dark Hound moving in—watch your blind spot!'),
+      L('Only a Super Pilot can dance through this crossfire!'),
+    ],
+    linkLines: [
+      L('Gundam AGE-2 Dark Hound, anchor shot—lock them down!'),
+      L('The shadows of space belong to Bisidian!'),
+    ],
+  },
+  'Fram Nara': {
+    name: 'Fram Nara',
+    series: 'MOBILE SUIT GUNDAM AGE',
+    voicePending: true,
+    deployLines: [
+      L('Fram Nara, Fawn Farsia launching for Commander Zeheart!'),
+      L('I will carve open the path to Eden myself!'),
+      L('Farsia Bits, surround the target!'),
+    ],
+  },
+  'Cima Garahau': {
+    name: 'Cima Garahau',
+    series: 'GUNDAM 0083',
+    voicePending: true,
+    deployLines: [
+      L('Cima Fleet, move out—nobody leaves us out in the cold again!'),
+      L('Gerbera Tetra, full thrust—let’s turn this battle upside down!'),
+      L('Keep your head down if you want to survive my barrage!'),
+    ],
+    linkLines: [
+      L('Gerbera Tetra, beam machine gun blazing—clear the deck!'),
+      L('You picked the wrong space pirate to cross!'),
+    ],
+  },
+  'Nigel Garrett': {
+    name: 'Nigel Garrett',
+    series: 'GUNDAM UNICORN',
+    voicePending: true,
+    deployLines: [
+      L('Tri-Star leader Nigel Garrett, Jesta squad moving in!'),
+      L('Formation tight—we escort the Unicorn straight to the line!'),
+      L('Londo Bell special ops never miss their mark!'),
     ],
   },
 };

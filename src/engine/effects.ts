@@ -66,6 +66,24 @@ import {
   resolveTournamentChoice,
   resolveTournamentCommand,
 } from './effectsTournament.ts';
+import {
+  executeGd07Activate,
+  getGd07Activates,
+  handleGd07Burst,
+  handleGd07Trigger,
+  notifyShuffleAllianceCommand,
+  onGd07Attack,
+  onGd07BaseDeployed,
+  onGd07BattleKo,
+  onGd07EndStep,
+  onGd07PilotAttack,
+  onGd07PilotPaired,
+  onGd07UnitDeployed,
+  onGd07UnitDestroyed,
+  onGd07UnitPaired,
+  resolveGd07Choice,
+  resolveGd07Command,
+} from './effectsGd07.ts';
 
 export interface ActivateOption {
   sourceUid: string;
@@ -218,7 +236,7 @@ export function getLegalActivates(state: GameState, seat: Seat): ActivateOption[
   const isMain = state.phase === 'main' && state.activeSeat === seat;
 
   // Expansion activated abilities (supports both Main and Battle Action windows)
-  out.push(...getExpansionActivates(state, seat), ...getTournamentActivates(state, seat));
+  out.push(...getExpansionActivates(state, seat), ...getTournamentActivates(state, seat), ...getGd07Activates(state, seat));
   if (!isMain) return out;
 
   // Units
@@ -405,6 +423,7 @@ export function executeActivateAbility(state: GameState, seat: Seat, sourceUid: 
 function runActivateAbility(state: GameState, seat: Seat, sourceUid: string, abilityKey: string): void {
   if (executeExpansionActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
   if (executeTournamentActivate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
+  if (executeGd07Activate(state, seat, sourceUid, abilityKey, EXP_HELPERS)) return;
   const p = state.players[seat];
   const oppSeat = otherSeat(seat);
 
@@ -609,7 +628,7 @@ function runCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst
   const oppSeat = otherSeat(seat);
   const def = CARDS[cardId];
 
-  // Track Special Move activation & observers (GD04-066 Unicorn Awakened, GD05-068 Shining Super Mode)
+  // Track Special Move / Shuffle Alliance activation & observers (GD04-066, GD05-068, GD07-074)
   if (!viaBurst || isMainOrActionCommand(cardId)) {
     if (def.traits.includes('Special Move')) {
       p.activatedSpecialMoveThisTurn = true;
@@ -622,6 +641,9 @@ function runCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst
           });
         }
       }
+    }
+    if (def.traits.includes('Shuffle Alliance')) {
+      notifyShuffleAllianceCommand(state, seat, cardId);
     }
     // GD04-066 Unicorn Gundam (Awakened): When you activate a Command's Main/Action effect, enemy Unit AP-2
     for (const u of p.units) {
@@ -821,6 +843,7 @@ function runCommandEffect(state: GameState, seat: Seat, cardId: string, viaBurst
     }
     default:
       if (resolveTournamentCommand(state, seat, cardId, EXP_HELPERS)) return;
+      if (resolveGd07Command(state, seat, cardId, EXP_HELPERS)) return;
       resolveExpansionCommand(state, seat, cardId, viaBurst, EXP_HELPERS);
       return;
   }
@@ -1088,6 +1111,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
         }
         default:
           onTournamentBaseDeployed(state, seat, cardId);
+          onGd07BaseDeployed(state, seat, cardId, EXP_HELPERS);
           onExpansionBaseDeployed(state, seat, cardId, EXP_HELPERS);
           return;
       }
@@ -1411,6 +1435,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
         }
         default:
           onTournamentUnitDeployed(state, seat, u, EXP_HELPERS);
+          onGd07UnitDeployed(state, seat, u, EXP_HELPERS);
           onExpansionUnitDeployed(state, seat, u, EXP_HELPERS);
           return;
       }
@@ -1666,6 +1691,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
         }
         default:
           onTournamentUnitPaired(state, seat, u, EXP_HELPERS);
+          onGd07UnitPaired(state, seat, u, pilotCardId, EXP_HELPERS);
           onExpansionUnitPaired(state, seat, u, pilotCardId, EXP_HELPERS);
           return;
       }
@@ -1887,6 +1913,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         default:
           onTournamentPilotPaired(state, seat, u, pilotCardId, linked, EXP_HELPERS);
+          onGd07PilotPaired(state, seat, u, pilotCardId, linked, EXP_HELPERS);
           handleExpansionTrigger(state, seat, 'EXP_PILOT_PAIR_TRIGGER', { unitUid, pilotCardId, linked }, EXP_HELPERS);
           return;
       }
@@ -1921,6 +1948,13 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
       // Queue Pilot Attack triggers
       if (u.pilot) {
         pushTrigger(state, seat, 'ON_PILOT_ATTACK', { attackerUid, pilotCardId: u.pilot.cardId, linked: stats.isLinked });
+      }
+
+      // GD07-098 Setsuna F. Seiei temporary 【Attack】 ping granted when paired
+      if ((u.tempAttackPingThisTurn ?? 0) > 0) {
+        for (let i = 0; i < (u.tempAttackPingThisTurn ?? 0); i++) {
+          pushTrigger(state, seat, 'GD07_SETSUNA_ATTACK_PING', { sourceCardId: 'GD07-098' });
+        }
       }
 
       // Unit Attack triggers
@@ -2137,6 +2171,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
         }
         default:
           onTournamentAttack(state, seat, u, EXP_HELPERS);
+          onGd07Attack(state, seat, u, EXP_HELPERS);
           onExpansionAttack(state, seat, u, EXP_HELPERS);
           return;
       }
@@ -2246,6 +2281,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
           return;
         default:
           onTournamentPilotAttack(state, seat, u, pilotCardId, EXP_HELPERS);
+          onGd07PilotAttack(state, seat, u, pilotCardId, EXP_HELPERS);
           handleExpansionTrigger(state, seat, 'EXP_PILOT_ATTACK_TRIGGER', { unitUid: attackerUid, pilotCardId }, EXP_HELPERS);
           return;
       }
@@ -2263,6 +2299,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
       const unitTraits = (data.unitTraits as string[]) ?? [];
 
       onTournamentUnitDestroyed(state, seat, data);
+      onGd07UnitDestroyed(state, seat, data);
 
       // Pilot Destroyed trigger: ST07-010 Tieria Erde (opponent's turn & CB Unit -> draw 1)
       if (pilotCardId === 'ST07-010' && state.activeSeat !== seat && unitTraits.includes('CB')) {
@@ -2518,6 +2555,7 @@ function executeTrigger(state: GameState, seat: Seat, handler: string, data: Rec
 
     default:
       if (handleTournamentTrigger(state, seat, handler, EXP_HELPERS)) return;
+      if (handleGd07Trigger(state, seat, handler, data, EXP_HELPERS)) return;
       handleExpansionTrigger(state, seat, handler, data, EXP_HELPERS);
       return;
   }
@@ -2557,6 +2595,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
       logEvent(state, 'BURST_TRIGGER', seat, `Player ${seat + 1} activated 【Burst】 on ${def.name}!`, { cardId });
       if (handleExpansionBurst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
       if (handleTournamentBurst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
+      if (handleGd07Burst(state, seat, cardUid, cardId, owner, EXP_HELPERS)) return;
       if (def.type === 'PILOT') {
         // GD05-089 Master Asia: If >=3 MF cards in trash, may deploy as 3/3 Unit instead
         if (
@@ -3428,6 +3467,7 @@ function runPendingChoice(state: GameState, choiceIds: string[]): void {
 
     default:
       if (resolveTournamentChoice(state, seat, handler, data, choiceIds, EXP_HELPERS)) return;
+      if (resolveGd07Choice(state, seat, handler, data, choiceIds, EXP_HELPERS)) return;
       resolveExpansionPendingChoice(state, seat, handler, data, choiceIds, EXP_HELPERS);
       return;
   }
@@ -3485,6 +3525,7 @@ export function onAttackerDestroyedEnemyUnit(
   // Expansion on-battle-KO triggers (Epyon untap, Zechs draw, Yzak draw, Zeta Red burn, Penelope Flight rest)
   onExpansionAttackerDestroyedEnemyUnit(state, attackerSeat, attacker, isBattle);
   onTournamentBattleKo(state, attackerSeat, attacker);
+  onGd07BattleKo(state, attackerSeat, attacker);
 }
 
 export function triggerEndStepEffects(state: GameState, seat: Seat): void {
@@ -3515,6 +3556,9 @@ export function triggerEndStepEffects(state: GameState, seat: Seat): void {
       pushTrigger(state, seat, 'LUPUS_REX_END_TURN', {});
     }
   }
+
+  // 4. GD07 end-of-turn triggers (e.g. GD07-023 Gundam AGE-1 Glansa)
+  onGd07EndStep(state, seat);
 }
 
 const EXP_HELPERS: ExpansionHelpers = {

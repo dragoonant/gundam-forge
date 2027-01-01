@@ -2,6 +2,7 @@ import { CARDS, type CardDef, type KeywordSpec } from '../data/cards.ts';
 import { TOKENS } from '../data/tokens.ts';
 import { countActiveResources, countTotalResources } from './resources.ts';
 import { canTournamentCommandResolve } from './effectsTournament.ts';
+import { canGd07CommandResolve, getBansheeNornExileDiscount } from './effectsGd07.ts';
 import type { ActiveAttackRule, EffectiveUnitStats, GameState, Seat, UnitInPlay } from './types.ts';
 
 export function otherSeat(seat: Seat): Seat {
@@ -68,6 +69,8 @@ export function matchesPilotName(pilotName: string, reqName: string): boolean {
   if (pilotName === 'Vidar' && reqName === 'Gaelio Bauduin') return true;
   if (pilotName === 'Neo Lorrnoke' && reqName === 'Mu La Flaga') return true;
   if (pilotName === 'Ple-Twelve' && reqName === 'Marida Cruz') return true;
+  if (pilotName === 'Mr. Bushido' && reqName === 'Graham Aker') return true;
+  if (pilotName === 'Captain Ash' && reqName === 'Asemu Asuno') return true;
   return false;
 }
 
@@ -133,7 +136,8 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   const isMyTurn = state.activeSeat === seat;
 
   // Base + Pilot stats (Q89: AP/HP bonuses always apply when paired; Q389: unitModeOverride for Master Asia Burst Unit)
-  let rawAp = (unit.unitModeOverride ? unit.unitModeOverride.ap : meta.ap) + (pilotDef ? pilotDef.ap : 0);
+  const printedBaseAp = (unit.unitModeOverride ? unit.unitModeOverride.ap : meta.ap) + (pilotDef ? pilotDef.ap : 0);
+  let rawAp = printedBaseAp;
   let maxHp = (unit.unitModeOverride ? unit.unitModeOverride.hp : meta.hp) + (pilotDef ? pilotDef.hp : 0);
 
   // Collect keywords
@@ -283,6 +287,33 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
     case 'ST11-003': // While another (Marine) Unit is in play, gains <Blocker>.
       if (hasFriendlyUnitMatching(state, seat, u => unitHasTrait(u, 'Marine'), unit.uid)) blocker = true;
       break;
+    case 'GD04-034': // Gundam Kyrios: 【During Link】AP+2 for each rested (CB) Unit you control.
+      if (linked) {
+        const restedCb = p.units.filter(u => u.rested && unitHasTrait(u, 'CB', state, seat)).length;
+        rawAp += restedCb * 2;
+      }
+      break;
+    case 'GD07-006': // Ξ Gundam (Blue): While you have a (Mafty) Link Unit in play, gets AP+2.
+      if (p.units.some(u => unitHasTrait(u, 'Mafty', state, seat) && isUnitLinked(u))) rawAp += 2;
+      break;
+    case 'GD07-022': // Gundam AGE-3 Fortress: 【During Pair･(Asuno Family) Pilot】gains <Repair 2>.
+      if (pilotHasTrait(unit, 'Asuno Family')) repair += 2;
+      break;
+    case 'GD07-058': // Gerbera Tetra: While opponent has an EX Resource, gains <First Strike>.
+      if (opp.resources.some(r => r.isEx)) firstStrike = true;
+      break;
+    case 'GD07-079': // Jesta Cannon: While 4+ Command cards in trash, gains <Blocker>.
+      if (countTrashMatching(state, seat, c => c.type === 'COMMAND') >= 4) blocker = true;
+      break;
+    case 'GD07-080': // Dragon Gundam (White): While you have a (Shuffle Alliance) Pilot in play, gains <Blocker>.
+      if (p.units.some(u => pilotHasTrait(u, 'Shuffle Alliance'))) blocker = true;
+      break;
+    case 'GD07-083': // Jesta: While 4+ Command cards in trash, gets AP+2.
+      if (countTrashMatching(state, seat, c => c.type === 'COMMAND') >= 4) rawAp += 2;
+      break;
+    case 'GD07-087': // Hurricane Gundam: While an (MF) Unit card is in trash, gains <Blocker>.
+      if (countTrashMatching(state, seat, c => c.type === 'UNIT' && c.traits.includes('MF')) >= 1) blocker = true;
+      break;
     default:
       break;
   }
@@ -317,6 +348,9 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
       case 'ST08-011': // Lane Aim: When you draw with an effect, if blue Unit, gains <High-Maneuver> this turn.
         if (p.drewWithEffectThisTurn && meta.color === 'Blue') highManeuver = true;
         break;
+      case 'GD07-099': // Allenby Beardsley: While this Unit is (MF), gains <Breach 1>.
+        if (effTraits.includes('MF')) breach += 1;
+        break;
       default:
         break;
     }
@@ -326,8 +360,14 @@ export function getEffectiveStats(state: GameState, seat: Seat, unit: UnitInPlay
   const immuneToApDrop = linked && pilotDef?.id === 'GD01-090';
   const enemyDropTurn = immuneToApDrop ? 0 : (unit.tempApEnemyDebuffTurn ?? 0);
   const enemyDropBattle = immuneToApDrop ? 0 : (unit.tempApEnemyDebuffBattle ?? 0);
+  const effectApGain = (rawAp - printedBaseAp) + unit.tempApTurn + unit.tempApBattle;
   const ap = Math.max(0, rawAp + unit.tempApTurn + unit.tempApBattle - enemyDropTurn - enemyDropBattle); // Q94-Q95
   const currentHp = Math.max(0, maxHp - unit.damage);
+
+  // GD07-105 Nigel Garrett: While this Unit's AP is increased by an effect, it gains <Blocker>.
+  if (pilotDef?.id === 'GD07-105' && effectApGain > 0) {
+    blocker = true;
+  }
 
   // Post-AP threshold static keywords (GD01-054 Duel Gundam: while AP>=5, gains <Breach 3>)
   if (unit.cardId === 'GD01-054' && ap >= 5) {
@@ -401,6 +441,7 @@ export function mergeActiveRule(a: ActiveAttackRule | null, b: ActiveAttackRule)
       : undefined,
     damagedOnly: a.damagedOnly || b.damagedOnly || undefined,
     apAtMostOwn: a.apAtMostOwn || b.apAtMostOwn || undefined,
+    lvAtMostOwn: a.lvAtMostOwn || b.lvAtMostOwn || undefined,
   };
 }
 
@@ -445,6 +486,12 @@ export function getEffectivePlayCost(
       level = Math.max(0, level - orb);
       cost = Math.max(0, cost - orb);
     }
+    // GD07-073 Unicorn Gundam 02 Banshee Norn (Awakened): May exile 1..5 Commands from trash for Lv.-1 & cost -1 each.
+    if (cardId === 'GD07-073') {
+      const disc = getBansheeNornExileDiscount(state, seat);
+      level = Math.max(0, level - disc);
+      cost = Math.max(0, cost - disc);
+    }
   }
 
   return { level, cost };
@@ -458,6 +505,10 @@ function getForcedAttackTargetUids(state: GameState, oppSeat: Seat): Set<string>
     if (!eu.rested) continue;
     // GD03-019 Gundam AGE-2 Normal: 【During Pair】Enemy Units choose this rested Unit if possible.
     if (eu.cardId === 'GD03-019' && eu.pilot !== null) {
+      forced.add(eu.uid);
+    }
+    // GD07-028 Gundam AGE-1 Full Glansa: Enemy Units choose this rested Unit as their attack target if possible.
+    if (eu.cardId === 'GD07-028') {
       forced.add(eu.uid);
     }
     // GD06-019 Turn X: Enemy Units choose one of your rested Unit tokens if possible.
@@ -533,6 +584,7 @@ export function canAttackTarget(
   const eStats = getEffectiveStats(state, oppSeat, enemy);
   if (rule.anyActive) return { ok: true };
   if (rule.apAtMostOwn && eStats.ap <= stats.ap) return { ok: true };
+  if (rule.lvAtMostOwn && eStats.level <= stats.level) return { ok: true };
   if (rule.damagedOnly && enemy.damage > 0) return { ok: true };
   if (rule.maxTargetLv !== undefined && eStats.level <= rule.maxTargetLv) return { ok: true };
   if (rule.maxTargetAp !== undefined && eStats.ap <= rule.maxTargetAp) return { ok: true };
@@ -560,6 +612,8 @@ export function canCommandTargetExist(state: GameState, seat: Seat, cardId: stri
   const opp = state.players[otherSeat(seat)];
   const tournament = canTournamentCommandResolve(state, seat, cardId);
   if (tournament !== null) return tournament;
+  const gd07 = canGd07CommandResolve(state, seat, cardId);
+  if (gd07 !== null) return gd07;
   switch (cardId) {
     case 'GD01-099':
       return opp.units.some(u => getEffectiveStats(state, otherSeat(seat), u).currentHp <= 3);

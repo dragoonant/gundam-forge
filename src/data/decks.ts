@@ -1,5 +1,7 @@
-// 34 Competitive 2026 Gundam Card Game Meta Decks (50 Main Cards + 10 Resources each)
+// 38 Gundam Card Game Decks (34 Standard Meta + 4 GD07 Preview / Theorycraft, 50 Main + 10 Resources each)
 import type { CardColor } from './cards.ts';
+
+export type DeckCategory = 'Standard Meta' | 'GD07 Preview / Theorycraft';
 
 export interface DeckEntry {
   cardId: string;
@@ -12,6 +14,8 @@ export interface DeckDef {
   tagline: string;
   colors: CardColor[];
   featuredCardId: string;
+  category: DeckCategory;
+  source?: string;
   entries: DeckEntry[];
 }
 
@@ -25,6 +29,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "ST01-001",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST01-001",
@@ -101,6 +106,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-067",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-067",
@@ -177,6 +183,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "ST03-001",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST03-001",
@@ -249,6 +256,7 @@ export const DECKS: DeckDef[] = [
       "Blue"
     ],
     "featuredCardId": "GD05-002",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-002",
@@ -325,6 +333,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-051",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-051",
@@ -401,6 +410,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD03-049",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD03-049",
@@ -485,6 +495,7 @@ export const DECKS: DeckDef[] = [
       "Red"
     ],
     "featuredCardId": "GD04-050",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-050",
@@ -561,6 +572,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD01-002",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD01-002",
@@ -637,6 +649,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "GD05-017",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-017",
@@ -709,6 +722,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-068",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-033",
@@ -781,6 +795,7 @@ export const DECKS: DeckDef[] = [
       "Red"
     ],
     "featuredCardId": "GD03-002",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD03-002",
@@ -861,6 +876,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "GD03-034",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD03-034",
@@ -933,6 +949,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD02-002",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD02-002",
@@ -1005,6 +1022,7 @@ export const DECKS: DeckDef[] = [
       "Blue"
     ],
     "featuredCardId": "GD04-049",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-049",
@@ -1081,6 +1099,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD04-067",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-067",
@@ -1157,6 +1176,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-018",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-018",
@@ -1237,6 +1257,7 @@ export const DECKS: DeckDef[] = [
       "Blue"
     ],
     "featuredCardId": "ST08-001",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST08-001",
@@ -1313,6 +1334,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD04-017",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-017",
@@ -1389,6 +1411,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD06-033",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD06-033",
@@ -1464,6 +1487,7 @@ export const DECKS: DeckDef[] = [
       "Red"
     ],
     "featuredCardId": "GD03-033",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD03-033",
@@ -1532,6 +1556,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD06-034",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD06-034",
@@ -1604,6 +1629,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "GD03-019",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD03-019",
@@ -1676,6 +1702,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "ST11-001",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST11-001",
@@ -1748,6 +1775,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-069",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-069",
@@ -1832,6 +1860,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "ST13-001",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST03-008",
@@ -1908,6 +1937,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "GD05-060",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST05-004",
@@ -1984,6 +2014,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "ST13-006",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-068",
@@ -2056,6 +2087,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD04-006",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD04-016",
@@ -2124,6 +2156,7 @@ export const DECKS: DeckDef[] = [
       "Red"
     ],
     "featuredCardId": "ST12-006",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST12-006",
@@ -2188,6 +2221,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-004",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-015",
@@ -2268,6 +2302,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD05-079",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD05-077",
@@ -2344,6 +2379,7 @@ export const DECKS: DeckDef[] = [
       "Green"
     ],
     "featuredCardId": "GD06-009",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD01-015",
@@ -2408,6 +2444,7 @@ export const DECKS: DeckDef[] = [
       "White"
     ],
     "featuredCardId": "GD03-003",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "GD01-086",
@@ -2488,6 +2525,7 @@ export const DECKS: DeckDef[] = [
       "Purple"
     ],
     "featuredCardId": "GD05-034",
+    "category": "Standard Meta",
     "entries": [
       {
         "cardId": "ST11-009",
@@ -2543,6 +2581,306 @@ export const DECKS: DeckDef[] = [
       },
       {
         "cardId": "GD06-092",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "gd07-08th-ms-team",
+    "name": "08th MS Team Midrange",
+    "tagline": "Blue / Green • Ez8 Repair & bounce, Gouf Custom active-target Breach, Reaper Sanders & Lhasa Base",
+    "colors": [
+      "Blue",
+      "Green"
+    ],
+    "featuredCardId": "GD07-001",
+    "category": "GD07 Preview / Theorycraft",
+    "source": "ExBurst community list \"B/G 08th MS team\" by daruflame07 (#233061)",
+    "entries": [
+      {
+        "cardId": "GD01-008",
+        "qty": 4
+      },
+      {
+        "cardId": "ST03-008",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-004",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-032",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-033",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-009",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-019",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-001",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-094",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-097",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-107",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 3
+      },
+      {
+        "cardId": "GD07-127",
+        "qty": 4
+      }
+    ]
+  },
+  {
+    "id": "gd07-g-gundam-aggro",
+    "name": "Red/White G Gundam Aggro",
+    "tagline": "Red / White • Burning Gundam trash Special Moves, Noble Berserker, Allenby Breach & Erupting Burning Finger",
+    "colors": [
+      "Red",
+      "White"
+    ],
+    "featuredCardId": "GD07-074",
+    "category": "GD07 Preview / Theorycraft",
+    "source": "ExBurst community list \"Breach RW MF\" by willgyorgy (#447790)",
+    "entries": [
+      {
+        "cardId": "GD05-042",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-069",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-066",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-072",
+        "qty": 3
+      },
+      {
+        "cardId": "GD05-035",
+        "qty": 4
+      },
+      {
+        "cardId": "ST12-002",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-038",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-074",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-118",
+        "qty": 4
+      },
+      {
+        "cardId": "GD06-110",
+        "qty": 1
+      },
+      {
+        "cardId": "GD05-121",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-112",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-120",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-122",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-097",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-099",
+        "qty": 2
+      },
+      {
+        "cardId": "GD05-128",
+        "qty": 1
+      },
+      {
+        "cardId": "GD07-130",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "gd07-celestial-being",
+    "name": "Red/Purple Celestial Being",
+    "tagline": "Red / Purple • 00 Gundam anti-Blocker lock, Cherudim snipe, Setsuna & Lockon (Lyle) ping synergy",
+    "colors": [
+      "Red",
+      "Purple"
+    ],
+    "featuredCardId": "GD07-039",
+    "category": "GD07 Preview / Theorycraft",
+    "source": "ExBurst community list \"GD07 CB\" by asdaxaa111 (#592815)",
+    "entries": [
+      {
+        "cardId": "GD05-050",
+        "qty": 4
+      },
+      {
+        "cardId": "ST07-004",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-034",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-063",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-048",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-055",
+        "qty": 3
+      },
+      {
+        "cardId": "ST07-001",
+        "qty": 2
+      },
+      {
+        "cardId": "GD03-057",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-039",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-049",
+        "qty": 2
+      },
+      {
+        "cardId": "GD04-090",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-102",
+        "qty": 3
+      },
+      {
+        "cardId": "GD07-098",
+        "qty": 4
+      },
+      {
+        "cardId": "GD04-125",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-121",
+        "qty": 2
+      },
+      {
+        "cardId": "ST12-013",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "id": "gd07-gundam-age",
+    "name": "Green/Blue Gundam AGE",
+    "tagline": "Green / Blue • AGE-3 Normal EX ramp & Pilot swap, AGE-1 Glansa recursion, AGE-FX & Kio Asuno",
+    "colors": [
+      "Green",
+      "Blue"
+    ],
+    "featuredCardId": "GD07-020",
+    "category": "GD07 Preview / Theorycraft",
+    "source": "ExBurst community list \"Age test\" by hi3433 (#112679)",
+    "entries": [
+      {
+        "cardId": "GD02-021",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-031",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-023",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-019",
+        "qty": 4
+      },
+      {
+        "cardId": "GD05-024",
+        "qty": 3
+      },
+      {
+        "cardId": "GD07-020",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-036",
+        "qty": 2
+      },
+      {
+        "cardId": "GD07-024",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-088",
+        "qty": 4
+      },
+      {
+        "cardId": "GD03-088",
+        "qty": 4
+      },
+      {
+        "cardId": "GD07-096",
+        "qty": 3
+      },
+      {
+        "cardId": "GD01-100",
+        "qty": 3
+      },
+      {
+        "cardId": "GD02-103",
+        "qty": 4
+      },
+      {
+        "cardId": "GD02-124",
         "qty": 4
       }
     ]
