@@ -8,6 +8,7 @@ import {
   type SelectedRivalExchange,
 } from '../data/pilotQuotes.ts';
 import { getCardArtUrl } from './artManifest.ts';
+import { soundDirector } from '../audio/audio.ts';
 
 type ActiveCallout =
   | {
@@ -122,11 +123,15 @@ export function PilotCalloutOverlay({ state, humanSeat, speed, disabled = false 
 
   const dismiss = useCallback(() => {
     clearTimers();
+    soundDirector.stopVoice();
     setCallout(null);
   }, [clearTimers]);
 
   // Clear callouts on unmount or match end
-  useEffect(() => () => clearTimers(), [clearTimers]);
+  useEffect(() => () => {
+    clearTimers();
+    soundDirector.stopVoice();
+  }, [clearTimers]);
   useEffect(() => {
     if (disabled || state.winner !== null || speed === 'instant') {
       dismiss();
@@ -151,6 +156,59 @@ export function PilotCalloutOverlay({ state, humanSeat, speed, disabled = false 
     if (fresh.length === 0) return;
     lastSeqRef.current = fresh[fresh.length - 1].seq;
 
+    const triggerRival = (
+      rival: SelectedRivalExchange,
+      attSeat: Seat,
+      defSeat: Seat,
+      defaultReplyDelayMs: number,
+      defaultTotalHoldMs: number
+    ) => {
+      clearTimers();
+      const id = ++nextIdRef.current;
+      setCallout({
+        id,
+        kind: 'rival',
+        attackerSeat: attSeat,
+        defenderSeat: defSeat,
+        data: rival,
+        showDefender: false,
+      });
+
+      soundDirector.preloadVoice(rival.defenderLine.audioUrl);
+
+      const scheduleDefender = (delayMs: number) => {
+        if (replyTimerRef.current !== null) window.clearTimeout(replyTimerRef.current);
+        replyTimerRef.current = window.setTimeout(() => {
+          if (nextIdRef.current !== id) return;
+          setCallout(cur => (cur && cur.id === id && cur.kind === 'rival' ? { ...cur, showDefender: true } : cur));
+          void soundDirector.playVoice(rival.defenderLine.audioUrl).then(defDur => {
+            if (nextIdRef.current !== id || !defDur) return;
+            const remaining = Math.min(7000, Math.max(2200, defDur + 550));
+            if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+            hideTimerRef.current = window.setTimeout(() => {
+              setCallout(cur => (cur && cur.id === id ? null : cur));
+            }, remaining);
+          });
+        }, delayMs);
+      };
+
+      scheduleDefender(defaultReplyDelayMs);
+      hideTimerRef.current = window.setTimeout(() => {
+        setCallout(cur => (cur && cur.id === id ? null : cur));
+      }, defaultTotalHoldMs);
+
+      void soundDirector.playVoice(rival.attackerLine.audioUrl).then(attDur => {
+        if (nextIdRef.current !== id || !attDur) return;
+        const syncedDelay = Math.min(6000, Math.max(defaultReplyDelayMs, attDur + 140));
+        scheduleDefender(syncedDelay);
+        const syncedTotal = Math.min(13000, Math.max(defaultTotalHoldMs, syncedDelay + 4200));
+        if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = window.setTimeout(() => {
+          setCallout(cur => (cur && cur.id === id ? null : cur));
+        }, syncedTotal);
+      });
+    };
+
     // Priority 1: Check Rival Clash on ATTACK_DECLARE or BLOCK_DECLARE (highest drama!)
     for (let i = fresh.length - 1; i >= 0; i--) {
       const ev = fresh[i];
@@ -161,24 +219,7 @@ export function PilotCalloutOverlay({ state, humanSeat, speed, disabled = false 
         const defUnit = state.players[defSeat].units.find(u => u.uid === ev.targetUid);
         const rival = pickRivalClashExchange(attUnit?.pilot?.cardId, defUnit?.pilot?.cardId);
         if (rival) {
-          clearTimers();
-          const id = ++nextIdRef.current;
-          const replyDelayMs = speed === 'quick' ? 680 : 1050;
-          const totalHoldMs = speed === 'quick' ? 3200 : 4900;
-          setCallout({
-            id,
-            kind: 'rival',
-            attackerSeat: attSeat,
-            defenderSeat: defSeat,
-            data: rival,
-            showDefender: false,
-          });
-          replyTimerRef.current = window.setTimeout(() => {
-            setCallout(cur => (cur && cur.id === id && cur.kind === 'rival' ? { ...cur, showDefender: true } : cur));
-          }, replyDelayMs);
-          hideTimerRef.current = window.setTimeout(() => {
-            setCallout(cur => (cur && cur.id === id ? null : cur));
-          }, totalHoldMs);
+          triggerRival(rival, attSeat, defSeat, speed === 'quick' ? 680 : 1050, speed === 'quick' ? 3200 : 4900);
           return;
         }
       }
@@ -190,24 +231,7 @@ export function PilotCalloutOverlay({ state, humanSeat, speed, disabled = false 
         const blockerUnit = state.players[defSeat].units.find(u => u.uid === ev.unitUid);
         const rival = pickRivalClashExchange(attUnit?.pilot?.cardId, blockerUnit?.pilot?.cardId);
         if (rival) {
-          clearTimers();
-          const id = ++nextIdRef.current;
-          const replyDelayMs = speed === 'quick' ? 650 : 950;
-          const totalHoldMs = speed === 'quick' ? 3100 : 4800;
-          setCallout({
-            id,
-            kind: 'rival',
-            attackerSeat: attSeat,
-            defenderSeat: defSeat,
-            data: rival,
-            showDefender: false,
-          });
-          replyTimerRef.current = window.setTimeout(() => {
-            setCallout(cur => (cur && cur.id === id && cur.kind === 'rival' ? { ...cur, showDefender: true } : cur));
-          }, replyDelayMs);
-          hideTimerRef.current = window.setTimeout(() => {
-            setCallout(cur => (cur && cur.id === id ? null : cur));
-          }, totalHoldMs);
+          triggerRival(rival, attSeat, defSeat, speed === 'quick' ? 650 : 950, speed === 'quick' ? 3100 : 4800);
           return;
         }
       }
@@ -234,6 +258,14 @@ export function PilotCalloutOverlay({ state, humanSeat, speed, disabled = false 
           hideTimerRef.current = window.setTimeout(() => {
             setCallout(cur => (cur && cur.id === id ? null : cur));
           }, holdMs);
+          void soundDirector.playVoice(picked.line.audioUrl).then(dur => {
+            if (nextIdRef.current !== id || !dur) return;
+            const syncedHold = Math.min(7800, Math.max(holdMs, dur + 550));
+            if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+            hideTimerRef.current = window.setTimeout(() => {
+              setCallout(cur => (cur && cur.id === id ? null : cur));
+            }, syncedHold);
+          });
           return;
         }
       }

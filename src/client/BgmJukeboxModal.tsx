@@ -90,6 +90,13 @@ export function BgmJukeboxModal({
             >
               Next Blend
             </button>
+            <button
+              className="gf-btn-secondary gf-btn-sm"
+              data-testid="bgm-voices-toggle"
+              onClick={() => soundDirector.setVoicesMuted(!snap.voicesMuted)}
+            >
+              {snap.voicesMuted ? 'JP Voices: OFF' : 'JP Voices: ON'}
+            </button>
             <button className="gf-btn-secondary gf-btn-sm" onClick={onToggleMute}>
               {snap.muted ? 'Unmute' : 'Mute'}
             </button>

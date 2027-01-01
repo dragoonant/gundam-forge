@@ -3,8 +3,8 @@
  * Bump both fields on every notable update; `tests/release.test.ts` keeps package.json in step.
  */
 export const RELEASE = {
-  version: '0.16.1',
-  title: 'Chibi Pilots & AI Cut-Ins',
+  version: '0.17.0',
+  title: 'Japanese Pilot Voice Cast',
 } as const;
 
 export const RELEASE_LABEL = `v${RELEASE.version} · ${RELEASE.title}`;

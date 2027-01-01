@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '../src/data/cards.ts';
 import {
@@ -7,6 +9,7 @@ import {
   pickRivalClashExchange,
   resolvePilotName,
 } from '../src/data/pilotQuotes.ts';
+import { getPilotVoiceUrl } from '../src/data/pilotVoiceManifest.ts';
 
 describe('Pilot Callout Quotes & Rival Banter coverage', () => {
   it('covers every single Pilot card and Command-as-Pilot card with >= 3 varied lines', () => {
@@ -51,5 +54,34 @@ describe('Pilot Callout Quotes & Rival Banter coverage', () => {
 
     // Non-rivals return null cleanly
     expect(pickRivalClashExchange('ST01-010', 'ST01-011')).toBeNull();
+  });
+
+  it('wires Japanese MP3 voiceover clips for every pilot deploy, link, and rival clash line', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    let checked = 0;
+    for (const [pilotName, profile] of Object.entries(PILOT_PROFILES)) {
+      for (const line of [...profile.deployLines, ...(profile.linkLines ?? [])]) {
+        const url = getPilotVoiceUrl(pilotName, line.text);
+        expect(url, `Missing voice URL for ${pilotName}: ${line.text}`).toBeTruthy();
+        const rel = url!.replace(/^\.\//, '').split('?')[0];
+        const filePath = path.join(publicDir, rel);
+        expect(fs.existsSync(filePath), `Missing MP3 file ${rel}`).toBe(true);
+        expect(fs.statSync(filePath).size, `Empty MP3 file ${rel}`).toBeGreaterThan(4000);
+        checked++;
+      }
+    }
+    for (const pair of RIVAL_EXCHANGES) {
+      for (const ex of pair.aToB) {
+        expect(getPilotVoiceUrl(pair.pilotA, ex.attacker.text)).toBeTruthy();
+        expect(getPilotVoiceUrl(pair.pilotB, ex.defender.text)).toBeTruthy();
+        checked += 2;
+      }
+      for (const ex of pair.bToA) {
+        expect(getPilotVoiceUrl(pair.pilotB, ex.attacker.text)).toBeTruthy();
+        expect(getPilotVoiceUrl(pair.pilotA, ex.defender.text)).toBeTruthy();
+        checked += 2;
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(474);
   });
 });

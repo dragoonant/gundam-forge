@@ -1,6 +1,7 @@
 // Authentic Anime Pilot Callouts & Rival Clash Banter for all 55 Pilots in Gundam Forge.
 // Every line supports an optional `audioUrl` so voiceover clips can drop straight in later.
 import { CARDS } from './cards.ts';
+import { getPilotVoiceUrl } from './pilotVoiceManifest.ts';
 
 export interface PilotLine {
   text: string;
@@ -1610,7 +1611,9 @@ export function pickPilotDeployCallout(
       ? [...profile.linkLines, ...profile.deployLines.slice(0, 1)]
       : profile.deployLines;
   const key = `${pilotName}|${isLinked ? 'link' : 'pair'}`;
-  const line = pickNonRepeating(key, pool, lastDeployIdx);
+  const rawLine = pickNonRepeating(key, pool, lastDeployIdx);
+  const voiceUrl = rawLine.audioUrl ?? getPilotVoiceUrl(profile.name, rawLine.text);
+  const line: PilotLine = voiceUrl ? { ...rawLine, audioUrl: voiceUrl } : rawLine;
   return {
     pilotCardId,
     pilotName: profile.name,
@@ -1638,6 +1641,11 @@ export function pickRivalClashExchange(
   const defName = resolvePilotName(defenderPilotCardId);
   if (!attName || !defName || attName === defName) return null;
 
+  const withVoice = (pilot: string, raw: PilotLine): PilotLine => {
+    const url = raw.audioUrl ?? getPilotVoiceUrl(pilot, raw.text);
+    return url ? { ...raw, audioUrl: url } : raw;
+  };
+
   for (const pair of RIVAL_EXCHANGES) {
     if (pair.pilotA === attName && pair.pilotB === defName && pair.aToB.length > 0) {
       const ex = pickNonRepeating(`${attName}>${defName}`, pair.aToB, lastRivalIdx);
@@ -1645,10 +1653,10 @@ export function pickRivalClashExchange(
         series: pair.series,
         attackerCardId: attackerPilotCardId!,
         attackerName: attName,
-        attackerLine: ex.attacker,
+        attackerLine: withVoice(attName, ex.attacker),
         defenderCardId: defenderPilotCardId!,
         defenderName: defName,
-        defenderLine: ex.defender,
+        defenderLine: withVoice(defName, ex.defender),
       };
     }
     if (pair.pilotB === attName && pair.pilotA === defName && pair.bToA.length > 0) {
@@ -1657,10 +1665,10 @@ export function pickRivalClashExchange(
         series: pair.series,
         attackerCardId: attackerPilotCardId!,
         attackerName: attName,
-        attackerLine: ex.attacker,
+        attackerLine: withVoice(attName, ex.attacker),
         defenderCardId: defenderPilotCardId!,
         defenderName: defName,
-        defenderLine: ex.defender,
+        defenderLine: withVoice(defName, ex.defender),
       };
     }
   }

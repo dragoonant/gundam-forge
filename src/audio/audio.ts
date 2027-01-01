@@ -13,6 +13,7 @@ export interface BgmSnapshot {
   currentTrack: ArrangedBgmTrack | null;
   context: MusicTrackId | null;
   muted: boolean;
+  voicesMuted: boolean;
 }
 
 export type SfxKind =
@@ -255,6 +256,10 @@ class SoundDirector {
   private musicTrackGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private voiceGain: GainNode | null = null;
+  private voiceSource: AudioBufferSourceNode | null = null;
+  private voiceSeq = 0;
+  private voicesMuted = false;
   private musicLoadSeq = 0;
   private blendTimer: number | null = null;
   private preloadTimer: number | null = null;
@@ -267,6 +272,11 @@ class SoundDirector {
 
   constructor() {
     if (typeof window !== 'undefined') {
+      try {
+        this.voicesMuted = window.localStorage.getItem('gf-voices-muted') === '1';
+      } catch {
+        // ignore storage errors
+      }
       const unlock = () => this.wake();
       window.addEventListener('pointerup', unlock, { passive: true });
       window.addEventListener('touchend', unlock, { passive: true });
@@ -295,6 +305,7 @@ class SoundDirector {
       currentTrack: track,
       context: this.currentMusicId,
       muted: this.muted,
+      voicesMuted: this.voicesMuted,
     };
   }
 
@@ -321,6 +332,9 @@ class SoundDirector {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.muted ? 0 : 0.65;
       this.sfxGain.connect(this.ctx.destination);
+      this.voiceGain = this.ctx.createGain();
+      this.voiceGain.gain.value = this.muted || this.voicesMuted ? 0 : 0.96;
+      this.voiceGain.connect(this.ctx.destination);
     }
     return this.ctx;
   }
@@ -347,7 +361,100 @@ class SoundDirector {
     this.muted = muted;
     if (this.musicGain) this.musicGain.gain.value = muted ? 0 : 0.34;
     if (this.sfxGain) this.sfxGain.gain.value = muted ? 0 : 0.65;
+    if (this.voiceGain) this.voiceGain.gain.value = muted || this.voicesMuted ? 0 : 0.96;
+    if (muted) this.stopVoice();
     this.emitState();
+  }
+
+  setVoicesMuted(muted: boolean): void {
+    this.voicesMuted = muted;
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('gf-voices-muted', muted ? '1' : '0');
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (this.voiceGain) this.voiceGain.gain.value = this.muted || muted ? 0 : 0.96;
+    if (muted) this.stopVoice();
+    this.emitState();
+  }
+
+  isVoicesMuted(): boolean {
+    return this.voicesMuted;
+  }
+
+  private duckMusic(ducked: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain || this.muted) return;
+    const now = ctx.currentTime;
+    const target = ducked ? 0.16 : 0.34;
+    const dur = ducked ? 0.12 : 0.36;
+    try {
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
+      this.musicGain.gain.linearRampToValueAtTime(target, now + dur);
+    } catch {
+      this.musicGain.gain.value = target;
+    }
+  }
+
+  stopVoice(): void {
+    this.voiceSeq++;
+    if (this.voiceSource) {
+      const prev = this.voiceSource;
+      this.voiceSource = null;
+      prev.onended = null;
+      try {
+        prev.stop();
+      } catch {
+        // already stopped
+      }
+      try {
+        prev.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.duckMusic(false);
+  }
+
+  preloadVoice(url?: string): void {
+    if (!url || this.muted || this.voicesMuted) return;
+    void this.loadBuffer(url);
+  }
+
+  async playVoice(url?: string): Promise<number | null> {
+    if (!url || this.muted || this.voicesMuted) return null;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.voiceGain) return null;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        return null;
+      }
+    }
+    if (ctx.state !== 'running') return null;
+
+    this.stopVoice();
+    const seq = this.voiceSeq;
+    const buf = await this.loadBuffer(url);
+    if (!buf || seq !== this.voiceSeq || this.muted || this.voicesMuted) return null;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.voiceGain);
+    this.voiceSource = src;
+    this.duckMusic(true);
+    src.onended = () => {
+      if (this.voiceSource === src) {
+        this.voiceSource = null;
+        this.duckMusic(false);
+      }
+    };
+    src.start(0);
+    return Math.round(buf.duration * 1000);
   }
 
   isMuted(): boolean {
