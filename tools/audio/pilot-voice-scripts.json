@@ -2954,8 +2954,8 @@
     "pilotName": "Kira Yamato",
     "pilotSlug": "kira-yamato",
     "series": "GUNDAM SEED",
-    "designInstruct": "Japanese anime teenage male mecha protagonist, earnest, bright youthful tenor voice, heartfelt and determined, emotional intensity, crisp studio recording",
-    "anchorLineId": "kira-yamato-d2",
+    "designInstruct": "distinctly male Japanese teenage boy mecha protagonist, earnest bright youthful boyish tenor voice, heartfelt and determined, masculine teenage voice, crisp studio recording",
+    "anchorLineId": "kira-yamato-l1",
     "lines": [
       {
         "id": "kira-yamato-d1",
@@ -3194,7 +3194,8 @@
         "jp": "その仮面の下は誰なんだ！？どうしてムウさんと同じ戦い方をするんですか！",
         "delivery": "Agitated, intense questioning with urgent confusion"
       }
-    ]
+    ],
+    "anchorSeed": 2021
   },
   {
     "pilotName": "Athrun Zala",
