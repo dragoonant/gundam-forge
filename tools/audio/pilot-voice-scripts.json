@@ -2733,8 +2733,9 @@
     "pilotName": "Loran Cehack",
     "pilotSlug": "loran-cehack",
     "series": "TURN A GUNDAM",
-    "designInstruct": "Japanese anime 17-year-old teenage male pilot, gentle polite soft-spoken light tenor voice with clear earnest tone, warm calm sincerity and compassionate resolve, steady heartfelt cadence, crisp studio recording",
+    "designInstruct": "Androgynous soft-spoken Japanese 17-year-old boy with a light, clear, slightly husky youthful tenor-alto voice; warm, natural, grounded conversational cadence rather than theatrical anime delivery; gentle, polite, steady and sincere with quiet inner resolve, clean studio recording",
     "anchorLineId": "loran-cehack-d1",
+    "anchorSeed": 1999,
     "lines": [
       {
         "id": "loran-cehack-d1",
@@ -2744,7 +2745,7 @@
         "kind": "deploy",
         "en": "I fight so the people of Earth and Moon can live in peace!",
         "jp": "地球の人も月の人も、平和に暮らせるように僕は戦います！",
-        "delivery": "gentle sincere conviction, warm steady courage"
+        "delivery": "warm, natural, unhurried conversational sincerity, gentle quiet conviction"
       },
       {
         "id": "loran-cehack-d2",
@@ -2754,7 +2755,7 @@
         "kind": "deploy",
         "en": "White Doll, please lend me your strength!",
         "jp": "ホワイトドール、僕に力を貸してください！",
-        "delivery": "polite earnest plea, soft heartfelt resolve"
+        "delivery": "soft polite earnest plea, warm natural conversational cadence, gentle quiet resolve"
       },
       {
         "id": "loran-cehack-d3",
@@ -2764,7 +2765,8 @@
         "kind": "deploy",
         "en": "I don't want to destroy—I want to protect this world!",
         "jp": "壊したいんじゃない……僕はこの世界を守りたいんです！",
-        "delivery": "passionate gentle sincerity, tender resolute heart"
+        "delivery": "warm natural gentle sincerity, clear calm conversational pleading, quiet compassionate resolve, clean start",
+        "seed": 202999
       },
       {
         "id": "loran-cehack-l1",
@@ -2774,7 +2776,7 @@
         "kind": "link",
         "en": "Turn A Gundam, moving out! Stop this madness!",
         "jp": "ターンエーガンダム、出ます！こんな愚かな戦いは止めてください！",
-        "delivery": "firm earnest call, clear compassionate urgency"
+        "delivery": "steady grounded urgency, firm polite plea for peace without rage, clear earnest resolve"
       },
       {
         "id": "loran-cehack-l2",
@@ -2784,7 +2786,7 @@
         "kind": "link",
         "en": "We won’t let Dark History repeat itself!",
         "jp": "黒歴史なんて、二度と繰り返させはしません！",
-        "delivery": "determined heartfelt defiance, steady polite firmness"
+        "delivery": "quiet unwavering resolve, polite steady firmness, natural grounded sincerity without shouting"
       },
       {
         "id": "loran-cehack-r28a1",
@@ -2795,7 +2797,7 @@
         "opponent": "Gym Ghingnham",
         "en": "War is not a game, Ghingnham—I will stop the Turn X!",
         "jp": "戦争は遊びじゃありません、ギンガナム！ターンエックスは僕が止めます！",
-        "delivery": "indignant sincere resolve, firm courageous stand"
+        "delivery": "frustrated earnest plea for peace, firm steady resolve without rage, natural grounded urgency"
       },
       {
         "id": "loran-cehack-r28b1d",
@@ -2806,7 +2808,8 @@
         "opponent": "Gym Ghingnham",
         "en": "The Turn A is for peace—not your madness, Ghingnham!",
         "jp": "ターンエーは平和のためのものです！あなたの狂気のためじゃない、ギンガナム！",
-        "delivery": "heartfelt passionate protest, pure defiant sincerity"
+        "delivery": "frustrated earnest plea for peace, firm steady resolve without rage, clear grounded delivery",
+        "seed": 303888
       }
     ]
   },

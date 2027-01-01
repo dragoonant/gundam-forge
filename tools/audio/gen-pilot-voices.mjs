@@ -160,7 +160,7 @@ if (!MANIFEST_ONLY) {
               language: 'auto',
               ref: anchorDataUrl,
               instruct: line.delivery || pilot.defaultCloneInstruct || 'clear expressive anime pilot voice',
-              seed: hashSeed(`${line.id}:v${attempt}`),
+              seed: attempt === 1 && line.seed != null ? line.seed : hashSeed(`${line.id}:v${attempt}`),
             });
             const tmpWav = path.join(TMP_DIR, `${line.id}.wav`);
             fs.writeFileSync(tmpWav, res.buf);
