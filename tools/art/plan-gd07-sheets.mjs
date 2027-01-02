@@ -475,7 +475,7 @@ const PILOTS = [
   [
     'GD07-097',
     'norris-packard-green-pilot',
-    'dignified veteran Zeon ace Norris Packard with swept silver-grey hair, mustache, and crisp dark-olive officer coat adjusting his pilot gloves in a smoky city dusk',
+    'stoic clean-shaven veteran Zeon ace Norris Packard with shaved sides, dark black short top hair tuft, browless stern face, and charcoal-grey armored pilot suit with high rigid collar and crimson chest stripes adjusting his gloves before a Gouf Custom in smoky city dusk',
   ],
   [
     'GD07-096',
